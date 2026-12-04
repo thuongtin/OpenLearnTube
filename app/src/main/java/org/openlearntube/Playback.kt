@@ -31,7 +31,10 @@ class Playback:MediaSessionService() {
                 if(state==Player.STATE_ENDED && engine.playWhenReady && segment!=null) finishSegment()
             }
             override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
-                if(reason==Player.DISCONTINUITY_REASON_SEEK && segment==null) studied=null
+                if(reason==Player.DISCONTINUITY_REASON_SEEK) {
+                    val cue=segment
+                    if(cue==null || new.positionMs !in cue.start until cue.end) continuous()
+                }
             }
             override fun onIsPlayingChanged(isPlaying:Boolean) {
                 if(isPlaying && segment==null) studied=null

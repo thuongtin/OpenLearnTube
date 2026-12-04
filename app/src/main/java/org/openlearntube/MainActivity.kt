@@ -78,7 +78,7 @@ class MainActivity:ComponentActivity() {
                             Heading("Hôm nay")
                             Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
                             Action("Ôn thẻ đến hạn"){m.page="review"}
-                            if(m.video!=null) Action("Về trình phát"){m.page="watch"}
+                            if(m.video!=null) Action("Về trình phát"){m.watch()}
                             history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
                             Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
                             Action("Quiz từ câu đã lưu"){m.page="quiz"}

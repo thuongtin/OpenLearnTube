@@ -25,3 +25,5 @@ Extractor **v0.27.1**. Host JVM và AVD không đăng nhập, cùng ngày 05/12/
 - Hash archive từ điển: f8bd5032be972a9219503f752277f6e72f6d12aececaf44fc1fb32ce1a66f576. DB sau giải nén: 72c1f2a11a9d2ee48e76987476d994764dde4fea4d9b43329dc1dedf1bec1f3f. Archive 6,2 MiB, DB 45,2 MiB. APK/CI có checksum riêng cho đúng bản, không so byte của hai debug key khác nhau.
 - Regression spike: AAPT tự giải nén file .gz làm bản đầu thiếu asset đúng tên. Đổi hậu tố archive, giữ nguyên byte, chạy lại instrumentation lookup từ APK đã cài. Không bỏ assertion để pass.
 - Quy trình chạy lại và form máy thật/người học: [README](../README.md), [FIELD-TEST](FIELD-TEST.md). Không tự tuyển hoặc gửi dữ liệu.
+
+**Kiểm hệ thống bổ sung trên AVD API 36 (không thay máy thật):** mở bằng ACTION_SEND thật, xoay, đưa app về nền và tắt màn hình emulator. Khi mWakefulness=Asleep, mốc tăng từ 16157 lên 19223 ms; lệnh điều khiển hệ thống pause/play chuyển đúng trạng thái. Sau force-stop và mở lại cùng video, checkpoint 20402 ms và trạng thái PLAYING đầu tiên cũng là 20402 ms. [Biên bản](evidence/emulator-system-controls.txt). Video này không phải phép thử dài 60 phút.

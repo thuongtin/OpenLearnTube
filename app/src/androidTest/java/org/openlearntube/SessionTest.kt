@@ -53,7 +53,8 @@ import org.junit.runner.RunWith
             until { var looped=false;s.desk {val p=Playback.running.value!!.engine;looped=p.isPlaying && p.currentPosition in 6000L..7200L};looped }
             s.desk {m->val p=Playback.running.value!!;p.listen(m.video!!.en!!.lines.first(),false);p.engine.seekTo(2900)}
             until {var paused=false;s.desk {val p=Playback.running.value!!;paused=!p.engine.playWhenReady && p.studied?.start==0L};paused}
-            s.desk {val p=Playback.running.value!!;p.engine.seekTo(4500)}
+            s.desk {m->val p=Playback.running.value!!;m.pick(p.studied!!,1);m.closeLookup();assertEquals(0L,p.studied?.start)}
+            s.desk {m->val p=Playback.running.value!!;p.listen(m.video!!.en!!.lines.last(),true);p.engine.seekTo(4500)}
             until {var clear=false;s.desk {clear=Playback.running.value!!.studied==null};clear}
         }
     }

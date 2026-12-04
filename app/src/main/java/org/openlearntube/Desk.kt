@@ -27,12 +27,13 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     var busy by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null); private set
     private var returnPage:String?=null
+    fun watch(){if(page!="watch")returnPage=page;page="watch"}
     fun back(){page=if(page=="watch") returnPage ?: "home" else "home";returnPage=null}
     var learning by mutableStateOf(false)
     var showVi by mutableStateOf(true)
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
-    var resumeAsk by mutableStateOf<Pair<String,Long>?>(null)
+    var resumeAsk by mutableStateOf<Pair<String,Long?>?>(null)
     var gloss by mutableStateOf("")
     var entries by mutableStateOf(emptyList<Entry>())
     var lookupBusy by mutableStateOf(false)
@@ -86,9 +87,9 @@ class Desk(private val app:Application):AndroidViewModel(app) {
                     try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
                 }
             }
-            if(local==null && id!=Sample.id && !consent) { resumeAsk=id to (at ?: 0); return@load }
+            if(local==null && id!=Sample.id && !consent) { resumeAsk=id to at; return@load }
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
-                resumeAsk=id to (at ?:0);return@load
+                resumeAsk=id to at;return@load
             }
             val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
             val pos=at ?: dao.lesson(id)?.position ?: 0
@@ -97,7 +98,7 @@ class Desk(private val app:Application):AndroidViewModel(app) {
             if(previous!=null) dao.position(previous,service.engine.currentPosition)
             dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
             listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
-            closeLookup(false); if(page!="watch") returnPage=page; page="watch"; hidden=false
+            closeLookup(false); watch(); hidden=false
             service.open(v,pos)
         }
     }
@@ -127,7 +128,7 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     fun closeLookup(restore:Boolean=true) {
         val s=selection ?:return
         lookupJob?.cancel(); selection=null
-        if(restore) player?.engine?.let { it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
+        if(restore) player?.engine?.let { if(it.currentPosition!=s.position) it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
     }
     fun save() {
         val s=selection ?:return; val v=video ?:return; val value=gloss
