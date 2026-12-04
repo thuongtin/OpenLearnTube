@@ -70,7 +70,14 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
                     require(url.startsWith("https://"))
                     YoutubeSource.http.newCall(Request.Builder().url(url).build()).execute().use { response ->
                         check(response.isSuccessful) { "Tải thất bại: HTTP ${response.code}" }
-                        val body=requireNotNull(response.body); body.byteStream().use { copy(it,body.contentLength()) }
+                        val body=requireNotNull(response.body)
+                        if(response.code==206) {
+                            val bytes=body.contentLength()
+                            check(bytes>0 && response.header("Content-Range")=="bytes 0-${bytes-1}/$bytes") { "Nguồn chỉ trả một phần tệp." }
+                        }
+                        body.byteStream().use { copy(it,body.contentLength()) }
+                        val expected=if(name=="audio") v.audioBytes else v.videoBytes
+                        check(expected==null || f.length()==expected) { "Dung lượng tệp khác metadata nguồn." }
                     }
                 }
                 val media=tracks(f)

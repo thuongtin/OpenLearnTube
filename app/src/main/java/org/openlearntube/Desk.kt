@@ -70,9 +70,9 @@ class Desk(private val app:Application):AndroidViewModel(app) {
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
-    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true) {
-        load({open(id,at,p,consent)}) {
-            val pack=p ?: dao.forId(id).firstOrNull()
+    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false) {
+        load({open(id,at,p,consent,fresh)}) {
+            val pack=if(fresh) null else p ?: dao.forId(id).firstOrNull()
             if(pack==null && id!=Sample.id && !consent) { resumeAsk=id to (at ?: 0); return@load }
             val v=withContext(Dispatchers.IO) { when {
                 pack!=null -> downloads.open(pack)

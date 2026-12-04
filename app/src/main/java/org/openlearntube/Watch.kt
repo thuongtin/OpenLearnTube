@@ -60,12 +60,18 @@ import java.util.Locale
                         if(v.vi!=null) Action(if(m.showVi)"Ẩn VI" else "Hiện VI"){m.showVi=!m.showVi}
                     }
                 }
+                val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
+                if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,time,fresh=true) }
                 if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
                     val progress=m.transfer
                     if(progress!=null) {
                         Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
                         Action("Hủy tải"){m.cancelDownload()}
-                    } else Actions {Action("Tải chỉ âm thanh",v.audio!=null){m.download("audio")};Action("Tải video có tiếng",v.video!=null){m.download("video")} }
+                    } else {
+                        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+                        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
+                        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
+                    }
                 }
                 if(m.learning && !m.hidden) Heading("Lời theo thời gian")
             }

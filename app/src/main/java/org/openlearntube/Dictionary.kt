@@ -19,7 +19,7 @@ class Dictionary(private val ctx:Context) {
                 val tmp=File(file.parentFile,file.name+".part")
                 try {
                     val digest=MessageDigest.getInstance("SHA-256")
-                    ctx.assets.open("dictionary/en-vi.sqlite.gz").use { input ->
+                    ctx.assets.open("dictionary/en-vi.archive").use { input ->
                         DigestInputStream(GZIPInputStream(input),digest).use { src -> tmp.outputStream().use { src.copyTo(it) } }
                     }
                     check(digest.digest().joinToString("") { "%02x".format(it) }=="72c1f2a11a9d2ee48e76987476d994764dde4fea4d9b43329dc1dedf1bec1f3f")
