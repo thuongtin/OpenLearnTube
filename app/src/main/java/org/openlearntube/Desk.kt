@@ -1,0 +1,141 @@
+package org.openlearntube
+
+import android.app.Application
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.io.IOException
+import java.net.UnknownHostException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+
+data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,val playing:Boolean) {
+    val spans get()=tokens.findAll(cue.text).toList()
+    val lo get()=spans[first].range.first
+    val hi get()=spans[last].range.last+1
+    val term get()=cue.text.substring(lo,hi)
+}
+class Desk(private val app:Application):AndroidViewModel(app) {
+    val dao=StudyDb.get(app).dao()
+    val downloads=DownloadRepository(app,dao)
+    private val dictionary=Dictionary(app)
+    var page by mutableStateOf("home")
+    var query by mutableStateOf("")
+    var hits by mutableStateOf(emptyList<Hit>())
+    var message by mutableStateOf("")
+    var busy by mutableStateOf(false)
+    var video by mutableStateOf<Video?>(null)
+    var learning by mutableStateOf(false)
+    var showVi by mutableStateOf(true)
+    var hidden by mutableStateOf(false)
+    var selection by mutableStateOf<Selection?>(null)
+    var resumeAsk by mutableStateOf<Pair<String,Long>?>(null)
+    var gloss by mutableStateOf("")
+    var entries by mutableStateOf(emptyList<Entry>())
+    var lookupBusy by mutableStateOf(false)
+    var transfer by mutableStateOf<Transfer?>(null)
+    private var transferJob:Job?=null
+    private var loadJob:Job?=null
+    private var lookupJob:Job?=null
+    private val player get()=Playback.running.value
+    init { viewModelScope.launch { downloads.cleanup() } }
+    fun work(task:suspend ()->Unit) = viewModelScope.launch {
+        try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
+    }
+    private fun load(retry:()->Unit,action:suspend ()->Unit) {
+        loadJob?.cancel(); this.retry=retry
+        loadJob=viewModelScope.launch {
+            busy=true; message=""
+            try { action(); this@Desk.retry=null }
+            catch(e:CancellationException) { throw e }
+            catch(e:Exception) {
+                message=when {
+                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
+                    e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
+                    e is ContentNotAvailableException -> "Video không khả dụng."
+                    else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
+                }
+            } finally { busy=false }
+        }
+    }
+    var retry:(()->Unit)? by mutableStateOf(null); private set
+    fun search() {
+        val text=query.trim(); if(text.isEmpty())return
+        val id=YoutubeSource.id(text)
+        if(id!=null) { open(id); return }
+        if(text.contains("://")) {message="Hãy dùng liên kết video YouTube."; return}
+        load(::search) {
+            hits=withContext(Dispatchers.IO) { YoutubeSource.search(text) }
+            if(hits.isEmpty()) message="Không tìm thấy video."
+        }
+    }
+    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true) {
+        load({open(id,at,p,consent)}) {
+            val pack=p ?: dao.forId(id).firstOrNull()
+            if(pack==null && id!=Sample.id && !consent) { resumeAsk=id to (at ?: 0); return@load }
+            val v=withContext(Dispatchers.IO) { when {
+                pack!=null -> downloads.open(pack)
+                id==Sample.id -> Sample.read(app)
+                else -> YoutubeSource.resolve(id)
+            } }
+            val pos=at ?: dao.lesson(id)?.position ?: 0
+            val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
+            val previous=service.source?.id
+            if(previous!=null) dao.position(previous,service.engine.currentPosition)
+            dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
+            listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
+            closeLookup(false); video=v; page="watch"; hidden=false
+            service.open(v,pos)
+        }
+    }
+    fun pick(cue:Line,index:Int) {
+        val pl=player?.engine ?: return
+        if(cue.text.isBlank() || tokens.findAll(cue.text).count()<=index) return
+        val previous=selection
+        selection=Selection(cue,index,index,previous?.position ?: pl.currentPosition,previous?.playing ?: pl.playWhenReady)
+        pl.pause(); lookup()
+    }
+    fun adjust(first:Int,last:Int) {
+        val s=selection ?:return
+        if(first<0 || last>=s.spans.size || last<first)return
+        selection=s.copy(first=first,last=last); lookup()
+    }
+    private fun lookup() {
+        lookupJob?.cancel()
+        val term=selection?.term ?:return
+        gloss=""; entries=emptyList(); lookupBusy=true
+        lookupJob=work {
+            try {
+                entries=withContext(Dispatchers.IO) { dictionary.lookup(term) }
+                gloss=entries.firstOrNull()?.gloss.orEmpty()
+            } finally { lookupBusy=false }
+        }
+    }
+    fun closeLookup(restore:Boolean=true) {
+        val s=selection ?:return
+        lookupJob?.cancel(); selection=null
+        if(restore) player?.engine?.let { it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
+    }
+    fun save() {
+        val s=selection ?:return; val v=video ?:return; val value=gloss
+        work {
+            dao.save(Card(source=v.id,title=v.title,start=s.cue.start,end=s.cue.end,sentence=s.cue.text,lo=s.lo,hi=s.hi,gloss=value,createdDay=today()))
+            if(selection==s) closeLookup(); message="Đã lưu vào sổ từ."
+        }
+    }
+    fun download(kind:String) {
+        val v=video ?:return; if(transferJob?.isActive==true)return
+        if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
+        val vi=showVi; transfer=Transfer(0,null)
+        transferJob=viewModelScope.launch {
+            try {
+                downloads.download(v,kind,vi) { t -> withContext(Dispatchers.Main) { transfer=t } }
+                message="Gói đã tải và kiểm tra đủ thành phần."
+            } catch(e:CancellationException) { message="Đã hủy tải."; throw e }
+            catch(e:Exception) { message=if(e is IOException) "Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói." else e.message?.take(120) ?: "Gói chưa hoàn chỉnh." }
+            finally { transfer=null }
+        }
+    }
+    fun cancelDownload()=transferJob?.cancel()
+}

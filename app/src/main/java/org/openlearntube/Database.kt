@@ -1,0 +1,78 @@
+package org.openlearntube
+
+import android.content.Context
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity data class Lesson(@PrimaryKey val id: String, val title: String, val position: Long, val opened: Long)
+@Entity(primaryKeys=["source","language"]) data class CaptionTrack(val source: String, val language: String, val auto: Boolean, val format: String="ttml")
+@Entity(primaryKeys=["source","language","ordinal"]) data class Cue(val source:String,val language:String,val ordinal:Int,val start:Long,val end:Long,val text:String)
+@Entity(indices=[Index(value=["source","start","end","sentence","lo","hi"], unique=true)])
+data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,val title:String,val start:Long,val end:Long,val sentence:String,
+                val lo:Int,val hi:Int,val gloss:String,val createdDay:Long) {
+    fun word() = sentence.substring(lo,hi)
+    fun cloze() = sentence.replaceRange(lo,hi,"[…]") 
+}
+@Entity(foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
+data class ReviewState(@PrimaryKey val card:Long,val due:Long,val streak:Int=0,val days:Int=0,val ease:Double=2.5,val revision:Int=0)
+@Entity(indices=[Index("card"), Index(value=["card","revision"],unique=true)],foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
+data class ReviewEvent(@PrimaryKey(autoGenerate=true) val id:Long=0,val card:Long,val revision:Int,val quality:Int,val day:Long,val at:Long)
+@Entity(primaryKeys=["source","kind"]) data class OfflinePack(val source:String,val kind:String,val directory:String,val title:String)
+data class Due(val id:Long,val revision:Int)
+@Dao abstract class StudyDao {
+    @Upsert abstract suspend fun visit(v:Lesson)
+    @Query("UPDATE Lesson SET position=:position WHERE id=:id") abstract suspend fun position(id:String,position:Long)
+    @Query("SELECT * FROM Lesson WHERE id=:id") abstract suspend fun lesson(id:String):Lesson?
+    @Query("SELECT * FROM Lesson ORDER BY opened DESC") abstract fun history():Flow<List<Lesson>>
+    @Query("DELETE FROM Lesson") abstract suspend fun clearHistory()
+    @Upsert abstract suspend fun track(row:CaptionTrack)
+    @Insert abstract suspend fun putCues(rows:List<Cue>)
+    @Query("DELETE FROM Cue WHERE source=:id AND language=:lang") abstract suspend fun removeCues(id:String,lang:String)
+    @Transaction open suspend fun transcript(id:String,t:Track) {
+        removeCues(id,t.language); track(CaptionTrack(id,t.language,t.auto))
+        putCues(t.lines.mapIndexed { i,l -> Cue(id,t.language,i,l.start,l.end,l.text) })
+    }
+    @Query("SELECT * FROM Card ORDER BY id DESC") abstract fun cards():Flow<List<Card>>
+    @Query("SELECT * FROM Card WHERE id=:id") abstract suspend fun card(id:Long):Card?
+    @Query("SELECT id FROM Card WHERE source=:source AND start=:start AND end=:end AND sentence=:sentence AND lo=:lo AND hi=:hi") abstract suspend fun existing(source:String,start:Long,end:Long,sentence:String,lo:Int,hi:Int):Long
+    @Insert(onConflict=OnConflictStrategy.IGNORE) abstract suspend fun insert(c:Card):Long
+    @Query("UPDATE Card SET gloss=:gloss WHERE id=:id") abstract suspend fun edit(id:Long,gloss:String)
+    @Query("DELETE FROM Card WHERE id=:id") abstract suspend fun delete(id:Long)
+    @Query("DELETE FROM Card") abstract suspend fun clearCards()
+    @Insert abstract suspend fun state(s:ReviewState)
+    @Transaction open suspend fun save(c:Card):Long {
+        require(c.lo in c.sentence.indices && c.hi in c.lo+1..c.sentence.length)
+        val id=insert(c)
+        if(id!=-1L) { state(ReviewState(id,c.createdDay)); return id }
+        val old=existing(c.source,c.start,c.end,c.sentence,c.lo,c.hi)
+        edit(old,c.gloss); return old
+    }
+    @Query("SELECT card AS id,revision FROM ReviewState WHERE due<=:day ORDER BY due, revision=0, card")
+    abstract fun due(day:Long):Flow<List<Due>>
+    @Query("SELECT * FROM ReviewState WHERE card=:id") abstract suspend fun schedule(id:Long):ReviewState?
+    @Update abstract suspend fun updateState(row:ReviewState)
+    @Insert abstract suspend fun log(e:ReviewEvent)
+    @Query("SELECT COUNT(*) FROM ReviewEvent WHERE day=:day") abstract fun reviewed(day:Long):Flow<Int>
+    @Transaction open suspend fun grade(c:Long,revision:Int,q:Int,day:Long=today()):Boolean {
+        val s=schedule(c) ?: return false
+        if(s.revision!=revision || s.due>day) return false
+        val n=Schedule(s.streak,s.days,s.ease).answer(q)
+        updateState(ReviewState(c,day+n.days,n.streak,n.days,n.ease,revision+1))
+        log(ReviewEvent(card=c,revision=revision,quality=q,day=day,at=System.currentTimeMillis()))
+        return true
+    }
+    @Upsert abstract suspend fun record(p:OfflinePack)
+    @Query("SELECT * FROM OfflinePack ORDER BY title,kind") abstract fun packs():Flow<List<OfflinePack>>
+    @Query("SELECT * FROM OfflinePack WHERE source=:id ORDER BY kind DESC") abstract suspend fun forId(id:String):List<OfflinePack>
+    @Delete abstract suspend fun forget(p:OfflinePack)
+}
+@Database(entities=[Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class],version=1)
+abstract class StudyDb:RoomDatabase() {
+    abstract fun dao():StudyDao
+    companion object {
+        @Volatile private var instance:StudyDb?=null
+        fun get(c:Context):StudyDb = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").build().also { instance=it }
+        }
+    }
+}

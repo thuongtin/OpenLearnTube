@@ -1,0 +1,61 @@
+package org.openlearntube
+
+import org.xml.sax.Attributes
+import org.xml.sax.helpers.DefaultHandler
+import java.time.LocalDate
+import javax.xml.parsers.SAXParserFactory
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+data class Line(val start: Long, val end: Long, val text: String)
+object Transcript {
+    fun millis(s: String?): Long? {
+        if (s == null) return null
+        val value = when {
+            s.endsWith("ms") -> s.dropLast(2).toDoubleOrNull()
+            s.endsWith("s") -> s.dropLast(1).toDoubleOrNull()?.times(1000)
+            s.matches(Regex("""\d+:\d{2}:\d{2}(\.\d+)?""")) -> s.split(':').fold(0.0) { acc, n -> acc * 60 + n.toDouble() } * 1000
+            else -> null
+        }
+        return value?.takeIf { it.isFinite() && it >= 0 && it < Long.MAX_VALUE }?.roundToLong()
+    }
+    fun parse(xml: String): List<Line> {
+        require(xml.length <= 6_000_000 && !xml.contains("<!DOCTYPE", true))
+        val out = mutableListOf<Line>()
+        var a: Long? = null; var b: Long? = null
+        var current: StringBuilder? = null
+        SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser()
+            .parse(xml.byteInputStream(), object : DefaultHandler() {
+                override fun resolveEntity(publicId: String?, systemId: String?) = throw IllegalArgumentException("External entity")
+                override fun startElement(uri: String?, local: String, q: String?, at: Attributes) {
+                    if (local == "p") {
+                        a = millis(at.getValue("begin"))
+                        b = millis(at.getValue("end")) ?: millis(at.getValue("dur"))?.let { (a ?: 0) + it }
+                        current = StringBuilder()
+                    } else if (local == "br") current?.append('\n')
+                }
+                override fun characters(ch: CharArray, start: Int, length: Int) { current?.append(ch, start, length) }
+                override fun endElement(uri: String?, local: String, q: String?) {
+                    if (local != "p") return
+                    val text = current?.toString()?.trim().orEmpty()
+                    val start = a; val end = b
+                    if (start != null && end != null && end > start && text.isNotBlank()) out += Line(start, end, text)
+                    current = null
+                }
+            })
+        return out.sortedBy { it.start }
+    }
+    fun active(lines: List<Line>, time: Long) = lines.lastOrNull { it.start <= time && time < it.end }
+    fun translation(en: Line, vi: List<Line>): Line? = vi.maxByOrNull { overlap(it, en) }?.takeIf { overlap(it, en) > 0 }
+    private fun overlap(a: Line, b: Line) = minOf(a.end,b.end) - maxOf(a.start,b.start)
+}
+
+data class Schedule(val streak: Int = 0, val days: Int = 0, val ease: Double = 2.5)
+fun Schedule.answer(q: Int): Schedule {
+    require(q in setOf(2,3,5))
+    val n = if (q < 3) 0 else streak + 1
+    val daysNext = when(n) { 0,1 -> 1; 2 -> 6; else -> (days * ease).roundToInt().coerceAtLeast(1) }
+    return Schedule(n, daysNext, maxOf(1.3, ease + .1 - (5-q)*(.08 + (5-q)*.02)))
+}
+fun today() = LocalDate.now().toEpochDay()
+val tokens = Regex("""[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*""")

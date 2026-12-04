@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.openlearntube.SourceLiveTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-04T23:13:33.911Z" hostname="M5-Ultra.local" time="5.356">
+  <properties/>
+  <testcase name="selectedBeforeMeasurement" classname="org.openlearntube.SourceLiveTest" time="5.356"/>
+  <system-out><![CDATA[LIVE search: TED education: 20
+LIVE jNQXAC9IVRw: streams=true en=6
+LIVE eIho2S0ZahI: streams=true en=229
+LIVE UF8uR6Z6KLc: streams=true en=244
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
