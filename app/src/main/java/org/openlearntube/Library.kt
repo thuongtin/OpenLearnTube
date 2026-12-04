@@ -15,11 +15,13 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable fun Library(m:Desk,cards:List<Card>,packs:List<OfflinePack>,history:List<Lesson>) {
+    val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
+        item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
         item { Heading("Gói đã tải") }
         items(packs,key={it.directory}){ p->
             var valid by remember(p){mutableStateOf<Boolean?>(null)}

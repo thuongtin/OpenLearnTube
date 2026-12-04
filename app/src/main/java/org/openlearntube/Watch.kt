@@ -38,13 +38,16 @@ import java.util.Locale
         LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 Heading(v.title)
+                val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
+                val marked=marks.any{it.id==v.id}
+                Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
                 if(error) { Text("Không phát được media. Kiểm tra kết nối hoặc gói đã tải.");Action("Mở lại nguồn"){m.open(v.id,time)} }
                 Actions {
                     Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.learning=!m.learning;service?.continuous()}
                     if(m.learning) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(m.learning) {
-                    val cue=current ?: service?.segment
+                    val cue=service?.studied ?: current
                     if(v.captionError) Text("Một track phụ đề chưa tải được.")
                     if(lines.isEmpty())Text("Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.")
                     else {

@@ -25,7 +25,9 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     var hits by mutableStateOf(emptyList<Hit>())
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
-    var video by mutableStateOf<Video?>(null)
+    var video by mutableStateOf<Video?>(null); private set
+    private var returnPage:String?=null
+    fun back(){page=if(page=="watch") returnPage ?: "home" else "home";returnPage=null}
     var learning by mutableStateOf(false)
     var showVi by mutableStateOf(true)
     var hidden by mutableStateOf(false)
@@ -39,7 +41,12 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     private var loadJob:Job?=null
     private var lookupJob:Job?=null
     private val player get()=Playback.running.value
-    init { viewModelScope.launch { downloads.cleanup() } }
+    init {
+        viewModelScope.launch { downloads.cleanup() }
+        viewModelScope.launch { Playback.activeSource.collect { active->
+            if(video!=active) { closeLookup(false);video=active }
+        } }
+    }
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
@@ -72,20 +79,25 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     }
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false) {
         load({open(id,at,p,consent,fresh)}) {
-            val pack=if(fresh) null else p ?: dao.forId(id).firstOrNull()
-            if(pack==null && id!=Sample.id && !consent) { resumeAsk=id to (at ?: 0); return@load }
-            val v=withContext(Dispatchers.IO) { when {
-                pack!=null -> downloads.open(pack)
-                id==Sample.id -> Sample.read(app)
-                else -> YoutubeSource.resolve(id)
-            } }
+            val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
+            val local=withContext(Dispatchers.IO) {
+                if(p!=null) downloads.open(p)
+                else candidates.firstNotNullOfOrNull { candidate->
+                    try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
+                }
+            }
+            if(local==null && id!=Sample.id && !consent) { resumeAsk=id to (at ?: 0); return@load }
+            if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
+                resumeAsk=id to (at ?:0);return@load
+            }
+            val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
             val pos=at ?: dao.lesson(id)?.position ?: 0
             val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
             val previous=service.source?.id
             if(previous!=null) dao.position(previous,service.engine.currentPosition)
             dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
             listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
-            closeLookup(false); video=v; page="watch"; hidden=false
+            closeLookup(false); if(page!="watch") returnPage=page; page="watch"; hidden=false
             service.open(v,pos)
         }
     }

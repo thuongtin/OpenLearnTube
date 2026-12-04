@@ -43,10 +43,28 @@ import org.junit.runner.RunWith
             }
         }
     }
+    @Test fun lastCueLoopsAndOneShotStaysSelected() {
+        ActivityScenario.launch(MainActivity::class.java).use { s->
+            s.desk {it.open(Sample.id,0,fresh=true)};s.ready(Sample.id,true)
+            s.desk { m->
+                val p=Playback.running.value!!;p.engine.setPlaybackSpeed(2f)
+                p.listen(m.video!!.en!!.lines.last(),true);p.engine.seekTo(8950)
+            }
+            until { var looped=false;s.desk {val p=Playback.running.value!!.engine;looped=p.isPlaying && p.currentPosition in 6000L..7200L};looped }
+            s.desk {m->val p=Playback.running.value!!;p.listen(m.video!!.en!!.lines.first(),false);p.engine.seekTo(2900)}
+            until {var paused=false;s.desk {val p=Playback.running.value!!;paused=!p.engine.playWhenReady && p.studied?.start==0L};paused}
+            s.desk {val p=Playback.running.value!!;p.engine.seekTo(4500)}
+            until {var clear=false;s.desk {clear=Playback.running.value!!.studied==null};clear}
+        }
+    }
     @Test fun seedOfflinePacks() {
         assumeTrue(phase()=="seed")
         ActivityScenario.launch(MainActivity::class.java).use {s->
-            s.desk {it.open(Sample.id,0)};s.ready(Sample.id,true)
+            s.desk {it.open(Sample.id,0,fresh=true)};s.ready(Sample.id,true)
+            // Exercise the real HTTPS downloader with media published by this project, never a YouTube redistribution.
+            val root="https://raw.githubusercontent.com/thuongtin/OpenLearnTube/90b14b2d4d58ad7d7b7c7fb4917075afe0062a8f/app/src/main/assets/sample/"
+            s.desk { m-> Playback.running.value!!.open(m.video!!.copy(video=root+"video.mp4",audio=root+"audio.m4a"),0) }
+            until {var changed=false;s.desk {changed=it.video?.video?.startsWith(root)==true};changed}
             s.desk {it.download("audio")}
             until {var done=false;s.desk { done=it.transfer==null && it.message.contains("đủ thành phần") };done}
             s.desk {it.download("video")}
@@ -58,6 +76,9 @@ import org.junit.runner.RunWith
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(1,android.provider.Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on",0))
         val dao=StudyDb.get(ctx).dao()
+        val uid=android.os.Process.myUid()
+        val tx=android.net.TrafficStats.getUidTxBytes(uid)
+        val rx=android.net.TrafficStats.getUidRxBytes(uid)
         val packs=dao.forId(Sample.id);assertEquals(setOf("audio","video"),packs.map{it.kind}.toSet())
         ActivityScenario.launch(MainActivity::class.java).use {s->
             for(p in packs) {
@@ -77,6 +98,10 @@ import org.junit.runner.RunWith
             val now=today();val rev=dao.schedule(c.id)!!
             if(rev.due<=now)assertTrue(dao.grade(c.id,rev.revision,5,now))
             assertTrue(dao.schedule(c.id)!!.due>now)
+            val sent=android.net.TrafficStats.getUidTxBytes(uid)-tx
+            val received=android.net.TrafficStats.getUidRxBytes(uid)-rx
+            Log.i("OLT-TEST","offline UID delta tx=$sent rx=$received")
+            if(tx>=0 && rx>=0){assertEquals(0L,sent);assertEquals(0L,received)}
         }
     }
 }

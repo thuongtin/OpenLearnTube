@@ -18,7 +18,19 @@ import java.util.UUID
 data class Transfer(val bytes:Long,val total:Long?)
 class DownloadRepository(private val ctx:Context,private val dao:StudyDao, private val freeBytes:(File)->Long={it.usableSpace}) {
     private val root = File(ctx.noBackupFilesDir,"packs").apply { mkdirs() }
-    companion object { private val lock=Mutex() }
+    companion object {
+        private val lock=Mutex()
+        private val bulk=okhttp3.OkHttpClient.Builder().retryOnConnectionFailure(false)
+            .connectTimeout(15,java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30,java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+    private suspend fun readRemote(url:String,action:suspend (okhttp3.Response)->Unit)=coroutineScope {
+        val call=bulk.newCall(Request.Builder().url(url).build())
+        val cancelWatch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { call.cancel() }
+        }
+        try { call.execute().use { action(it) } } finally { cancelWatch.cancel() }
+    }
     private fun digest(file:File):String = file.inputStream().use { input ->
         val md=MessageDigest.getInstance("SHA-256"); val buf=ByteArray(65536)
         while(true) { val n=input.read(buf); if(n<0) break; md.update(buf,0,n) }
@@ -68,7 +80,7 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
                     ctx.assets.open(url.removePrefix("asset:///")).use { copy(it,it.available().toLong()) }
                 } else {
                     require(url.startsWith("https://"))
-                    YoutubeSource.http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    readRemote(url) { response ->
                         check(response.isSuccessful) { "Tải thất bại: HTTP ${response.code}" }
                         val body=requireNotNull(response.body)
                         if(response.code==206) {
@@ -105,8 +117,9 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
         check(en.language=="en" && en.lines.isNotEmpty() && (p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null)))
         return Video(p.source,p.title,v,a,split,en,j.optJSONObject("vi")?.let(::track))
     }
-    suspend fun remove(p:OfflinePack)=withContext(Dispatchers.IO) { lock.withLock { dao.forget(p); File(root,p.directory).deleteRecursively() } }
-    suspend fun cleanup()=withContext(Dispatchers.IO) { lock.withLock { root.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.deleteRecursively() } } }
+    suspend fun remove(p:OfflinePack)=withContext(Dispatchers.IO) { lock.withLock { if(dao.forget(p.source,p.kind,p.directory)==1) File(root,p.directory).deleteRecursively() } }
+    suspend fun cleanup()=withContext(Dispatchers.IO) { lock.withLock { val known=dao.directories().toSet()
+        root.listFiles()?.filter { it.name.endsWith(".part") || (runCatching { UUID.fromString(it.name) }.isSuccess && it.name !in known) }?.forEach { it.deleteRecursively() } } }
 }
 object Sample {
     const val id="sample-local"

@@ -37,13 +37,16 @@ import java.util.UUID
         val db=Room.inMemoryDatabaseBuilder(ctx,StudyDb::class.java).build();val d=db.dao();val repo=DownloadRepository(ctx,d);val v=Sample.read(ctx)
         val card=d.save(Card(source=v.id,title=v.title,start=0,end=3,sentence="I learn",lo=2,hi=7,gloss="học",createdDay=1))
         for(kind in listOf("audio","video")) {
+            val old=repo.download(v,kind,true){}
             val p=repo.download(v,kind,true){}
+            repo.remove(old);assertTrue(d.forId(v.id).contains(p))
             assertNotNull(repo.open(p).vi)
             val file=File(ctx.noBackupFilesDir,"packs/${p.directory}/$kind")
             assertTrue(file.delete());assertTrue(runCatching {repo.open(p)}.isFailure)
             repo.remove(p)
         }
         assertNotNull(d.card(card))
+        assertTrue(runCatching {repo.download(v,"video",true){throw java.io.IOException("interrupted fixture stream")}}.isFailure)
         assertTrue(runCatching {repo.download(v.copy(en=null),"audio",true){}}.isFailure)
         assertTrue(runCatching {DownloadRepository(ctx,d){0L}.download(v,"audio",true){}}.isFailure)
         assertTrue(runCatching {repo.download(v,"video",true){ throw CancellationException("cancel") }}.isFailure)

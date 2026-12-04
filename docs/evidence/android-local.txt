@@ -1,0 +1,54 @@
+AVD: OLT_Dedicated_36, Android API 36, arm64, headless; TZ Asia/Ho_Chi_Minh.
+Standard suite: 5 active tests, 3 opt-in phases not executed in this invocation.
+
+org.openlearntube.LearningUiTest:.
+org.openlearntube.SessionTest:
+org.openlearntube.SessionTest:.
+org.openlearntube.StorageTest:...
+
+Time: 6.169
+
+OK (8 tests)
+
+
+
+Device live (earlier adapter/player build):
+
+org.openlearntube.SessionTest:.
+
+Time: 115.565
+
+OK (1 test)
+
+
+source=jNQXAC9IVRw audio+video selected EN=6 cue=1200:3360
+source=eIho2S0ZahI audio+video selected EN=229 cue=13960:16046
+source=UF8uR6Z6KLc audio+video selected EN=244 cue=7470:10369
+
+HTTPS fixture seed then airplane mode / force-stop / reopen:
+
+org.openlearntube.SessionTest:.
+
+Time: 2.869
+
+OK (1 test)
+
+org.openlearntube.SessionTest:.
+
+Time: 2.266
+
+OK (1 test)
+lookup n=30 p95Ms=3.264042
+lookup n=30 p95Ms=7.130583
+offline UID delta tx=0 rx=0
+lookup n=30 p95Ms=6.33875
+
+Compose UI at font_scale 2.0:
+
+org.openlearntube.LearningUiTest:.
+
+Time: 3.701
+
+OK (1 test)
+
+

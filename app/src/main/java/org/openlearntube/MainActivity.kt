@@ -48,7 +48,7 @@ class MainActivity:ComponentActivity() {
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
     val due by remember(day){m.dao.due(day)}.collectAsState(emptyList())
     val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
-    BackHandler(m.page!="home" || m.selection!=null) { if(m.selection!=null)m.closeLookup() else m.page="home" }
+    BackHandler(m.page!="home" || m.selection!=null) { if(m.selection!=null)m.closeLookup() else m.back() }
     MaterialTheme(colors=lightColors(primary=Color(0xff205a53),secondary=Color(0xff80551e))) {
         Surface(modifier=Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
@@ -62,7 +62,7 @@ class MainActivity:ComponentActivity() {
                     Text(m.message,Modifier.weight(1f)); m.retry?.let { TextButton(onClick=it) {Text("Thử lại")} }
                     TextButton(onClick={m.message=""}){Text("Đóng")}
                 }
-                key(m.page) { when(m.page) {
+                androidx.compose.runtime.saveable.rememberSaveableStateHolder().SaveableStateProvider(m.page) { when(m.page) {
                     "watch" -> Watch(m)
                     "library" -> Library(m,cards,packs,history)
                     "review" -> Review(m,due,cards)
@@ -80,14 +80,14 @@ class MainActivity:ComponentActivity() {
                             Action("Ôn thẻ đến hạn"){m.page="review"}
                             if(m.video!=null) Action("Về trình phát"){m.page="watch"}
                             history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
-                            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id)}
+                            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
                             Action("Quiz từ câu đã lưu"){m.page="quiz"}
                             Action("Quyền riêng tư và giấy phép"){m.page="licenses"}
                         }
                     }
                 } }
             }
-            m.resumeAsk?.let { (id,at)-> AlertDialog(onDismissRequest={m.resumeAsk=null},title={Text("Mở nguồn trực tuyến?")},text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},confirmButton={Action("Mở YouTube"){m.resumeAsk=null;m.open(id,at)}},dismissButton={Action("Ở lại"){m.resumeAsk=null}}) }
+            m.resumeAsk?.let { (id,at)-> AlertDialog(onDismissRequest={m.resumeAsk=null},title={Text("Mở nguồn trực tuyến?")},text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},confirmButton={Action("Mở YouTube"){m.resumeAsk=null;m.open(id,at,fresh=true)}},dismissButton={Action("Ở lại"){m.resumeAsk=null}}) }
         }
     }
 }

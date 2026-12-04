@@ -5,6 +5,7 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 @Entity data class Lesson(@PrimaryKey val id: String, val title: String, val position: Long, val opened: Long)
+@Entity data class Bookmark(@PrimaryKey val id:String,val title:String)
 @Entity(primaryKeys=["source","language"]) data class CaptionTrack(val source: String, val language: String, val auto: Boolean, val format: String="ttml")
 @Entity(primaryKeys=["source","language","ordinal"]) data class Cue(val source:String,val language:String,val ordinal:Int,val start:Long,val end:Long,val text:String)
 @Entity(indices=[Index(value=["source","start","end","sentence","lo","hi"], unique=true)])
@@ -20,6 +21,9 @@ data class ReviewEvent(@PrimaryKey(autoGenerate=true) val id:Long=0,val card:Lon
 @Entity(primaryKeys=["source","kind"]) data class OfflinePack(val source:String,val kind:String,val directory:String,val title:String)
 data class Due(val id:Long,val revision:Int)
 @Dao abstract class StudyDao {
+    @Upsert abstract suspend fun bookmark(b:Bookmark)
+    @Query("DELETE FROM Bookmark WHERE id=:id") abstract suspend fun unmark(id:String)
+    @Query("SELECT * FROM Bookmark ORDER BY title") abstract fun bookmarks():Flow<List<Bookmark>>
     @Upsert abstract suspend fun visit(v:Lesson)
     @Query("UPDATE Lesson SET position=:position WHERE id=:id") abstract suspend fun position(id:String,position:Long)
     @Query("SELECT * FROM Lesson WHERE id=:id") abstract suspend fun lesson(id:String):Lesson?
@@ -64,15 +68,21 @@ data class Due(val id:Long,val revision:Int)
     @Upsert abstract suspend fun record(p:OfflinePack)
     @Query("SELECT * FROM OfflinePack ORDER BY title,kind") abstract fun packs():Flow<List<OfflinePack>>
     @Query("SELECT * FROM OfflinePack WHERE source=:id ORDER BY kind DESC") abstract suspend fun forId(id:String):List<OfflinePack>
-    @Delete abstract suspend fun forget(p:OfflinePack)
+    @Query("DELETE FROM OfflinePack WHERE source=:source AND kind=:kind AND directory=:directory") abstract suspend fun forget(source:String,kind:String,directory:String):Int
+    @Query("SELECT directory FROM OfflinePack") abstract suspend fun directories():List<String>
 }
-@Database(entities=[Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class],version=1)
+@Database(entities=[Bookmark::class,Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class],version=2)
 abstract class StudyDb:RoomDatabase() {
     abstract fun dao():StudyDao
     companion object {
+        val migration1to2=object:androidx.room.migration.Migration(1,2) {
+            override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS Bookmark (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+            }
+        }
         @Volatile private var instance:StudyDb?=null
         fun get(c:Context):StudyDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").build().also { instance=it }
+            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2).build().also { instance=it }
         }
     }
 }
