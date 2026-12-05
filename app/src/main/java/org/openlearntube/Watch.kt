@@ -11,6 +11,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -191,6 +192,13 @@ import java.util.Locale
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(s.term,style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() }.padding(vertical=8.dp))
         Text(s.cue.text)
+        val firstMeaning=m.entries.firstOrNull()
+        // Keep the first result above secondary controls without putting all senses before them.
+        if(m.lookupBusy) Text("Đang mở từ điển…")
+        else if(firstMeaning==null) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
+        else OutlinedButton(onClick={m.editGloss(firstMeaning.gloss)},modifier=Modifier.testTag("lookup-primary-meaning")) {
+            Text(firstMeaning.gloss)
+        }
         Actions {
             Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
             Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
@@ -204,10 +212,11 @@ import java.util.Locale
             if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
                 engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
         }
-        if(m.lookupBusy) Text("Đang mở từ điển…")
-        else if(m.entries.isEmpty()) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
-        m.entries.firstOrNull()?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
-        m.entries.forEach { e->Action(e.gloss){m.editGloss(e.gloss)} }
+        firstMeaning?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
+        for(i in 1 until m.entries.size) {
+            val e=m.entries[i]
+            Action(e.gloss){m.editGloss(e.gloss)}
+        }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         Action("Lưu từ và câu",!m.lookupBusy){m.save()}
     }

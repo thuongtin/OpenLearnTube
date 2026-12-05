@@ -76,3 +76,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **G4, WebM chunked:** [Đối chứng và hồi quy trên AVD](docs/evidence/g4-chunked-webm.md) chặn gói chỉ có 8192/22857 byte khi Segment khai báo lớn hơn EOF; lượt đủ mở file cục bộ và phát trong chế độ máy bay. Chưa thay nghiệm thu tải UI trên Pad.
 
 **G4, WebM Segment không có độ dài:** [Đối chứng trên AVD](docs/evidence/g4-chunked-webm.md#segment-không-khai-báo-độ-dài-cluster-vẫn-khai-báo) cho thấy app cũ đánh dấu sẵn sàng 8.192/22.857 byte dù còn giữa Cluster. Bản sửa chặn trước commit và vẫn phát gói đủ từ file khi máy bay. Đây chỉ là kiểm ranh giới có khai báo, không thay phép tải qua UI trên Pad.
+
+**[G2, nghĩa đầu trên màn hình nhỏ](docs/evidence/g2-first-meaning-compact.md):** cùng instrumentation trên AVD 320×480 dp, bản cũ chờ nghĩa quá hạn, ứng viên đạt 30/30 không cuộn (p95 242,0805 ms); rollback tái hiện lỗi. Không thay đo trên Pad. Phép giọng đọc AVD API 36 đạt 4/4 chế độ khi kiểm đúng nút nghĩa đầu thay vì khớp theo chữ trùng với trường nhập; ca chạm ngoài bảng tra cũng đạt.
