@@ -64,10 +64,12 @@ val tokens = Regex("""[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*""")
 
 private val studyWhitespace=Regex("""[\s\p{Z}]+""")
 
+internal fun collapseStudyWhitespace(text:String):String = text.replace(studyWhitespace," ").trim()
+
 // Subtitle layout and smart apostrophes are not differences in English word spelling.
 internal fun normalizeStudyText(text:String):String =
-    Normalizer.normalize(text.lowercase(Locale.ROOT),Normalizer.Form.NFC)
-        .replace('\u2019','\'').replace(studyWhitespace," ").trim()
+    collapseStudyWhitespace(Normalizer.normalize(text.lowercase(Locale.ROOT),Normalizer.Form.NFC)
+        .replace('\u2019','\''))
 
 internal fun clozeAnswerMatches(answer:String,term:String):Boolean =
     normalizeStudyText(answer)==normalizeStudyText(term)

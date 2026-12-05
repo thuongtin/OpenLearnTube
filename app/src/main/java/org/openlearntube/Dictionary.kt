@@ -36,7 +36,11 @@ class Dictionary(private val ctx:Context) {
         fun entry(word:String):String? =
             db.rawQuery("SELECT data FROM entries WHERE word=?",arrayOf(word)).use { if(it.moveToFirst()) it.getString(0) else null }
         // Prefer a literal entry if the bundled lexicon has one; normalize only on a miss.
-        val raw=entry(key) ?: normalizeStudyText(key).takeIf{it!=key}?.let(::entry) ?: return emptyList()
+        val raw=entry(key) ?: run {
+            val laidOut=collapseStudyWhitespace(key)
+            sequenceOf(laidOut,laidOut.replace('’','\''),laidOut.replace('\'','’'))
+                .distinct().filter{it!=key}.mapNotNull(::entry).firstOrNull()
+        } ?: return emptyList()
         val arr=JSONArray(raw)
         return buildList {
             for(i in 0 until arr.length()) {
