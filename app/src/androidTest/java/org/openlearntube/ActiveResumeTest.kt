@@ -14,8 +14,8 @@ import org.junit.Test
 
 /** A same-source reopen uses the live player even without a Room checkpoint. */
 class ActiveResumeTest {
-    private fun await(condition:()->Boolean) {
-        val deadline=SystemClock.elapsedRealtime()+10000
+    private fun await(timeout:Long=10_000,condition:()->Boolean) {
+        val deadline=SystemClock.elapsedRealtime()+timeout
         while(SystemClock.elapsedRealtime()<deadline) {
             if(condition())return
             Thread.sleep(25)
@@ -100,6 +100,59 @@ class ActiveResumeTest {
                 Playback.running.value!!.engine.currentPosition in 0..1000
             })
             step{Playback.running.value!!.engine.pause()}
+        }
+    }
+
+    @Test fun oldCheckpointCannotOverwriteAnExplicitCueDuringReopen() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val room=StudyDb.get(ctx)
+        val dao=room.dao()
+        val previous=6200L
+        val cue=3200L
+        fun lesson()=runBlocking{dao.lesson(Sample.id)}
+        fun sql(vararg statements:String)=runBlocking(Dispatchers.IO) {
+            statements.forEach{room.openHelper.writableDatabase.execSQL(it)}
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { activity->
+            fun step(block:(Desk)->Unit)=activity.onActivity{block(ViewModelProvider(it)[Desk::class.java])}
+            fun read(test:(Desk)->Boolean):Boolean {
+                var result=false; step{result=test(it)}; return result
+            }
+            step{it.open(Sample.id,at=0,fresh=true)}
+            await{read{!it.busy && Playback.running.value?.engine?.isPlaying==true}}
+            step{val player=checkNotNull(Playback.running.value).engine;player.pause();player.seekTo(previous)}
+            await{read{Playback.running.value!!.engine.currentPosition==previous}}
+            runBlocking(Dispatchers.IO) {
+                room.openHelper.writableDatabase.execSQL("DELETE FROM Lesson WHERE id=?",arrayOf(Sample.id))
+            }
+            assertNull(lesson())
+            // Hold the new Lesson insert long enough for at least one real service checkpoint
+            // to be attempted. An audit trigger captures a stale write even if the next tick repairs it.
+            sql("CREATE TABLE olt_checkpoint_audit(position INTEGER NOT NULL)",
+                """CREATE TRIGGER olt_slow_visit BEFORE INSERT ON Lesson WHEN NEW.position=3200 BEGIN
+                    SELECT (WITH RECURSIVE series(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM series WHERE i<20000000) SELECT sum(i) FROM series);
+                    END""",
+                """CREATE TRIGGER olt_audit_stale AFTER UPDATE OF position ON Lesson WHEN OLD.position<5000 AND NEW.position>=6200 BEGIN
+                    INSERT INTO olt_checkpoint_audit VALUES (NEW.position);
+                    END""")
+            try {
+                val start=SystemClock.elapsedRealtime()
+                step{it.open(Sample.id,at=cue)}
+                await(timeout=35_000){read{!it.busy} && lesson()!=null}
+                val elapsed=SystemClock.elapsedRealtime()-start
+                val stored=checkNotNull(lesson()).position
+                step{Playback.running.value!!.engine.pause()}
+                assertTrue("Controlled guard must span the 750 ms checkpoint interval: $elapsed",elapsed>=750)
+                assertTrue("Player should be near the requested cue",read{Playback.running.value!!.engine.currentPosition in cue..cue+1000})
+                val stale=runBlocking(Dispatchers.IO) {
+                    room.openHelper.readableDatabase.query("SELECT COUNT(*) FROM olt_checkpoint_audit")
+                        .use{it.moveToFirst();it.getInt(0)}
+                }
+                Log.i("OLT-Resume","guardedOpenMs=$elapsed stored=$stored staleWrites=$stale")
+                assertTrue("Old playhead was persisted during reopen: staleWrites=$stale position=$stored",stale==0 && stored in cue..cue+1000)
+            } finally {
+                sql("DROP TRIGGER olt_slow_visit","DROP TRIGGER olt_audit_stale","DROP TABLE olt_checkpoint_audit")
+            }
         }
     }
 
