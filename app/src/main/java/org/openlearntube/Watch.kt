@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.PlaybackException
@@ -59,9 +60,11 @@ import java.util.Locale
         }
     }
     val s=m.selection
-    LessonWithLookup(m,s) {
-        AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
-        LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    LessonWithLookup(m,s) { width,height ->
+        // Reserve space for learning controls in landscape and short split-screen windows.
+        val playerHeight=minOf(220.dp,width * (9f/16f),height * .45f)
+        AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 Heading(v.title)
                 val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
@@ -128,12 +131,13 @@ import java.util.Locale
     }
 }
 
-@Composable private fun LessonWithLookup(m:Desk,s:Selection?,content:@Composable ColumnScope.()->Unit) {
+@Composable private fun LessonWithLookup(m:Desk,s:Selection?,content:@Composable ColumnScope.(Dp,Dp)->Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize(),content=content)
+        val lessonWidth=maxWidth
+        val lessonHeight=maxHeight
+        Column(Modifier.fillMaxSize()) { content(lessonWidth,lessonHeight) }
         if(s!=null) {
             // The dialog decor can report the entire display, including the clipped system-bar area.
-            val lessonHeight=maxHeight
             Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
                 Surface(Modifier.heightIn(max=lessonHeight).fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
