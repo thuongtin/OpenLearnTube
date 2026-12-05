@@ -23,3 +23,16 @@ Lần đầu chậm hơn ở 11/12 cặp, median chênh trong từng cặp 48,11
 | Lần hai | 110,173 ms | 101,108 ms | 0,059 ms | 4/8 |
 
 Lần đầu của cặp đầu tiên vẫn lên 681,163 ms ở biến thể lùi TTS, so với 389,654 ms ở bản gốc; lùi TTS không loại được đuôi. Median chênh theo cặp không đạt ngưỡng sàng lọc kỹ thuật 25 ms, kể cả khi tính độ nhạy không gồm cặp đầu (18,589 ms). Không đưa biến thể vào sản phẩm. Nên đối chiếu khởi tạo cửa sổ và đường từ Main tới frame trên luồng học thực tế. Vẫn giữ phép G2 30 từ tới frame và biên âm thanh trên Pad; không dùng kết quả trên thay thế.
+
+## Đối chiếu pixel quay trên đúng APK CI
+
+Cài cùng [APK CI dfe1f87](release-snapshot-dfe1f87.md) vào hai AVD API 36 arm64 mới, 2 vCPU, offline. Đối chiếu SHA-256 sau mỗi lần cài. APK không đổi; một probe riêng chạm bằng native ACTION_DOWN/UP lên từ `ticket` ở cùng câu đã dừng. Mỗi AVD có tám lượt. Mốc bắt đầu ngay trước thao tác UP; mốc ảnh lấy từ [timestamp ghi trong MP4 của Android](https://android.googlesource.com/platform/frameworks/av/+/master/cmds/screenrecord/screenrecord.cpp). Sai số căn timeline MP4 tối đa 0,126 ms, không bao gồm khoảng giữa hai frame hoặc chi phí quay.
+
+| Lượt đầu | Frame còn chưa hiện “Vé.” | Frame tiếp theo đã hiện “Vé.” |
+|---|---:|---:|
+| AVD 1 | 951,078 ms | 1.267,924 ms |
+| AVD 2 | 1.581,429 ms | 1.631,332 ms |
+
+Đã xem cả vùng chữ theo chuyển động mở bảng ở cặp frame giáp thời điểm xuất hiện. Khoảng giữa hai frame là 316,846 và 49,903 ms, vì vậy chỉ báo theo khoảng, không chọn một thời điểm chính xác bên trong khoảng. Bảy lần sau mỗi AVD đạt lần khớp ảnh mẫu tại vị trí cố định từ 215,331 đến 387,719 ms; đó là cận trên cho lúc chữ đã hiện, không phải mốc chữ vừa xuất hiện.
+
+Lần đầu hiện muộn ở cả hai phiên quay trên APK không gắn mã dò. Việc quay có thể tác động kết quả; phép này chưa phân biệt chi phí mở cửa sổ, dựng UI và bộ lập lịch hệ thống. Một từ lặp lại không thay thế p95 30 từ; khung hình quay trên AVD không thay thế màn hình hay loa Pad. Giữ nguyên G2 và dữ liệu thiết bị tham chiếu.
