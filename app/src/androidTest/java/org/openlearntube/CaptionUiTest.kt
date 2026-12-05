@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.C
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.Executors
@@ -51,10 +52,31 @@ class CaptionUiTest {
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         assertEquals(PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
     }
+    private fun awaitCaptionStage(k:String,stage:String,condition:()->Boolean) {
+        try { until(condition) } catch(timeout:ComposeTimeoutException) {
+            // Use only fixed fixture booleans and enum-like states, not titles, URLs or caption text.
+            val state=runCatching {
+                ui.runOnIdle {
+                    val desk=ViewModelProvider(ui.activity)[Desk::class.java]
+                    val source=Playback.activeSource.value
+                    val engine=Playback.running.value?.engine
+                    "route=${desk.page} busy=${desk.busy} learning=${desk.learning} loading=${desk.captionLoading} "+
+                        "hasExpectedSource=${source?.id==ids[k]} expectedMedia=${engine?.currentMediaItem?.mediaId==ids[k]} "+
+                        "en=${source?.en!=null} vi=${source?.vi!=null} pending=${source?.pendingCaptions?.size} "+
+                        "playerState=${engine?.playbackState} playerError=${engine?.playerError?.errorCode}"
+                }
+            }.getOrDefault("state=unavailable")
+            val uiState=runCatching {
+                "targetHeading=${has("F2: $k")} missing=${has(missing)} failed=${has(failed)} "+
+                    "loading=${has("Đang nạp lời bài học…")} studyOn=${has("Tắt chế độ Học")}"
+            }.getOrDefault("uiState=unavailable")
+            throw AssertionError("Caption fixture $k stage=$stage $state $uiState",timeout)
+        }
+    }
     private fun open(k:String){
         ui.onNodeWithText("Tìm").performClick()
         ui.onNodeWithText("Từ khóa hoặc liên kết YouTube").performTextReplacement(ids.getValue(k))
-        click("Tìm hoặc mở");until{has("F2: $k")}
+        click("Tìm hoặc mở");awaitCaptionStage(k,"open"){has("F2: $k")}
     }
     private fun advance(k:String):Long{
         val p=ui.runOnIdle{Playback.running.value!!.engine}
@@ -107,7 +129,7 @@ class CaptionUiTest {
                 until{has("ticket")};ui.onNodeWithText("Nghe một lần").assertIsEnabled()
                 for(t in listOf("Ẩn VI","Hiện VI","Bạn có thể lấy vé giúp tôi không?"))ui.onNodeWithText(t).assertDoesNotExist()
             }else{
-                until{has(missing)};ui.onNodeWithText(failed).assertDoesNotExist()
+                awaitCaptionStage(k,"missing-en"){has(missing)};ui.onNodeWithText(failed).assertDoesNotExist()
                 ui.runOnIdle{val v=Playback.activeSource.value!!;assertNull(v.en);assertEquals(k=="vi",v.vi?.language=="vi")}
                 assertAbsentControls()
             }
