@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Dedicated API 36 AVD only. Does not change host networking, system trust, or repository build files.
+set -euo pipefail
+umask 077
+: "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
+s=${1:?Pass an explicit emulator serial}
+[[ "$s" =~ ^emulator-[0-9]+$ ]]
+a(){ adb -s "$s" "$@"; }
+guard(){
+  [[ "$(a emu avd name | tr -d '\r' | head -1)" == "$OLT_DISPOSABLE_AVD" &&
+     "$(a shell getprop ro.kernel.qemu | tr -d '\r')" == 1 &&
+     "$(a shell getprop ro.build.version.sdk | tr -d '\r')" == 36 ]]
+}
+guard
+pkg=org.openlearntube.android
+[[ -z "$(a shell pm list packages --user 0 "$pkg")" ]] || { echo "Use a fresh dedicated AVD"; exit 2; }
+[[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 0 ]]
+repo=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+installed=0; airplane=0
+cleanup(){
+  if guard; then
+    if [[ $installed == 1 ]]; then a shell run-as "$pkg" rm -f cache/g4-tls-key.der; fi
+    if [[ $airplane == 1 ]]; then a shell cmd connectivity airplane-mode disable; fi
+  fi
+  # Only our mktemp directory. Never install this lab APK or its key on a personal device.
+  python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
+}
+trap cleanup EXIT
+mkdir "$tmp/src"
+git -C "$repo" archive HEAD | tar -xf - -C "$tmp/src"
+debug="$tmp/src/app/src/debug"
+mkdir -p "$debug/res/raw" "$debug/res/xml"
+openssl req -new -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+  -addext subjectAltName=DNS:localhost -addext basicConstraints=critical,CA:TRUE \
+  -keyout "$tmp/key.pem" -out "$debug/res/raw/g4_origin.pem" 2>"$tmp/openssl.log"
+openssl pkcs8 -topk8 -nocrypt -inform PEM -outform DER -in "$tmp/key.pem" -out "$tmp/key.der"
+cat >"$debug/AndroidManifest.xml" <<'XML'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/g4_lab_trust"/>
+</manifest>
+XML
+cat >"$debug/res/xml/g4_lab_trust.xml" <<'XML'
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">localhost</domain>
+        <trust-anchors><certificates src="@raw/g4_origin"/></trust-anchors>
+    </domain-config>
+</network-security-config>
+XML
+(cd "$tmp/src"; ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
+guard
+a install --user 0 "$tmp/src/app/build/outputs/apk/debug/app-debug.apk"; installed=1
+a install --user 0 "$tmp/src/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+a shell run-as "$pkg" mkdir -p cache
+# adb shell v2 with no PTY preserves binary stdin.
+a shell -T "run-as $pkg sh -c 'cat > cache/g4-tls-key.der'" < "$tmp/key.der"
+phase(){
+  local file="$tmp/$2.txt"
+  guard
+  a shell am instrument -w -e class "org.openlearntube.PartialTransferUiTest#$1" -e g4Partial "$2" \
+    "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$file"
+  cat "$file"
+  grep -Eq '^OK \(1 test\)' "$file"
+}
+phase cutAtOrigin cut
+a shell am force-stop --user 0 "$pkg"
+phase cancelThenManualRetry cancelRetry
+airplane=1; a shell cmd connectivity airplane-mode enable
+a shell am force-stop --user 0 "$pkg"
+phase recoveredAudioOffline offline
+a logcat -d -s OLT-G4:I
