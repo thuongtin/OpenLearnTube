@@ -185,8 +185,8 @@ import java.util.Locale
         if(m.lookupBusy) Text("Đang mở từ điển…")
         else if(m.entries.isEmpty()) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
         m.entries.firstOrNull()?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
-        m.entries.forEach { e->Action(e.gloss){m.gloss=e.gloss} }
-        OutlinedTextField(m.gloss,{m.gloss=it},label={Text("Nghĩa đã chọn hoặc ghi riêng")})
+        m.entries.forEach { e->Action(e.gloss){m.editGloss(e.gloss)} }
+        OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         Action("Lưu từ và câu",!m.lookupBusy){m.save()}
     }
 }
