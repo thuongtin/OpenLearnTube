@@ -53,7 +53,7 @@ import java.util.Locale
     val lines=v.en?.lines.orEmpty()
     val current=Transcript.active(lines,time)
     val s=m.selection
-    Column(Modifier.fillMaxSize()) {
+    LessonWithLookup(m,s) {
         AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
         LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
@@ -120,14 +120,21 @@ import java.util.Locale
             }
         }
     }
-    if(s!=null) {
-        // Keep the source controls in their window so accessibility services can return to them.
-        Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-            Surface(Modifier.fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    Box(Modifier.weight(1f)) { Lookup(m,s) }
-                    Divider()
-                    Box(Modifier.padding(horizontal=16.dp)) { Action("Đóng bảng tra"){m.closeLookup()} }
+}
+
+@Composable private fun LessonWithLookup(m:Desk,s:Selection?,content:@Composable ColumnScope.()->Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(),content=content)
+        if(s!=null) {
+            // The dialog decor can report the entire display, including the clipped system-bar area.
+            val lessonHeight=maxHeight
+            Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+                Surface(Modifier.heightIn(max=lessonHeight).fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        Box(Modifier.weight(1f)) { Lookup(m,s) }
+                        Divider()
+                        Box(Modifier.padding(horizontal=16.dp)) { Action("Đóng bảng tra"){m.closeLookup()} }
+                    }
                 }
             }
         }
