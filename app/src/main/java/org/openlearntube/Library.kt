@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,15 +84,33 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
         var i by rememberSaveable{mutableIntStateOf(0)}
         val c=cards[i.mod(cards.size)]
         key(c.id,i) {
-            var typed by rememberSaveable {mutableStateOf("")};var result by rememberSaveable {mutableStateOf("")}
-            var reveal by rememberSaveable {mutableStateOf(false)}
             val choices=remember(c,cards){quizChoices(c,cards)}
-            Text(c.cloze(),style=MaterialTheme.typography.h5)
-            fun check(ok:Boolean){result=if(ok)"Đúng!" else "Chưa đúng. Hãy thử lại."}
-            OutlinedTextField(typed,{typed=it},label={Text("Điền từ hoặc cụm")});Action("Kiểm tra"){check(typed.trim().equals(c.word(),true))}
-            if(choices.isNotEmpty()) {Text("Chọn nghĩa của ${c.word()}"); choices.forEach{ Action(it){check(it==c.gloss)} } }
-            Text(result);if(reveal){Text(c.sentence);Text(c.gloss)}
-            Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.open(c.source,c.start,consent=false)};Action("Câu tiếp"){i++} }
+            var meaningMode by rememberSaveable {mutableStateOf(false)}
+            val meaning=meaningMode && choices.isNotEmpty()
+            if(choices.isNotEmpty()) {
+                val focus=LocalFocusManager.current
+                TabRow(selectedTabIndex=if(meaning) 1 else 0) {
+                    Tab(selected=!meaning,onClick={focus.clearFocus();meaningMode=false},text={Text("Điền từ")})
+                    Tab(selected=meaning,onClick={focus.clearFocus();meaningMode=true},text={Text("Chọn nghĩa")})
+                }
+            }
+            // The meaning prompt names the word, so never compose it alongside the cloze input.
+            key(meaning) {
+                var typed by rememberSaveable {mutableStateOf("")}
+                var result by rememberSaveable {mutableStateOf("")}
+                var reveal by rememberSaveable {mutableStateOf(false)}
+                fun check(ok:Boolean){result=if(ok)"Đúng!" else "Chưa đúng. Hãy thử lại."}
+                if(meaning) {
+                    Text("Chọn nghĩa của ${c.word()}",style=MaterialTheme.typography.h5)
+                    choices.forEach{ Action(it){check(it==c.gloss)} }
+                } else {
+                    Text(c.cloze(),style=MaterialTheme.typography.h5)
+                    OutlinedTextField(typed,{typed=it},label={Text("Điền từ hoặc cụm")})
+                    Action("Kiểm tra"){check(typed.trim().equals(c.word(),true))}
+                }
+                Text(result);if(reveal){Text(c.sentence);Text(c.gloss)}
+                Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.open(c.source,c.start,consent=false)};Action("Câu tiếp"){i++} }
+            }
         }
     }
 }
