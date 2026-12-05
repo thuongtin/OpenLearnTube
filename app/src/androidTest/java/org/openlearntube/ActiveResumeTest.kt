@@ -3,6 +3,7 @@ package org.openlearntube
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
@@ -72,4 +73,34 @@ class ActiveResumeTest {
             step{Playback.running.value!!.engine.pause()}
         }
     }
+    @Test fun finishedSourceWithNoHistoryStartsFromBeginning() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val room=StudyDb.get(ctx)
+        val dao=room.dao()
+        fun lesson()=runBlocking{dao.lesson(Sample.id)}
+        ActivityScenario.launch(MainActivity::class.java).use { activity->
+            fun step(block:(Desk)->Unit)=activity.onActivity{block(ViewModelProvider(it)[Desk::class.java])}
+            fun read(test:(Desk)->Boolean):Boolean {
+                var result=false
+                step{result=test(it)}
+                return result
+            }
+            step{it.open(Sample.id,at=8750,fresh=true)}
+            await{read{it.video?.id==Sample.id && Playback.running.value?.engine?.playbackState==Player.STATE_ENDED}}
+            runBlocking(Dispatchers.IO) {
+                room.openHelper.writableDatabase.execSQL("DELETE FROM Lesson WHERE id=?",arrayOf(Sample.id))
+            }
+            assertNull(lesson())
+            step{it.open(Sample.id)}
+            await{read{!it.busy} && lesson()!=null}
+            val opened=checkNotNull(lesson()).position
+            Log.i("OLT-Resume","saved=$opened expected=0 afterEnd=true")
+            assertTrue("Finished lesson should restart when there is no history: $opened",opened in 0..500)
+            assertTrue("Player should reopen near the beginning",read{
+                Playback.running.value!!.engine.currentPosition in 0..1000
+            })
+            step{Playback.running.value!!.engine.pause()}
+        }
+    }
+
 }
