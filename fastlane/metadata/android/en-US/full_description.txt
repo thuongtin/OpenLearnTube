@@ -1,0 +1,1 @@
+Replay a caption, look up a word or phrase in the bundled English-Vietnamese dictionary, then review its original context offline. No account, advertising SDK or analytics.

@@ -1,0 +1,122 @@
+package org.openlearntube
+
+import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun Actions(content:@Composable ()->Unit) {
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),) { content() }
+}
+@Composable fun Watch(m:Desk) {
+    val service by Playback.running.collectAsState()
+    val pl=service?.engine
+    val v=m.video
+    if(pl==null || v==null) {Text("Chưa có video đang mở.");return}
+    var time by remember {mutableLongStateOf(pl.currentPosition)}
+    var error by remember {mutableStateOf(false)}
+    LaunchedEffect(pl) { while(true) { time=pl.currentPosition; error=pl.playerError!=null;delay(100) } }
+    LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
+    val lines=v.en?.lines.orEmpty()
+    val current=Transcript.active(lines,time)
+    val s=m.selection
+    Column(Modifier.fillMaxSize()) {
+        if(s==null) AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
+        if(s!=null) { Lookup(m,s); return@Column }
+        LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            item {
+                Heading(v.title)
+                val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
+                val marked=marks.any{it.id==v.id}
+                Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
+                if(error) { Text("Không phát được media. Kiểm tra kết nối hoặc gói đã tải.");Action("Mở lại nguồn"){m.open(v.id,time)} }
+                Actions {
+                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.learning=!m.learning;service?.continuous()}
+                    if(m.learning) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
+                }
+                if(m.learning) {
+                    val cue=service?.studied ?: current
+                    if(v.captionError) Text("Một track phụ đề chưa tải được.")
+                    if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
+                    else if(lines.isEmpty())Text("Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.")
+                    else {
+                        Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công")
+                        if(!m.hidden && cue!=null) {
+                            Text(cue.text,style=MaterialTheme.typography.h6)
+                            if(m.showVi) Transcript.translation(cue,v.vi?.lines.orEmpty())?.let {Text(it.text)}
+                            Text("Chạm từ để tra hoặc mở rộng thành cụm:")
+                            Actions { tokens.findAll(cue.text).forEachIndexed { i,word-> Action(word.value){m.pick(cue,i)} } }
+                        }
+                        if(cue!=null) Actions {Action("Nghe một lần"){service?.listen(cue,false)}; Action("Lặp câu"){service?.listen(cue,true)}}
+                        Actions { Action("Phát liên tục"){service?.continuous();pl.play()}; listOf(.75f,1f,1.25f).forEach { Action("${it}×"){pl.setPlaybackSpeed(it)} } }
+                        if(v.vi!=null) Action(if(m.showVi)"Ẩn VI" else "Hiện VI"){m.showVi=!m.showVi}
+                    }
+                }
+                if(!m.learning && v.pendingCaptions.any { it.language=="en" }) Action("Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
+                val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
+                if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,time,fresh=true) }
+                if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
+                    val progress=m.transfer
+                    if(progress!=null) {
+                        Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
+                        Action("Hủy tải"){m.cancelDownload()}
+                    } else {
+                        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+                        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
+                        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
+                    }
+                }
+                if(m.learning && !m.hidden) Heading("Lời theo thời gian")
+            }
+            if(m.learning && !m.hidden) itemsIndexed(lines) { _,line ->
+                Column(Modifier.fillMaxWidth().clickable {service?.continuous();pl.seekTo(line.start);pl.play()}.padding(vertical=8.dp)) {
+                    Text("${line.start/60000}:%02d".format(line.start/1000%60),style=MaterialTheme.typography.caption)
+                    Text(line.text,color=if(line==current)MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
+                }
+                Divider()
+            }
+        }
+    }
+}
+@Composable private fun Lookup(m:Desk,s:Selection) {
+    val ctx=LocalContext.current.applicationContext
+    var tts by remember {mutableStateOf<TextToSpeech?>(null)}
+    var ready by remember {mutableStateOf(false)}
+    DisposableEffect(ctx) {
+        val engine=TextToSpeech(ctx) {code->ready=code==TextToSpeech.SUCCESS}
+        tts=engine
+        onDispose { engine.stop();engine.shutdown() }
+    }
+    val voice=if(ready) tts?.voices?.firstOrNull {it.locale.language=="en" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty()} else null
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Text(s.cue.text); Heading(s.term)
+        Actions {
+            Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
+            Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
+            Action("Bỏ từ đầu",s.first<s.last){m.adjust(s.first+1,s.last)}
+            Action("Bỏ từ cuối",s.first<s.last){m.adjust(s.first,s.last-1)}
+        }
+        Action(if(voice==null)"Thiếu giọng EN cục bộ" else "Đọc bằng giọng EN",voice!=null) {
+            if(tts?.setVoice(voice)==TextToSpeech.SUCCESS) tts?.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
+        }
+        if(m.lookupBusy) Text("Đang mở từ điển…")
+        else if(m.entries.isEmpty()) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
+        m.entries.firstOrNull()?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
+        m.entries.forEach { e->Action(e.gloss){m.gloss=e.gloss} }
+        OutlinedTextField(m.gloss,{m.gloss=it},label={Text("Nghĩa đã chọn hoặc ghi riêng")})
+        Actions {Action("Lưu từ và câu",!m.lookupBusy){m.save()};Action("Đóng bảng tra"){m.closeLookup()} }
+    }
+}

@@ -1,0 +1,20 @@
+Starting: Intent { act=android.intent.action.SEND typ=text/plain cmp=org.openlearntube.android/org.openlearntube.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: org.openlearntube.android/org.openlearntube.MainActivity
+TotalTime: 558
+WaitTime: 559
+Complete
+Share via Android, system state: ('PLAYING', 13961)
+Physical panel (emulator): mWakefulness=Asleep
+Media position while app background + screen asleep: 16157 19223
+system pause: ('PAUSED', 19321)
+system play: ('PLAYING', 19330)
+Starting: Intent { act=android.intent.action.SEND typ=text/plain cmp=org.openlearntube.android/org.openlearntube.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: org.openlearntube.android/org.openlearntube.MainActivity
+TotalTime: 735
+WaitTime: 737
+Complete
+savedMs: 20402 firstPlayingStatePositionMs: 20402 delta: 0

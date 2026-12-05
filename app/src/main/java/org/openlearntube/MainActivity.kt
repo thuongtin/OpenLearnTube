@@ -1,0 +1,93 @@
+package org.openlearntube
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.media3.session.*
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.delay
+
+class MainActivity:ComponentActivity() {
+    private val desk:Desk by viewModels()
+    private lateinit var connection:ListenableFuture<MediaController>
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        connection=MediaController.Builder(this, SessionToken(this,ComponentName(this,Playback::class.java))).buildAsync()
+        setContent { App(desk) }
+        if(savedInstanceState==null) accept(intent)
+    }
+    override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); accept(intent) }
+    private fun accept(intent:Intent?) {
+        if(intent?.action!=Intent.ACTION_SEND)return
+        val text=intent.getStringExtra(Intent.EXTRA_TEXT) ?:return
+        desk.page="search"; desk.query=text
+        YoutubeSource.id(text)?.let { desk.open(it) } ?:run { desk.message="Liên kết chia sẻ không phải video YouTube." }
+    }
+    override fun onDestroy() { MediaController.releaseFuture(connection); super.onDestroy() }
+}
+@Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { Text(label) } }
+@Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
+@Composable fun App(m:Desk) {
+    val history by remember(m){m.dao.history()}.collectAsState(emptyList())
+    val cards by remember(m){m.dao.cards()}.collectAsState(emptyList())
+    val packs by remember(m){m.dao.packs()}.collectAsState(emptyList())
+    var day by remember { mutableLongStateOf(today()) }
+    LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
+    val due by remember(day){m.dao.due(day)}.collectAsState(emptyList())
+    val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
+    BackHandler(m.page!="home" || m.selection!=null) { if(m.selection!=null)m.closeLookup() else m.back() }
+    MaterialTheme(colors=lightColors(primary=Color(0xff205a53),secondary=Color(0xff80551e))) {
+        Surface(modifier=Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                    listOf("home" to "Hôm nay","search" to "Tìm","library" to "Thư viện").forEach { (p,text) ->
+                        TextButton(onClick={m.closeLookup(); m.message="";m.page=p}) { Text(text) }
+                    }
+                }
+                if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
+                    Text(m.message,Modifier.weight(1f)); m.retry?.let { TextButton(onClick=it) {Text("Thử lại")} }
+                    TextButton(onClick={m.message=""}){Text("Đóng")}
+                }
+                androidx.compose.runtime.saveable.rememberSaveableStateHolder().SaveableStateProvider(m.page) { when(m.page) {
+                    "watch" -> Watch(m)
+                    "library" -> Library(m,cards,packs,history)
+                    "review" -> Review(m,due,cards)
+                    "quiz" -> Quiz(m,cards)
+                    "licenses" -> Notices()
+                    else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(m.page=="search") {
+                            Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
+                            Action("Tìm hoặc mở",!m.busy){m.search()}
+                            Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.")
+                            m.hits.forEach { Action(it.title){m.open(it.id)} }
+                        } else {
+                            Heading("Hôm nay")
+                            Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
+                            Action("Ôn thẻ đến hạn"){m.page="review"}
+                            if(m.video!=null) Action("Về trình phát"){m.watch()}
+                            history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
+                            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
+                            Action("Quiz từ câu đã lưu"){m.page="quiz"}
+                            Action("Quyền riêng tư và giấy phép"){m.page="licenses"}
+                        }
+                    }
+                } }
+            }
+            m.resumeAsk?.let { (id,at)-> AlertDialog(onDismissRequest={m.resumeAsk=null},title={Text("Mở nguồn trực tuyến?")},text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},confirmButton={Action("Mở YouTube"){m.resumeAsk=null;m.open(id,at,fresh=true)}},dismissButton={Action("Ở lại"){m.resumeAsk=null}}) }
+        }
+    }
+}

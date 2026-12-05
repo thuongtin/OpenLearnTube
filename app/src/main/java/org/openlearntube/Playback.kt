@@ -1,0 +1,98 @@
+package org.openlearntube
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.*
+import androidx.compose.runtime.*
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** A denial from the media server is terminal, unlike an unavailable optional caption. */
+internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
+    private fun denied(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        generateSequence<Throwable>(info.exception){it.cause}.filterIsInstance<InvalidResponseCodeException>()
+            .any { SourceGate.http(it.responseCode)!=null }
+    override fun getRetryDelayMsFor(loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        if(denied(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+    override fun getFallbackSelectionFor(fallbackOptions:LoadErrorHandlingPolicy.FallbackOptions,loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        if(denied(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
+}
+
+class Playback:MediaSessionService() {
+    private lateinit var session:MediaSession
+    lateinit var engine:ExoPlayer; private set
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val dao by lazy { StudyDb.get(this).dao() }
+    val source:Video? get()=activeSource.value
+    var segment by mutableStateOf<Line?>(null); private set
+    var studied by mutableStateOf<Line?>(null); private set
+    private var loop=false
+    companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
+    override fun onCreate() {
+        super.onCreate()
+        engine=ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true).build()
+        engine.setWakeMode(C.WAKE_MODE_LOCAL)
+        engine.addListener(object:Player.Listener {
+            override fun onPlayerError(error:PlaybackException) {
+                val http=generateSequence<Throwable>(error){it.cause}
+                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()?.responseCode
+                android.util.Log.i("OLT-Player","error code=${error.errorCode} http=${http ?: 0}")
+            }
+            override fun onPlaybackStateChanged(state:Int) {
+                if(state==Player.STATE_ENDED && engine.playWhenReady && segment!=null) finishSegment()
+            }
+            override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
+                if(reason==Player.DISCONTINUITY_REASON_SEEK) {
+                    val cue=segment
+                    if(cue==null || new.positionMs !in cue.start until cue.end) continuous()
+                }
+            }
+            override fun onIsPlayingChanged(isPlaying:Boolean) {
+                if(isPlaying) {
+                    val groups=engine.currentTracks.groups
+                    android.util.Log.i("OLT-Player","playing audio=${groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}} video=${groups.any{it.type==C.TRACK_TYPE_VIDEO && it.isSelected}}")
+                }
+                if(isPlaying && segment==null) studied=null
+            }
+        })
+        val intent=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
+        session=MediaSession.Builder(this,engine).setSessionActivity(intent).build()
+        running.value=this
+        scope.launch {
+            var tick=0
+            while(isActive) {
+                delay(50)
+                val pos=engine.currentPosition
+                segment?.let { if(engine.isPlaying && pos>=it.end) { finishSegment() } }
+                if(++tick==15) { tick=0; checkpoint() }
+            }
+        }
+    }
+    private suspend fun checkpoint() { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
+    fun open(video:Video,position:Long) {
+        val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
+        fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
+        val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
+        val src=if(video.split) MergingMediaSource(base,factory.createMediaSource(item(requireNotNull(video.audio)))) else base
+        activeSource.value=video; continuous()
+        engine.setMediaSource(src,position.coerceAtLeast(0)); engine.prepare(); engine.play()
+    }
+    private fun finishSegment() {
+        val cue=segment ?:return
+        if(loop){ engine.seekTo(cue.start);engine.play() }
+        else { engine.pause();segment=null;studied=cue }
+    }
+    fun listen(cue:Line,repeat:Boolean) { studied=cue;segment=cue; loop=repeat; engine.seekTo(cue.start); engine.play() }
+    fun continuous() { segment=null;studied=null }
+    override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
+    override fun onDestroy() { running.value=null; activeSource.value=null; scope.cancel(); session.release(); engine.release(); super.onDestroy() }
+}

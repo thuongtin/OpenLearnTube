@@ -1,0 +1,130 @@
+package org.openlearntube
+
+import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.net.Uri
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.UUID
+
+data class Transfer(val bytes:Long,val total:Long?)
+class DownloadRepository(private val ctx:Context,private val dao:StudyDao, private val freeBytes:(File)->Long={it.usableSpace}) {
+    private val root = File(ctx.noBackupFilesDir,"packs").apply { mkdirs() }
+    companion object {
+        private val lock=Mutex()
+        private val bulk=okhttp3.OkHttpClient.Builder().retryOnConnectionFailure(false)
+            .connectTimeout(15,java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30,java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+    private suspend fun readRemote(url:String,action:suspend (okhttp3.Response)->Unit)=coroutineScope {
+        val call=bulk.newCall(Request.Builder().url(url).build())
+        val cancelWatch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { call.cancel() }
+        }
+        try { call.execute().use { action(it) } } finally { cancelWatch.cancel() }
+    }
+    private fun digest(file:File):String = file.inputStream().use { input ->
+        val md=MessageDigest.getInstance("SHA-256"); val buf=ByteArray(65536)
+        while(true) { val n=input.read(buf); if(n<0) break; md.update(buf,0,n) }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+    private fun track(t:Track) = JSONObject().put("lang",t.language).put("auto",t.auto).put("lines",JSONArray().apply {
+        t.lines.forEach { put(JSONArray().put(it.start).put(it.end).put(it.text)) }
+    })
+    private fun track(j:JSONObject) = Track(j.getString("lang"),j.getBoolean("auto"),j.getJSONArray("lines").let { a ->
+        (0 until a.length()).map { a.getJSONArray(it).let { v -> Line(v.getLong(0),v.getLong(1),v.getString(2)) } }
+    })
+    private fun tracks(file:File):Set<String> {
+        val x=MediaExtractor()
+        return try { x.setDataSource(file.path); (0 until x.trackCount).mapNotNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.substringBefore('/') }.toSet() }
+        finally { x.release() }
+    }
+    suspend fun download(v:Video,kind:String,includeVi:Boolean,report:suspend (Transfer)->Unit):OfflinePack = withContext(Dispatchers.IO) { lock.withLock {
+        require(kind in setOf("audio","video"))
+        require(!v.en?.lines.isNullOrEmpty()) { "Thiếu lời EN để học ngoại tuyến." }
+        val uuid=UUID.randomUUID().toString()
+        val stage=File(root,"$uuid.part").apply { check(mkdir()) }
+        val final=File(root,uuid)
+        var committed=false
+        try {
+            val files=linkedMapOf<String,String>()
+            if(kind=="video") files["video"]=requireNotNull(v.video) { "Không có video." }
+            if(kind=="audio" || v.split) files["audio"]=requireNotNull(v.audio) { "Không có luồng âm thanh." }
+            val manifest=JSONObject().put("en",track(v.en!!)).put("split",kind=="video" && v.split)
+            if(includeVi && v.vi!=null) manifest.put("vi",track(v.vi))
+            var finished=0L
+            files.entries.forEachIndexed { index, (name,url) ->
+                val f=File(stage,name)
+                suspend fun copy(input:InputStream,length:Long) {
+                    require(length<0 || freeBytes(stage) > length+1024*1024) { "Không đủ dung lượng." }
+                    val total=if(index==files.size-1 && length>0) finished+length else null
+                    val buf=ByteArray(65536); var count=0L; var last=0L
+                    f.outputStream().use { out ->
+                        while(true) { currentCoroutineContext().ensureActive(); val n=input.read(buf); if(n<0) break
+                            out.write(buf,0,n); count+=n
+                            if(count-last>=131072 || last==0L) { report(Transfer(finished+count,total)); last=count }
+                        }
+                    }
+                    check(count>0 && (length<0 || length==count)) { "Tệp tải chưa đủ." }
+                    finished+=count; report(Transfer(finished,total))
+                }
+                if(url.startsWith("asset:///sample/")) {
+                    ctx.assets.open(url.removePrefix("asset:///")).use { copy(it,it.available().toLong()) }
+                } else {
+                    require(url.startsWith("https://"))
+                    readRemote(url) { response ->
+                        check(response.isSuccessful) { "Tải thất bại: HTTP ${response.code}" }
+                        val body=requireNotNull(response.body)
+                        if(response.code==206) {
+                            val bytes=body.contentLength()
+                            check(bytes>0 && response.header("Content-Range")=="bytes 0-${bytes-1}/$bytes") { "Nguồn chỉ trả một phần tệp." }
+                        }
+                        body.byteStream().use { copy(it,body.contentLength()) }
+                        val expected=if(name=="audio") v.audioBytes else v.videoBytes
+                        check(expected==null || f.length()==expected) { "Dung lượng tệp khác metadata nguồn." }
+                    }
+                }
+                val media=tracks(f)
+                check(name in media && (name!="video" || v.split || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
+                manifest.put(name,digest(f))
+            }
+            File(stage,"lesson.json").writeText(manifest.toString())
+            val p=OfflinePack(v.id,kind,uuid,v.title)
+            val old=dao.forId(v.id).find { it.kind==kind }
+            currentCoroutineContext().ensureActive()
+            withContext(NonCancellable) {
+                check(stage.renameTo(final)); dao.record(p); committed=true
+                old?.let { File(root,it.directory).deleteRecursively() }
+            }
+            p
+        } finally { stage.deleteRecursively(); if(!committed) final.deleteRecursively() }
+    } }
+    fun open(p:OfflinePack):Video {
+        val dir=File(root,p.directory); val j=JSONObject(File(dir,"lesson.json").readText())
+        fun uri(key:String):String? {
+            if(!j.has(key)) return null
+            val f=File(dir,key); check(f.isFile && digest(f)==j.getString(key)) { "Gói hỏng: $key." }; return Uri.fromFile(f).toString()
+        }
+        val v=uri("video"); val a=uri("audio"); val split=j.getBoolean("split"); val en=track(j.getJSONObject("en"))
+        check(en.language=="en" && en.lines.isNotEmpty() && (p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null)))
+        return Video(p.source,p.title,v,a,split,en,j.optJSONObject("vi")?.let(::track))
+    }
+    suspend fun remove(p:OfflinePack)=withContext(Dispatchers.IO) { lock.withLock { if(dao.forget(p.source,p.kind,p.directory)==1) File(root,p.directory).deleteRecursively() } }
+    suspend fun cleanup()=withContext(Dispatchers.IO) { lock.withLock { val known=dao.directories().toSet()
+        root.listFiles()?.filter { it.name.endsWith(".part") || (runCatching { UUID.fromString(it.name) }.isSuccess && it.name !in known) }?.forEach { it.deleteRecursively() } } }
+}
+object Sample {
+    const val id="sample-local"
+    fun read(ctx:Context):Video {
+        fun t(lang:String)=Track(lang,false,Transcript.parse(ctx.assets.open("sample/$lang.ttml").bufferedReader().use { it.readText() }))
+        return Video(id,"Bài mẫu cục bộ: At the station","asset:///sample/video.mp4","asset:///sample/audio.m4a",false,t("en"),t("vi"))
+    }
+}
