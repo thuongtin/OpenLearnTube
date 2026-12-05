@@ -53,6 +53,9 @@ for mode in none network local; do grep -F "catalog=$mode" "$tmp/receipts" >/dev
 grep -F 'synthesis=local local=true fixtureMatch=true' "$tmp/receipts"
 [[ $(grep -c 'synthesis=' "$tmp/receipts") == 1 ]]
 grep -E 'wasPlaying=|save=verified|onceEnd' "$tmp/receipts"
+for mode in none network local dismiss; do
+  grep -F "mode=$mode firstMeaningVisibleBeforeSelection=true" "$tmp/receipts"
+done
 grep -F 'mode=dismiss controlWhileCatalogPending=true' "$tmp/receipts"
 # A real touch outside the dialog must not discard a draft before explicit Save.
 guard
