@@ -17,7 +17,13 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
     val hi get()=spans[last].range.last+1
     val term get()=cue.text.substring(lo,hi)
 }
-class Desk(private val app:Application):AndroidViewModel(app) {
+class Desk internal constructor(
+    private val app:Application,
+    private val lookupSource:suspend (Dictionary,String)->List<Entry>,
+):AndroidViewModel(app) {
+    constructor(app:Application):this(app,{ dictionary,term ->
+        withContext(Dispatchers.IO) { dictionary.lookup(term) }
+    })
     val dao=StudyDb.get(app).dao()
     val downloads=DownloadRepository(app,dao)
     private val dictionary=Dictionary(app)
@@ -62,11 +68,12 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     var resumeAsk by mutableStateOf<Pair<String,Long?>?>(null)
     var gloss by mutableStateOf("")
     var entries by mutableStateOf(emptyList<Entry>())
-    var lookupBusy by mutableStateOf(false)
+    var lookupBusy by mutableStateOf(false); private set
     var transfer by mutableStateOf<Transfer?>(null)
     private var transferJob:Job?=null
     private var loadJob:Job?=null
     private var lookupJob:Job?=null
+    private var lookupGeneration=0L
     private val player get()=Playback.running.value
     init {
         viewModelScope.launch { downloads.cleanup() }
@@ -161,19 +168,29 @@ class Desk(private val app:Application):AndroidViewModel(app) {
         selection=s.copy(first=first,last=last); lookup()
     }
     private fun lookup() {
-        lookupJob?.cancel()
         val term=selection?.term ?:return
+        val generation=++lookupGeneration
+        lookupJob?.cancel()
         gloss=""; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
-                entries=withContext(Dispatchers.IO) { dictionary.lookup(term) }
-                gloss=entries.firstOrNull()?.gloss.orEmpty()
-            } finally { lookupBusy=false }
+                val found=lookupSource(dictionary,term)
+                if(generation==lookupGeneration) {
+                    entries=found
+                    gloss=found.firstOrNull()?.gloss.orEmpty()
+                }
+            } catch(e:Exception) {
+                if(e is CancellationException || generation==lookupGeneration) throw e
+            } finally {
+                // A cancelled IO lookup may finish after its replacement has started.
+                if(generation==lookupGeneration) lookupBusy=false
+            }
         }
     }
     fun closeLookup(restore:Boolean=true) {
         val s=selection ?:return
-        lookupJob?.cancel(); selection=null
+        ++lookupGeneration
+        lookupJob?.cancel(); lookupJob=null; selection=null; lookupBusy=false
         if(restore) player?.engine?.let { if(it.currentPosition!=s.position) it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
     }
     fun save() {

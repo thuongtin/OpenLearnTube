@@ -26,6 +26,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 | G6 | Đạt logic/quiz trong phiên; gate mở | [Ma trận quiz AVD API 36](docs/evidence/g6-quiz-matrix.md) kiểm từ đồng nghĩa, cụm, thẻ thiếu nghĩa và lịch không đổi. AVD kỹ thuật ngày 1 (05/12, APK 7eafa34): sau Nhớ và quiz là 0 đến hạn/1 lượt ôn/1 mới, revision 1. Theo receipt đã có, hẹn một lần 08:05 ngày 06/12/2026 (UTC+7); chưa có kết quả ngày 2. Mở lạnh đúng AVD/APK cũ: kỳ vọng 1/0/0, quiz không đổi due/revision, nút nghe lại về đúng cue. Không đổi giờ hoặc đặt thêm hẹn. |
 | Nghiên cứu | Chưa đo | Chưa có nhóm 5 người, không tuyển/không liên hệ; dùng [phiếu hiện có](docs/FIELD-TEST.md). Đếm ≥4/5 cùng người tự lưu trong 180 s **và** tự tìm lại câu ở buổi sau. |
 
+**F3, đổi vùng chọn trong khi đang tra:** trên AVD API 36 ngoại tuyến, buộc request “pick” bị hủy quay về Main trong khi request “pick up” còn chờ IO. Logic cũ thất bại do request cũ tắt trạng thái đang tra của request mới (1/2 ca thất bại). Sau khi giới hạn cập nhật theo request hiện hành, cùng APK kiểm thử đạt 2/2; ca Compose riêng tra/lưu, ôn SM-2 và quiz đạt 1/1. Phép này kiểm thứ tự hoàn tất, không đóng chỉ tiêu độ trễ G2.
+
 ### Hai phép còn cần Pad
 
 - **G1:** dùng [phiếu máy tham chiếu](docs/FIELD-TEST.md) cho phiên nguồn mạng được phép ≥60 phút trên Pad: ghi build, khóa tự nhiên, nghe thực, pause/play hệ thống, xoay, số phiên, crash/ANR và mốc lưu/mở lại (lệch ≤2 s). Báo khoảng mất quan sát; không chạy lại phiên fixture offline để thay thế.
