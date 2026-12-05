@@ -252,8 +252,8 @@ class LibraryActionsUiTest {
         fun assertDisabled(label: String, before: ActionTarget, scroll: Boolean = false) {
             fun disabled() = nodes(label, before.window).mapNotNull { target ->
                 generateSequence(target) { it.parent }.drop(before.ancestorDepth).firstOrNull()
-            }.filter { it.className.toString() == before.className && !it.isEnabled }
-                .distinct().singleOrNull()
+            }.distinct().singleOrNull()
+                ?.takeIf { it.className.toString() == before.className && !it.isEnabled }
             if (scroll) scrollTo("$label disabled after database changes", ::disabled)
             else find("$label disabled after database changes", ::disabled)
         }
