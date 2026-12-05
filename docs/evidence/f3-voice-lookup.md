@@ -1,0 +1,15 @@
+# F3: tra từ khi thiếu giọng EN cục bộ
+
+**Đạt trên AVD API 36, offline.** Trên baseline `977e189`, khi động cơ còn khởi tạo, nút bị khóa nhưng báo “Thiếu giọng EN cục bộ” dù ngay sau đó tìm thấy và dùng được giọng EN local. Bản sửa phân biệt đang kiểm, thiếu và sẵn sàng; đọc danh sách giọng ngoài UI thread. Không thay đổi cách chọn nghĩa, lưu thẻ hoặc phát media.
+
+| Danh mục do Android trả về | Nút và yêu cầu tổng hợp cho từ mẫu | Trước tra → đóng bảng | Chọn/lưu |
+|---|---|---|---|
+| FR local, không có EN | Thiếu giọng, bị khóa; chạm nút: 0 yêu cầu | Paused 3047 → 3047 ms, vẫn paused | Chọn nghĩa khác mặc định; UI báo đã lưu, đúng nghĩa, nguồn và mốc trong Room |
+| FR local, EN mạng và EN đánh dấu chưa cài | Thiếu giọng, bị khóa; chạm nút: 0 yêu cầu | Playing 3109 → 3109 ms tại callback phát lại | Chọn nghĩa khác lượt trước; UI và Room xác nhận lưu |
+| Như trên + EN local đã cài | Đang kiểm: bị khóa, không báo thiếu. Khi sẵn sàng: bấm được, 1 yêu cầu đúng từ tới EN local | Paused 3055 → 3055 ms, vẫn paused | Chọn nghĩa trong bảng |
+
+Mỗi lượt mở qua UI bài mẫu tích hợp, tra từ ở câu 2; player tạm dừng trong bảng tra. Chính Android bind dịch vụ fixture test-only, không có quyền Internet, và app không có active network. Bộ đếm tại đầu vào synthesis phân biệt không gửi từ tới engine với gửi bị lỗi vì offline. Đối chứng local trả về PCM im lặng; sự kiện engine **không chứng minh đã nghe phát âm**.
+
+**Đầu ra của câu mẫu:** trong lượt riêng chỉ có EN mạng/chưa cài, nút “Nghe một lần” chạy qua Media3. AudioPlaybackCapture trên AVD chỉ nhận UID app. So ba đoạn nguồn 3 s, mono 16 kHz, với cùng cửa sổ dịch từ −100 đến +800 ms quanh sự kiện bắt đầu thao tác: tương quan chuẩn hóa cực đại lần lượt **0,102 / 0,996 / 0,108**. Câu 2 khớp tại 4,848 s của bản thu, nằm trong lượt bấm-phát-dừng 4,491 đến 7,915 s; controller kết thúc ở mốc cuối câu 6000 ms (dung sai test −100/+300 ms). Đây là âm thanh số của **media gốc**, không phải TTS, loa Pad, microphone hay phép đo độ trễ G2.
+
+Tái kiểm UI/engine: trên AVD API 36 mới dành riêng, còn mạng lúc build, chạy `OLT_DISPOSABLE_AVD=<avd-name> tools/voice-lookup-avd.sh emulator-<port>`. Script chọn engine và ngắt mạng riêng của AVD, sau đó trả cài đặt cũ. Module engine chỉ lắp vào bản sao checkout khi thử. Không đóng gate phần cứng, nghiên cứu người học hoặc G6 từ kết quả này.

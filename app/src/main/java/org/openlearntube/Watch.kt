@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.speech.tts.Voice
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -113,13 +116,23 @@ import java.util.Locale
 @Composable private fun Lookup(m:Desk,s:Selection) {
     val ctx=LocalContext.current.applicationContext
     var tts by remember {mutableStateOf<TextToSpeech?>(null)}
-    var ready by remember {mutableStateOf(false)}
+    var init by remember {mutableStateOf<Int?>(null)}
+    var checked by remember {mutableStateOf(false)}
+    var voice by remember {mutableStateOf<Voice?>(null)}
     DisposableEffect(ctx) {
-        val engine=TextToSpeech(ctx) {code->ready=code==TextToSpeech.SUCCESS}
+        val engine=TextToSpeech(ctx) {code->init=code}
         tts=engine
         onDispose { engine.stop();engine.shutdown() }
     }
-    val voice=if(ready) tts?.voices?.firstOrNull {it.locale.language=="en" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features.orEmpty()} else null
+    LaunchedEffect(tts,init) {
+        val engine=tts ?: return@LaunchedEffect
+        val status=init ?: return@LaunchedEffect
+        voice=if(status==TextToSpeech.SUCCESS) withContext(Dispatchers.IO) {
+            engine.voices?.firstOrNull { it.locale.language=="en" && !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+        } else null
+        checked=true
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(s.cue.text); Heading(s.term)
         Actions {
@@ -128,8 +141,12 @@ import java.util.Locale
             Action("Bỏ từ đầu",s.first<s.last){m.adjust(s.first+1,s.last)}
             Action("Bỏ từ cuối",s.first<s.last){m.adjust(s.first,s.last-1)}
         }
-        Action(if(voice==null)"Thiếu giọng EN cục bộ" else "Đọc bằng giọng EN",voice!=null) {
-            if(tts?.setVoice(voice)==TextToSpeech.SUCCESS) tts?.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
+        val selected=voice
+        val label=when { !checked->"Đang kiểm tra giọng EN cục bộ…"; selected==null->"Thiếu giọng EN cục bộ"; else->"Đọc bằng giọng EN" }
+        Action(label,checked && selected!=null) {
+            val engine=tts
+            if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
+                engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
         }
         if(m.lookupBusy) Text("Đang mở từ điển…")
         else if(m.entries.isEmpty()) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
