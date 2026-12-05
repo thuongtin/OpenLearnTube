@@ -38,6 +38,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **[G4, học offline trong cửa sổ thấp](docs/evidence/g4-short-window.md):** dành chiều cao cho vùng học bên dưới player; trên AVD 1080×830, chữ 130%, mở được hai nút gói, phát gói audio ngoại tuyến và tra đúng câu. Không thay phép trên Pad.
 
+**[G4, hủy đúng thời điểm](docs/evidence/g4-download-finalization.md):** AVD xác minh thao tác Hủy đến muộn trong lúc chốt không báo sai là đã hủy một gói vừa lưu; khi còn nhận file, đường hủy và dọn staging vẫn riêng.
+
 **[G4, máy chủ kết thúc HTTP nhưng MP4 vẫn thiếu](docs/evidence/g4-chunked-integrity.md):** trước sửa commit gói có 8.192/237.943 byte; ứng viên từ chối trước khi lưu, giữ nguyên gói/thẻ cũ. Bản đủ tải qua cùng đường HTTPS chunked có SHA-256 trùng. Phép này bổ sung kiểm gói hỏng trên AVD, không thay tải từ UI Pad.
 
 ### Hai phép còn cần Pad
