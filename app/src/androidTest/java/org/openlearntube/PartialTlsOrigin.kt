@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
 
 /** Real loopback TLS transport; never supplies an OkHttp interceptor, fake body or custom client trust manager. */
 internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) : Closeable {
-    enum class Mode { CUT, CANCEL, FULL }
+    enum class Mode { CUT, CANCEL, FULL, HOLD_THEN_FULL }
     class Exchange(val mode: Mode) {
         val prefixSent=CountDownLatch(1)
         val cut=CountDownLatch(1)
@@ -85,7 +85,9 @@ internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) :
                         catch(e:SocketTimeoutException){ throw e }
                         catch(_:SocketException){true}
                 }
-                Mode.FULL -> {out.write(media,PREFIX,media.size-PREFIX);out.flush()}
+                Mode.FULL, Mode.HOLD_THEN_FULL -> {
+                    if(ex.mode==Mode.HOLD_THEN_FULL) check(ex.cut.await(18,TimeUnit.SECONDS))
+                    out.write(media,PREFIX,media.size-PREFIX);out.flush()}
             }
         } finally {ex.done.countDown()}
     }

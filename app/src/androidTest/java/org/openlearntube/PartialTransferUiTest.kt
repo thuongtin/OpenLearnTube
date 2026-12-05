@@ -152,6 +152,84 @@ class PartialTransferUiTest {
             log("retry manual=true sameURL=true bodyBytes=${f.length()} shaMatch=true readyKinds=audio,video")
         }
     }
+    // Only used with the dedicated 4 MiB tmpfs mounted at packs, never on shared /data.
+    private fun checkPackMount(){
+        val fs=android.system.Os.statvfs(root.path)
+        check(fs.f_blocks*fs.f_frsize==4194304L)
+        check(android.system.Os.stat(root.path).st_dev!=android.system.Os.stat(ctx.noBackupFilesDir.path).st_dev)
+        check(root.totalSpace==4194304L)
+    }
+    private fun withReserve(leave:Long, block:(java.io.RandomAccessFile)->Unit){
+        checkPackMount()
+        val file=File.createTempFile("fixture-reserve-",null,root)
+        java.io.RandomAccessFile(file,"rw").use { r->
+            check(file.delete()) // Anonymous fixture; closing this fd returns its pages.
+            val page=android.system.Os.statvfs(root.path).f_frsize.toInt()
+            require(leave>=0 && leave%page==0L)
+            val chunk=ByteArray(page)
+            val count=(root.usableSpace-leave)/page
+            check(count in 1..4194304L/page)
+            repeat(count.toInt()){r.write(chunk)}
+            check(root.usableSpace==leave)
+            block(r)
+        }
+    }
+
+    @Test fun hardSpaceFailures(){
+        assumeTrue(phase=="hardSpace")
+        checkPackMount();prepareExisting()
+        origin(0).use { s->
+            receipt.writeText(listOf(snapshot(),s.boundPort,Process.myPid()).joinToString("\n"))
+            val free=root.usableSpace
+            // Known-length asset: the original usableSpace check must reject it before copying.
+            withReserve(524288){ _->
+                click("Tải chỉ âm thanh")
+                until{present("Không đủ dung lượng.")}
+                ui.onNodeWithText("Không đủ dung lượng.").assertIsDisplayed()
+                libraryOnlyVideo()
+                log("preflight capacity=${root.totalSpace} baselineFree=$free available=${root.usableSpace} needGreaterThan=${s.media.size+1048576} ready=video stage=0 snapshotEqual=true")
+            }
+            assertEquals(free,root.usableSpace)
+            nav("Hôm nay");click("Về trình phát")
+            attach(s);val ex=startPartial(s,PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            val atPrefix=root.usableSpace
+            withReserve(0){ r->
+                // An independent syscall by the app UID proves the actual filesystem errno.
+                val error=try {
+                    android.system.Os.write(r.fd,byteArrayOf(1),0,1);0
+                } catch(e:android.system.ErrnoException){e.errno}
+                assertEquals(android.system.OsConstants.ENOSPC,error)
+                ex.cut.countDown()
+                until{present("Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói.")}
+                ui.onNodeWithText("Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói.").assertIsDisplayed()
+                assertTrue(ex.done.await(2,TimeUnit.SECONDS));s.healthy()
+                libraryOnlyVideo()
+                log("writeErrno=$error prefixFree=$atPrefix atResumeFree=0 afterStageCleanup=${root.usableSpace} originFull=${s.media.size} ready=video stage=0 snapshotEqual=true")
+            }
+            assertEquals(free,root.usableSpace);assertEquals(1,s.requests.get())
+            log("onlyReserveClosed restoredFree=${root.usableSpace}")
+        }
+    }
+
+    @Test fun hardSpaceRetry(){
+        assumeTrue(phase=="hardSpaceRetry")
+        checkPackMount();val lines=receipt.readLines()
+        assertNotEquals(lines[2].toInt(),Process.myPid())
+        libraryOnlyVideo();nav("Hôm nay");localSample()
+        origin(lines[1].toInt()).use { s->
+            attach(s);val full=s.expect(PartialTlsOrigin.Mode.FULL)
+            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
+            val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
+            assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
+            assertEquals(1,s.requests.get())
+            nav("Thư viện")
+            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
+            until{ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size==2}
+            log("coldRetry bodyBytes=${audio.length()} free=${root.usableSpace} shaMatch=true ready=audio,video stage=0 snapshotEqual=true")
+        }
+    }
+
     @Test fun recoveredAudioOffline(){
         assumeTrue(phase=="offline")
         assertNotEquals(receipt.readLines()[3].toInt(),Process.myPid())
