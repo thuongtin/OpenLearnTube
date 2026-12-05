@@ -31,12 +31,23 @@ def require(ok):
 def convert(root, output):
     # Only these known non-learning system files and SQLite sidecars may be omitted.
     allowed = {"databases/study.db", "databases/study.db-wal", "databases/study.db-shm",
-               "files/profileinstaller_profileWrittenFor_lastUpdateTime.dat","files/profileInstalled"}
+               "files/profileinstaller_profileWrittenFor_lastUpdateTime.dat", "files/profileInstalled"}
     require(root.is_dir() and not root.is_symlink())
     for f in root.rglob("*"):
         require(not f.is_symlink())
-        if not f.is_dir():
-            require(f.is_file() and f.relative_to(root).as_posix() in allowed)
+        rel = f.relative_to(root).as_posix()
+        if f.is_dir():
+            require(rel in {"databases", "files", "no_backup", "no_backup/packs", "shared_prefs"})
+        elif rel == "no_backup/en-vi-72c1f2a1.sqlite":
+            require(f.is_file())
+            # Ignore only the exact regenerable bundled content, not arbitrary bytes at that path.
+            h = hashlib.sha256()
+            with f.open("rb") as cache:
+                for block in iter(lambda: cache.read(1024 * 1024), b""):
+                    h.update(block)
+            require(h.hexdigest() == "72c1f2a11a9d2ee48e76987476d994764dde4fea4d9b43329dc1dedf1bec1f3f")
+        else:
+            require(f.is_file() and rel in allowed)
     db = sqlite3.connect((root/"databases/study.db").resolve().as_uri()+"?mode=ro", uri=True)
     try:
         db.execute("PRAGMA trusted_schema=OFF")

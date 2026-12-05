@@ -1,0 +1,46 @@
+"""Golden compatibility check using generated data only; no device or user snapshot."""
+import gzip
+import json
+from pathlib import Path
+import runpy
+import shutil
+import sqlite3
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+convert = runpy.run_path(str(ROOT/'tools/make-study-restore.py'))['convert']
+gold = ROOT/'app/src/androidTest/assets/restore-golden.bin'
+with tempfile.TemporaryDirectory() as tmp:
+    p = Path(tmp)
+    source = p/'fixture'
+    (source/'databases').mkdir(parents=True)
+    schema = json.loads((ROOT/'app/schemas/org.openlearntube.StudyDb/2.json').read_text())['database']
+    db = sqlite3.connect(source/'databases/study.db')
+    for ent in schema['entities']:
+        for sql in [ent['createSql'], *[idx['createSql'] for idx in ent['indices']]]:
+            db.execute(sql.replace('${TABLE_NAME}', ent['tableName']))
+    for sql in schema['setupQueries']:
+        db.execute(sql)
+    db.execute('PRAGMA user_version=2')
+    rows = {'Bookmark': ('sample-local','Restore fixture'), 'Lesson': ('sample-local','Restore fixture',137,1000),
+            'CaptionTrack': ('sample-local','en',0,'ttml'), 'Cue': ('sample-local','en',0,0,9000,'Sample ticket.'),
+            'Card': (7,'sample-local','Restore fixture',0,9000,'Sample ticket.',7,13,'fixture',20500),
+            'ReviewState': (7,20501,1,1,2.5,1), 'ReviewEvent': (9,7,0,5,20500,1000)}
+    for t, row in rows.items():
+        db.execute('INSERT INTO '+t+' VALUES ('+','.join('?'*len(row))+')', row)
+    db.commit()
+    db.close()
+    cache = source/'no_backup/en-vi-72c1f2a1.sqlite'
+    cache.parent.mkdir()
+    with gzip.open(ROOT/'app/src/main/assets/dictionary/en-vi.archive','rb') as src, cache.open('wb') as dest:
+        shutil.copyfileobj(src,dest)
+    output = p/'out.bin'
+    assert convert(source,output)[0] == [1]*7+[0]
+    assert output.read_bytes() == gold.read_bytes()
+    cache.write_bytes(b'invalid cache')
+    try:
+        convert(source,p/'bad.bin')
+    except ValueError:
+        assert not (p/'bad.bin').exists()
+    else:
+        raise AssertionError("Unrecognized cache accepted")

@@ -68,7 +68,7 @@ class MainActivity:ComponentActivity() {
                     "review" -> Review(m,due,cards)
                     "quiz" -> Quiz(m,cards)
                     "licenses" -> Notices()
-                    "restore" -> RestorePage()
+                    "restore" -> RestorePage(m)
                     else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(m.page=="search") {
                             Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})

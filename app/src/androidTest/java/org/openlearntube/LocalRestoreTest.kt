@@ -24,6 +24,16 @@ class LocalRestoreTest {
         val body=b.toByteArray()
         return byteArrayOf(79,76,84,82,1,2)+MessageDigest.getInstance("SHA-256").digest(body)+body
     }
+    @Test fun converterOutputWithCardsAndReviews() {
+        val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),StudyDb::class.java).build()
+        try {
+            val input=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open("restore-golden.bin")
+            val result=input.use { LocalRestore.import(db,it) }
+            assertEquals(listOf(1,1,1,1,1,1,1,0),result.counts)
+            assertEquals("3528d998bed36a6da15d3c4282b12178cdb364a817cf027529825159725bee33",result.digest)
+            assertEquals(result,LocalRestore.inspect(db))
+        } finally { db.close() }
+    }
     @Test fun rollBackAndRefuseOverwrite(){
         val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),StudyDb::class.java).build()
         try {
