@@ -12,7 +12,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -20,6 +23,8 @@ private fun Card.contextLabel():String {
     val seconds=start/1000
     return "$sentence\n$title · ${seconds/60}:" + "%02d".format(Locale.ROOT,seconds%60)
 }
+private data class PackValidation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
+
 @Composable fun Library(m:Desk,cards:List<Card>,packs:List<OfflinePack>,history:List<Lesson>) {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
@@ -35,14 +40,28 @@ private fun Card.contextLabel():String {
             card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
         }
     }
+    // Rows are disposable; keep the in-flight check and its result for this Library visit.
+    val validationScope=rememberCoroutineScope()
+    val validations=remember(m,packs){mutableMapOf<OfflinePack,PackValidation>()}
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
         item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
         item { Heading("Gói đã tải") }
         items(packs,key={it.directory}){ p->
-            var valid by remember(p){mutableStateOf<Boolean?>(null)}
-            LaunchedEffect(p){valid=withContext(Dispatchers.IO){runCatching {m.downloads.open(p)}.isSuccess}}
+            var valid by remember(p,validations){mutableStateOf<Boolean?>(null)}
+            LaunchedEffect(p,validations){
+                val stamp=withContext(Dispatchers.IO){m.downloads.stamp(p)}
+                val check=validations[p]?.takeIf{it.stamp==stamp} ?: PackValidation(stamp,
+                    validationScope.async(Dispatchers.IO){
+                        try {
+                            m.downloads.open(p)
+                            m.downloads.stamp(p)==stamp
+                        } catch(e:CancellationException){throw e} catch(_:Exception){false}
+                    }
+                ).also{validations[p]=it}
+                valid=check.result.await()
+            }
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
             Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
             Actions {
