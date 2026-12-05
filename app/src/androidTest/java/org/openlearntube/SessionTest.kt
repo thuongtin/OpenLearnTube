@@ -38,9 +38,37 @@ import org.junit.runner.RunWith
             s.desk {it.query="TED education";it.search()};until(85000){var done=false;s.desk { check(it.message.isEmpty()){it.message};done=it.hits.isNotEmpty() };done}
             for(id in listOf("jNQXAC9IVRw","eIho2S0ZahI","UF8uR6Z6KLc")){
                 s.desk {it.open(id,0)};s.ready(id,true)
+                s.desk { it.prepareCaptions(it.video!!) }; until { var done=false;s.desk {done=it.video!!.pendingCaptions.isEmpty()};done }
                 s.desk {m-> val cue=m.video!!.en!!.lines.first();Playback.running.value!!.listen(cue,true)
                     Log.i("OLT-TEST","source=$id audio+video selected EN=${m.video!!.en!!.lines.size} cue=${cue.start}:${cue.end}") }
             }
+        }
+    }
+    @Test fun deniedMediaIsNeverRetriedOrSwitched() {
+        val ds=androidx.media3.datasource.DataSpec(android.net.Uri.parse("https://example.invalid/media"))
+        val policy=SourceLoadPolicy()
+        for(code in listOf(401,403,429)){
+            val err=androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(code,null,null,emptyMap(),ds,byteArrayOf())
+            val info=androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo(
+                androidx.media3.exoplayer.source.LoadEventInfo(0,ds,0),androidx.media3.exoplayer.source.MediaLoadData(C.DATA_TYPE_MEDIA),err,1)
+            assertEquals(C.TIME_UNSET,policy.getRetryDelayMsFor(info))
+            assertNull(policy.getFallbackSelectionFor(androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions(2,0,2,0),info))
+        }
+    }
+    @Test fun playingWithoutCaptionsDoesNotRestartWhenLearningLoadsText() {
+        ActivityScenario.launch(MainActivity::class.java).use { s->
+            s.desk { it.open(Sample.id,0,fresh=true) };s.ready(Sample.id,true)
+            s.desk { m->
+                val base=m.video!!
+                val xml="""<tt><body><div><p begin="0s" end="3s">Test.</p></div></body></tt>"""
+                Playback.running.value!!.open(base.copy(id="fixture-lazy",en=null,vi=null,
+                    pendingCaptions=listOf(CaptionRef("en",false,false,xml))),1500)
+            }
+            s.ready("fixture-lazy",true)
+            var before=0L
+            s.desk { m->assertNull(m.video!!.en);before=Playback.running.value!!.engine.currentPosition;m.prepareCaptions(m.video!!) }
+            until {var done=false;s.desk {m->done=m.video?.en?.lines?.singleOrNull()?.text=="Test."};done}
+            s.desk {val engine=Playback.running.value!!.engine;assertTrue(engine.isPlaying);assertTrue(engine.currentPosition>=before)}
         }
     }
     @Test fun lastCueLoopsAndOneShotStaysSelected() {

@@ -4,6 +4,9 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.*
 import androidx.compose.runtime.*
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -11,6 +14,17 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+
+/** A denial from the media server is terminal, unlike an unavailable optional caption. */
+internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
+    private fun denied(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        generateSequence<Throwable>(info.exception){it.cause}.filterIsInstance<InvalidResponseCodeException>()
+            .any { SourceGate.http(it.responseCode)!=null }
+    override fun getRetryDelayMsFor(loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        if(denied(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+    override fun getFallbackSelectionFor(fallbackOptions:LoadErrorHandlingPolicy.FallbackOptions,loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
+        if(denied(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
+}
 
 class Playback:MediaSessionService() {
     private lateinit var session:MediaSession
@@ -27,6 +41,12 @@ class Playback:MediaSessionService() {
         engine=ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true).build()
         engine.setWakeMode(C.WAKE_MODE_LOCAL)
         engine.addListener(object:Player.Listener {
+            override fun onPlayerError(error:PlaybackException) {
+                val http=generateSequence<Throwable>(error){it.cause}
+                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()?.responseCode
+                android.util.Log.i("OLT-Player","error code=${error.errorCode} http=${http ?: 0}")
+            }
             override fun onPlaybackStateChanged(state:Int) {
                 if(state==Player.STATE_ENDED && engine.playWhenReady && segment!=null) finishSegment()
             }
@@ -37,6 +57,10 @@ class Playback:MediaSessionService() {
                 }
             }
             override fun onIsPlayingChanged(isPlaying:Boolean) {
+                if(isPlaying) {
+                    val groups=engine.currentTracks.groups
+                    android.util.Log.i("OLT-Player","playing audio=${groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}} video=${groups.any{it.type==C.TRACK_TYPE_VIDEO && it.isSelected}}")
+                }
                 if(isPlaying && segment==null) studied=null
             }
         })
@@ -55,7 +79,7 @@ class Playback:MediaSessionService() {
     }
     private suspend fun checkpoint() { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
     fun open(video:Video,position:Long) {
-        val factory=DefaultMediaSourceFactory(this)
+        val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
         val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
         val src=if(video.split) MergingMediaSource(base,factory.createMediaSource(item(requireNotNull(video.audio)))) else base

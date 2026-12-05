@@ -29,6 +29,7 @@ import java.util.Locale
     var time by remember {mutableLongStateOf(pl.currentPosition)}
     var error by remember {mutableStateOf(false)}
     LaunchedEffect(pl) { while(true) { time=pl.currentPosition; error=pl.playerError!=null;delay(100) } }
+    LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
     val lines=v.en?.lines.orEmpty()
     val current=Transcript.active(lines,time)
     val s=m.selection
@@ -49,7 +50,8 @@ import java.util.Locale
                 if(m.learning) {
                     val cue=service?.studied ?: current
                     if(v.captionError) Text("Một track phụ đề chưa tải được.")
-                    if(lines.isEmpty())Text("Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.")
+                    if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
+                    else if(lines.isEmpty())Text("Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.")
                     else {
                         Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công")
                         if(!m.hidden && cue!=null) {
@@ -63,6 +65,7 @@ import java.util.Locale
                         if(v.vi!=null) Action(if(m.showVi)"Ẩn VI" else "Hiện VI"){m.showVi=!m.showVi}
                     }
                 }
+                if(!m.learning && v.pendingCaptions.any { it.language=="en" }) Action("Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,time,fresh=true) }
                 if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {

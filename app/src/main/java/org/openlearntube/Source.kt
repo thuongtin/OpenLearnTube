@@ -14,26 +14,46 @@ import java.util.concurrent.TimeUnit
 
 data class Track(val language: String, val auto: Boolean, val lines: List<Line>)
 data class Video(val id: String, val title: String, val video: String?, val audio: String?, val split: Boolean,
-                 val en: Track?, val vi: Track?, val captionError: Boolean = false, val videoBytes:Long?=null, val audioBytes:Long?=null)
+                 val en: Track?, val vi: Track?, val captionError: Boolean = false, val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList())
 data class Hit(val id: String, val title: String)
 interface VideoSource { fun search(query: String): List<Hit>; fun resolve(id: String): Video }
-class SourceDenied : IOException("Source denied access")
+class SourceDenied internal constructor(val httpStatus:Int): IOException("Source denied access")
+private class SourceOp(val name:String) {
+    companion object { private val next=java.util.concurrent.atomic.AtomicLong() }
+    private val sequence=next.incrementAndGet()
+    var stage=name
+    var request=0
+    var first:SourceDenied?=null
+    fun event(text:String) { android.util.Log.i("OLT-Source","op=$name seq=$sequence stage=$stage req=$request $text") }
+}
 object YoutubeSource : VideoSource {
     val http = OkHttpClient.Builder().retryOnConnectionFailure(false).callTimeout(45, TimeUnit.SECONDS).build()
-    private val denied = ThreadLocal<Boolean>()
+    @Volatile private var captionsRateLimited=false
+    private val operationState = ThreadLocal<SourceOp>()
     init {
         NewPipe.init(object: Downloader() {
             override fun execute(r: Request): Response {
-                if (denied.get() == true) throw SourceDenied()
+                val op = operationState.get() ?: SourceOp("DOWNLOADER").also(operationState::set)
+                op.first?.let { throw it }
+                op.request++
                 val b = okhttp3.Request.Builder().url(r.url())
                 r.headers().forEach { (k,vs) -> vs.forEach { b.addHeader(k,it) } }
                 val req = b.method(r.httpMethod(), r.dataToSend()?.toRequestBody()).build()
+                val route=when(req.url.encodedPath.substringAfterLast('/')) {
+                    "player" -> "PLAYER"; "watch" -> "WATCH"; "timedtext" -> "CAPTION"
+                    "search" -> "SEARCH"; "next" -> "NEXT"; else -> "OTHER"
+                }
+                fun stop(d:Decision,status:Int):Nothing {
+                    val first=SourceDenied(status)
+                    if(op.name=="CAPTIONS" && status==429) captionsRateLimited=true
+                    op.first=first
+                    op.event("first_denial route=$route http=$status gate=${d.gate} detail=${d.detail} shape=${d.shape} playerOk=${d.playerOk}")
+                    throw first
+                }
                 return http.newCall(req).execute().use {
-                    if (it.code in setOf(401,403,429)) { denied.set(true); throw SourceDenied() }
+                    SourceGate.http(it.code)?.let { d -> stop(d,it.code) }
                     val body = it.body?.string().orEmpty()
-                    if (body.contains("\"status\":\"LOGIN_REQUIRED\"") || Regex("""["]status["]\s*:\s*["](LOGIN_REQUIRED|AGE_CHECK_REQUIRED)["]""").containsMatchIn(body)) {
-                        denied.set(true); throw SourceDenied()
-                    }
+                    SourceGate.classify(body,route=="PLAYER")?.let { d -> stop(d,it.code) }
                     Response(it.code,it.message,it.headers.toMultimap(),body,it.request.url.toString())
                 }
             }
@@ -51,35 +71,64 @@ object YoutubeSource : VideoSource {
             else -> null
         }?.takeIf(key::matches)
     }
-    private inline fun <T> operation(block: () -> T): T {
-        denied.remove()
-        try { return block() } catch (e: Exception) { if (denied.get()==true) throw SourceDenied(); throw e }
-        finally { denied.remove() }
+    private inline fun <T> operation(name:String,block: () -> T): T {
+        val op=SourceOp(name)
+        operationState.set(op)
+        try {
+            val value=block()
+            op.first?.let { throw it }
+            return value
+        } catch(e:Exception) {
+            // Never log exception messages: extractor errors can embed URLs and response text.
+            op.event("end result=${if(op.first!=null)"DENIED" else "FAILED"} caught=${e.javaClass.simpleName} cause=${e.cause?.javaClass?.simpleName ?: "NONE"}")
+            throw op.first ?: e
+        } finally { operationState.remove() }
     }
-    override fun search(query: String) = operation {
+    override fun search(query: String) = operation("SEARCH") {
         val x = YouTube.getSearchExtractor(query,listOf("videos"),"")
         x.fetchPage()
         x.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item -> id(item.url)?.let { Hit(it,item.name) } }
     }
-    override fun resolve(id: String) = operation {
+    override fun resolve(id: String) = operation("RESOLVE") {
         require(key.matches(id))
         val info = StreamInfo.getInfo(YouTube,"https://www.youtube.com/watch?v=$id")
-        if (denied.get()==true) throw SourceDenied()
+        operationState.get()?.first?.let { throw it }
         fun Stream.usable() = isUrl && content.startsWith("https://") && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
         val mux = info.videoStreams.filter { it.usable() && !it.isVideoOnly }.minByOrNull { kotlin.math.abs(it.height-480) }
         val a = info.audioStreams.filter { it.usable() }.maxByOrNull { it.averageBitrate }
         val v = mux ?: info.videoOnlyStreams.filter { it.usable() && a!=null }.minByOrNull { kotlin.math.abs(it.height-480) }
         require(v != null) { "No supported video with sound" }
-        var failed = false
-        fun track(lang: String): Track? {
-            val s = info.subtitles.filter { it.locale.language == lang && it.extension == "ttml" }.minByOrNull { if(it.isAutoGenerated) 1 else 0 } ?: return null
-            return try {
-                val xml = if(s.isUrl) get(s.content).ensureSuccessResponseCode().responseBody() else s.content
-                Transcript.parse(xml).takeIf { it.isNotEmpty() }?.let { Track(lang,s.isAutoGenerated,it) }
-            } catch (e: Exception) { if(denied.get()==true) throw SourceDenied(); failed=true; null }
+        val refs=listOf("en","vi").mapNotNull { lang ->
+            info.subtitles.filter { it.locale.language==lang && it.extension=="ttml" }
+                .minByOrNull { if(it.isAutoGenerated) 1 else 0 }
+                ?.let { CaptionRef(lang,it.isAutoGenerated,it.isUrl,it.content) }
         }
-        Video(id, info.name, v.content, a?.content, mux==null, track("en"),track("vi"), failed,
-            v.itagItem?.contentLength?.takeIf {it>0},a?.itagItem?.contentLength?.takeIf {it>0})
+        Video(id, info.name, v.content, a?.content, mux==null, null,null,
+            videoBytes=v.itagItem?.contentLength?.takeIf {it>0},audioBytes=a?.itagItem?.contentLength?.takeIf {it>0},pendingCaptions=refs)
     }
-    private fun get(url: String) = NewPipe.getDownloader().get(url)
+    fun captions(v:Video):Video = loadOptionalCaptions(v) { ref ->
+        if(ref.isUrl && captionsRateLimited) throw SourceDenied(429)
+        val xml=if(ref.isUrl) operation("CAPTIONS") {
+            operationState.get()?.stage=if(ref.language=="en") "CAPTION_EN" else "CAPTION_VI"
+            NewPipe.getDownloader().get(ref.content).ensureSuccessResponseCode().responseBody()
+        } else ref.content
+        Transcript.parse(xml).takeIf { it.isNotEmpty() }?.let { Track(ref.language,ref.auto,it) }
+    }
+}
+
+/** In-memory only; never persist or log the signed caption location. */
+class CaptionRef(val language:String,val auto:Boolean,val isUrl:Boolean,val content:String)
+
+internal fun loadOptionalCaptions(v:Video,read:(CaptionRef)->Track?):Video {
+    if(v.pendingCaptions.isEmpty()) return v
+    var en=v.en; var vi=v.vi; var failed=false
+    for(ref in v.pendingCaptions) {
+        val t=try { read(ref) }
+        catch(e:java.util.concurrent.CancellationException) { throw e }
+        catch(e:SourceDenied) { failed=true; break } // No second language or fallback on a denial.
+        catch(e:Exception) { failed=true; null }
+        if(t==null) failed=true
+        if(ref.language=="en") en=t else if(ref.language=="vi") vi=t
+    }
+    return v.copy(en=en,vi=vi,captionError=failed,pendingCaptions=emptyList())
 }

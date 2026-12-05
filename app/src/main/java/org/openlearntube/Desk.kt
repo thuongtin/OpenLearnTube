@@ -102,6 +102,21 @@ class Desk(private val app:Application):AndroidViewModel(app) {
             service.open(v,pos)
         }
     }
+    private var captionsFor:Video?=null
+    var captionLoading by mutableStateOf(false); private set
+    fun prepareCaptions(v:Video) {
+        if(v.pendingCaptions.isEmpty() || captionsFor===v || player?.source!==v)return
+        captionsFor=v; captionLoading=true
+        work {
+            try {
+                val ready=withContext(Dispatchers.IO){YoutubeSource.captions(v)}
+                if(player?.source!==v) return@work
+                // Publish only track data; do not replace the MediaSource, seek, or restart audio.
+                Playback.activeSource.value=ready
+                listOfNotNull(ready.en,ready.vi).forEach { dao.transcript(v.id,it) }
+            } finally { if(captionsFor===v){captionsFor=null;captionLoading=false} }
+        }
+    }
     fun pick(cue:Line,index:Int) {
         val pl=player?.engine ?: return
         if(cue.text.isBlank() || tokens.findAll(cue.text).count()<=index) return
