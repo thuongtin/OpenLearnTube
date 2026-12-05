@@ -58,3 +58,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 4. **Kiến trúc và vận hành:** [kiến trúc/nâng Extractor/phục hồi nguồn](docs/ARCHITECTURE.md), [schema](app/schemas), [SAF restore](docs/LOCAL-RESTORE.md), [nguồn và license](docs/ATTRIBUTION.md). [Công thức F-Droid](packaging/fdroid/README.md) đã build và scan mã nguồn lẫn APK unsigned ở main 756369b, có bản sửa TalkBack, chưa gửi duyệt.
 5. **Issue templates:** [phát](.github/ISSUE_TEMPLATE/playback.md), [lệch phụ đề](.github/ISSUE_TEMPLATE/captions.md), [mất dữ liệu](.github/ISSUE_TEMPLATE/study-data.md). Không đính kèm DB riêng, token, signed URL hoặc bản ghi học.
+
+**G4: dừng tiến trình khi chốt gói.** [Phép trên AOSP không GMS](docs/evidence/g4-download-finalization.md#chốt-gói-bị-gián-đoạn-do-tiến-trình-dừng): sau rename nhưng trước commit Room, mở lạnh bỏ thư mục mồ côi, giữ byte của gói cũ, thẻ và lịch ôn, rồi phát offline qua UI. Chưa thay gate Pad.
