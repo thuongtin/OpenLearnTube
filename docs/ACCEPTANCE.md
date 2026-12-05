@@ -2,6 +2,8 @@
 
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.
 
+Xem [execution-notes.md](../execution-notes.md) cho lần kiểm từ main sau PR #2: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
+
 ### Cập nhật Pad thật, 05/12/2026
 
 | Hạng mục | Đã đo | Còn mở |
