@@ -14,6 +14,8 @@ with tempfile.TemporaryDirectory() as tmp:
     p = Path(tmp)
     source = p/'fixture'
     (source/'databases').mkdir(parents=True)
+    for name in ['cache', 'code_cache']:
+        (source/name).mkdir()
     schema = json.loads((ROOT/'app/schemas/org.openlearntube.StudyDb/2.json').read_text())['database']
     db = sqlite3.connect(source/'databases/study.db')
     for ent in schema['entities']:
@@ -37,6 +39,15 @@ with tempfile.TemporaryDirectory() as tmp:
     output = p/'out.bin'
     assert convert(source,output)[0] == [1]*7+[0]
     assert output.read_bytes() == gold.read_bytes()
+    child = source/'code_cache/unexpected'
+    child.write_bytes(b'not supported')
+    try:
+        convert(source,p/'bad-dir.bin')
+    except ValueError:
+        assert not (p/'bad-dir.bin').exists()
+    else:
+        raise AssertionError("Unsupported cache contents accepted")
+    child.unlink()
     cache.write_bytes(b'invalid cache')
     try:
         convert(source,p/'bad.bin')

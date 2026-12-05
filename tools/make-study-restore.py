@@ -37,7 +37,7 @@ def convert(root, output):
         require(not f.is_symlink())
         rel = f.relative_to(root).as_posix()
         if f.is_dir():
-            require(rel in {"databases", "files", "no_backup", "no_backup/packs", "shared_prefs"})
+            require(rel in {"databases", "files", "no_backup", "no_backup/packs", "shared_prefs", "cache", "code_cache"})
         elif rel == "no_backup/en-vi-72c1f2a1.sqlite":
             require(f.is_file())
             # Ignore only the exact regenerable bundled content, not arbitrary bytes at that path.
