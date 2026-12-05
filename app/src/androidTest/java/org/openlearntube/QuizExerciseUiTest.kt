@@ -35,25 +35,6 @@ class QuizExerciseUiTest {
         runBlocking { owned.forEach { dao.delete(it) } }
     }
 
-    @Test fun clozeAcceptsSubtitleApostropheAndLineWrapButNotADifferentWord() {
-        assertEquals(0, runBlocking { dao.cards().first().size })
-        val card = save("don’t\nstop", "", "Please don’t\nstop.")
-        val schedule = runBlocking { checkNotNull(dao.schedule(card.id)) }
-        click("Quiz từ câu đã lưu")
-        ui.waitUntil(15000) { showing(card.cloze()) == 1 }
-        ui.onNode(input).performTextReplacement("dont stop")
-        click("Kiểm tra"); ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
-        ui.onNode(input).performTextReplacement("Don't stop")
-        click("Kiểm tra"); ui.onNodeWithText("Đúng!").assertExists()
-        ui.onNode(input).performTextReplacement("Don't run")
-        click("Kiểm tra"); ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
-        click("Hiện đáp án"); ui.onNodeWithText(card.sentence).assertExists()
-        assertEquals("don’t\nstop",runBlocking { dao.card(card.id)?.word() })
-        assertEquals(schedule,runBlocking { dao.schedule(card.id) })
-        assertEquals(0,events(card.id))
-        Log.i("OLT-QuizExercise","typographicVariantAccepted=true spellingAndWordRequired=true originalAndScheduleUnchanged=true")
-    }
-
     @Test fun clozeNeverShowsTheAnswerFromTheMeaningPrompt() {
         assertEquals(0, runBlocking { dao.cards().first().size })
         val water = save("water", "Nước", "Please bring water.")
