@@ -48,6 +48,8 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 
 [AVD API 36](evidence/g4-process-loss.md): dừng app khi staging thực có 8.192 byte, mở lại tự dọn, dữ liệu học và gói cũ giữ nguyên. Tải lại đúng checksum rồi tra được từ trong gói audio ngoại tuyến. Không thay phép tải UI trên Pad.
 
+**G4, cửa sổ thấp:** [AVD 1080×830, chữ 130%](evidence/g4-short-window.md): hai gói truy cập riêng; gói audio mở lạnh không mạng, phát và tra đúng câu. Không thay phép trên Pad.
+
 ### G4: thiếu chỗ có giới hạn cứng
 
 **Đạt hai ca độc lập trên AVD API 36**, từ main sau PR #4. Trên filesystem 4 MiB dành riêng cho gói, UI từ chối ngay khi chỉ còn 524.288 byte. Ở ca khác, sau 8.192 byte tải thành công, syscall ghi file audio staging trả ENOSPC thực. Cả hai lần chỉ gói video cũ hiện sẵn sàng, không còn staging; digest của thẻ, lịch ôn và gói cũ giữ nguyên kể cả sau mở lại. Giải phóng riêng file giữ chỗ rồi bấm tải lại: audio đủ 42.554 byte và đúng SHA-256. [Số đo từng bước và cách tái lập](evidence/g4-hard-space.md). Không phải kết quả trên Pad.
