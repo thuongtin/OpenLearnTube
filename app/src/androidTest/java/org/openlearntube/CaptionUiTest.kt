@@ -1,0 +1,131 @@
+package org.openlearntube
+
+import android.app.Instrumentation.ActivityMonitor
+import android.content.IntentFilter
+import android.speech.RecognizerIntent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.util.Log
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.media3.common.C
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.After
+import org.junit.Before
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+
+class CaptionUiTest {
+    companion object {
+        @JvmStatic @BeforeClass fun guard(){
+            assumeTrue(InstrumentationRegistry.getArguments().getString("f2Case") in setOf("bookmark","cold","failed"))
+            check(android.os.Build.HARDWARE in setOf("goldfish","ranchu"))
+        }
+        private val ids=mapOf("auto" to "F2autoEN001","vi" to "F2onlyVI001","none" to "F2noText001","failed" to "F2failed001")
+    }
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
+    private lateinit var recognition:ActivityMonitor
+    @Before fun observeRecognition(){
+        recognition=instrumentation.addMonitor(IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH),null,false)
+    }
+    @After fun noSpeechActivity(){
+        try { assertEquals(0,recognition.hits);Log.i("OLT-F2","recognitionActivityStarts=0") }
+        finally { instrumentation.removeMonitor(recognition) }
+    }
+    private val ctx get()=ui.activity.applicationContext
+    private fun until(f:()->Boolean)=ui.waitUntil(16000,f)
+    private fun has(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
+    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
+    private val missing="Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
+    private val failed="Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
+    private fun offline(){
+        until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
+        assertEquals(PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
+    }
+    private fun open(k:String){
+        ui.onNodeWithText("Tìm").performClick()
+        ui.onNodeWithText("Từ khóa hoặc liên kết YouTube").performTextReplacement(ids.getValue(k))
+        click("Tìm hoặc mở");until{has("F2: $k")}
+    }
+    private fun advance(k:String):Long{
+        val p=ui.runOnIdle{Playback.running.value!!.engine}
+        until{ui.runOnIdle{p.currentMediaItem?.mediaId==ids[k] && p.isPlaying && p.playerError==null &&
+            listOf(C.TRACK_TYPE_AUDIO,C.TRACK_TYPE_VIDEO).all { type->p.currentTracks.groups.any{it.type==type && it.isSelected} }}}
+        val first=ui.runOnIdle{p.currentPosition}
+        until{ui.runOnIdle{p.currentPosition>=first+180 && p.isPlaying}}
+        val last=ui.runOnIdle{p.currentPosition}
+        Log.i("OLT-F2","$k playing=true av=true position=$first:$last")
+        return last
+    }
+    private fun study(){if(has("Bật chế độ Học"))click("Bật chế độ Học");until{has("Tắt chế độ Học")}}
+    private fun assertAbsentControls(){
+        for(t in listOf("EN · tự sinh","EN · thủ công","Ẩn VI","Hiện VI","Nghe một lần","Lặp câu","Ẩn lời","Lời theo thời gian","Chạm từ để tra hoặc mở rộng thành cụm:","Tôi học một từ mới.")){
+            ui.onNodeWithText(t).assertDoesNotExist()
+        }
+    }
+    @Test fun failed(){
+        offline()
+        fixtureTlsServer(ctx).use{server->
+            File(ctx.cacheDir,"f2-port").writeText(server.localPort.toString())
+            val pool=Executors.newSingleThreadExecutor()
+            val reply=pool.submit {
+                server.soTimeout=12000
+                server.accept().use{sock->
+                    sock.soTimeout=10000;val input=sock.getInputStream().bufferedReader(Charsets.US_ASCII)
+                    check(input.readLine()=="GET /en.ttml HTTP/1.1")
+                    while(!input.readLine().isNullOrEmpty()){ }
+                    sock.getOutputStream().apply{write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray());flush()}
+                }
+            }
+            try{
+                open("failed");study();reply.get(15,TimeUnit.SECONDS)
+                until{ui.runOnIdle{Playback.activeSource.value?.pendingCaptions?.isEmpty()==true}}
+                val old=has(missing);Log.i("OLT-F2","fixtureHttp=404 missingLabel=$old errorLabel=${has(failed)}")
+                ui.onNodeWithText(failed).assertExists();ui.onNodeWithText(missing).assertDoesNotExist()
+                assertAbsentControls();advance("failed")
+            }finally{server.close();pool.shutdownNow();File(ctx.cacheDir,"f2-port").delete()}
+        }
+    }
+    @Test fun bookmark(){
+        offline()
+        for(k in listOf("auto","vi","none")){
+            open(k);study()
+            if(k=="auto"){
+                until{has("EN · tự sinh")};ui.onNodeWithText("EN · thủ công").assertDoesNotExist()
+                val row=hasText("Can you pick up my ticket?") and hasClickAction()
+                ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
+                ui.onNode(row,false).performClick()
+                until{has("ticket")};ui.onNodeWithText("Nghe một lần").assertIsEnabled()
+                for(t in listOf("Ẩn VI","Hiện VI","Bạn có thể lấy vé giúp tôi không?"))ui.onNodeWithText(t).assertDoesNotExist()
+            }else{
+                until{has(missing)};ui.onNodeWithText(failed).assertDoesNotExist()
+                ui.runOnIdle{val v=Playback.activeSource.value!!;assertNull(v.en);assertEquals(k=="vi",v.vi?.language=="vi")}
+                assertAbsentControls()
+            }
+            advance(k);click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
+            val dao=StudyDb.get(ctx).dao()
+            until{runBlocking{(dao.lesson(ids.getValue(k))?.position ?: 0)>0}}
+            Log.i("OLT-F2","$k bookmarked=true")
+        }
+    }
+    @Test fun cold(){
+        offline();assertNull(Playback.activeSource.value)
+        for(k in listOf("auto","vi","none")){
+            ui.onNode(hasText("Thư viện") and hasClickAction()).performClick();val mark=hasText("F2: $k") and hasClickAction()
+            // History uses a distinct title suffixed with the time. Only match the bookmark entry.
+            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đánh dấu"))).performScrollToNode(mark)
+            ui.onNode(mark).performClick();until{has("Bỏ đánh dấu bài")};advance(k)
+            assertEquals(ids[k],ui.runOnIdle{Playback.activeSource.value?.id})
+            Log.i("OLT-F2","$k openedFromPersistedBookmark=true")
+        }
+    }
+}

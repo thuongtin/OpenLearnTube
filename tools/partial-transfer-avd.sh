@@ -5,7 +5,7 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors ]]
+[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -56,6 +56,18 @@ cat >"$debug/res/xml/g4_lab_trust.xml" <<'XML'
     </domain-config>
 </network-security-config>
 XML
+if [[ "$mode" == caption-states ]]; then
+  # Replace only the online resolver boundary, and only inside the disposable archive.
+  mkdir -p "$debug/java/org/openlearntube"
+  cp "$tmp/src/tools/f2-fixture/CaptionCatalog.kt" "$debug/java/org/openlearntube/"
+  python3 - "$tmp/src/app/src/main/java/org/openlearntube/Desk.kt" <<'PYF'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1]); s=p.read_text(); key='else YoutubeSource.resolve(id)'
+assert s.count(key)==1
+p.write_text(s.replace(key,'else CaptionCatalog.resolve(app,id)'))
+PYF
+fi
 (cd "$tmp/src"; ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
 guard
 a install --user 0 "$tmp/src/app/build/outputs/apk/debug/app-debug.apk"; installed=1
@@ -71,7 +83,7 @@ phase(){
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
 }
-if [[ "$mode" == player-errors ]]; then
+if [[ "$mode" == player-errors || "$mode" == caption-states ]]; then
   player_phase(){
     guard
     a shell am instrument -w -e f1Player yes -e class "org.openlearntube.PlayerFailureUiTest#$1" \
