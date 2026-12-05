@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Snapshot PR #47, khớp main `213495e`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-213495e.md). 12/12 job Android, Devin đạt, cùng Git tree khi merge. Trên đúng APK CI, 4/4 pha AOSP API 36; pha học offline có mạng ghi 0 gói đi từ UID app. F-Droid build và scan APK không ký đạt. Không thay nghiệm thu Pad, nguồn YouTube có phụ đề hoặc thử với người học.
+
 **Snapshot PR #45, khớp main `22d7d4d`:** [APK CI](https://github.com/thuongtin/OpenLearnTube/actions/runs/47546497794/artifacts/15943489882), SHA-256 `7717d492d94e03065074dfce7cc6d155c3038aee67c78152c8647168892cd7db`. Đã đối chiếu byte sau cài trên AOSP API 36 không GMS. Qua 5 pha kiểm: tải hai gói HTTPS từ UI, mở lại học offline trong chế độ máy bay và khi mạng bật, kiểm gói hỏng/xóa và đo 30 lần tra. Gói offline khi mạng bật ghi 0 packet đi từ UID app; p95 bảng nghĩa 219,788 ms là kết quả AVD, không thay số đo Pad. Không phát hành hoặc thay app trên Pad.
 
 **F1→F2→F3 trên nguồn YouTube thật (AVD):** [Lượt Android Share c5ce144](docs/evidence/g1-live-captions-c5ce144.md) chọn được hình và tiếng; request lời EN đầu tiên nhận HTTP 429. Vòng nghe câu, tra/lưu và ôn cho nguồn này vẫn mở.

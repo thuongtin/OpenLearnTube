@@ -1,4 +1,6 @@
-# Nghiệm thu OpenLearnTube Android, 05/12/2026
+# Nghiệm thu OpenLearnTube Android
+
+**Snapshot 06/12/2026:** [APK CI khớp main 213495e](evidence/release-snapshot-213495e.md) đã tải qua UI cả hai gói fixture HTTPS, học ngoại tuyến sau mở lạnh và kiểm gói hỏng/xóa trên AOSP. F-Droid build không ký đạt; chưa cập nhật Pad hay có kết quả nghiên cứu 5 người học.
 
 **YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429; không dùng bài mẫu thay kết quả live.
 
