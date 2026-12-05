@@ -42,6 +42,8 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 
 [Biên bản trên đúng APK CI](evidence/g1-screen-off-avd.md): 120,160 giây màn hình tắt sau pause/play hệ thống, 12/12 checkpoint tiến, mở lại lịch sử lệch 16 ms. Fixture offline, không đo loa hoặc khóa bảo mật trên Pad.
 
+**G1, nguồn YouTube live trên AVD có khóa:** [biên bản phiên 61 phút, pause/play hệ thống, 183 mẫu](evidence/g1-locked-youtube-avd.md). Không thay nghe thực, khóa trên Pad, xoay hay khôi phục từ lịch sử.
+
 ### G4: tiến trình dừng giữa lượt tải
 
 [AVD API 36](evidence/g4-process-loss.md): dừng app khi staging thực có 8.192 byte, mở lại tự dọn, dữ liệu học và gói cũ giữ nguyên. Tải lại đúng checksum rồi tra được từ trong gói audio ngoại tuyến. Không thay phép tải UI trên Pad.
