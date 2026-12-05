@@ -19,9 +19,10 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
 }
 class Desk internal constructor(
     private val app:Application,
+    private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
-    constructor(app:Application):this(app,{ dictionary,term ->
+    constructor(app:Application):this(app,lookupSource={ dictionary,term ->
         withContext(Dispatchers.IO) { dictionary.lookup(term) }
     })
     val dao=StudyDb.get(app).dao()
@@ -109,7 +110,7 @@ class Desk internal constructor(
         if(id!=null) { open(id); return }
         if(text.contains("://")) {message="Hãy dùng liên kết video YouTube."; return}
         load(::search) {
-            hits=withContext(Dispatchers.IO) { YoutubeSource.search(text) }
+            hits=withContext(Dispatchers.IO) { searchSource(text) }
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
