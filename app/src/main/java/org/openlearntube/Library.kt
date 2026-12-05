@@ -14,6 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+private fun Card.contextLabel():String {
+    val seconds=start/1000
+    return "$sentence\n$title · ${seconds/60}:" + "%02d".format(Locale.ROOT,seconds%60)
+}
 @Composable fun Library(m:Desk,cards:List<Card>,packs:List<OfflinePack>,history:List<Lesson>) {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
@@ -32,18 +36,21 @@ import java.util.Locale
         }
         item {
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})
-            Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ và lịch ôn? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
+            Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
         }
         items(cards.filter {it.sentence.contains(filter,true)||it.gloss.contains(filter,true)},key={it.id}){ c ->
             Text(c.word(),style=MaterialTheme.typography.h6);Text(c.gloss);Text(c.sentence)
-            Actions {Action("Sửa"){editing=c};Action("Nghe nguồn"){m.open(c.source,c.start,consent=false)};Action("Xóa thẻ"){ confirm="Xóa thẻ này?" to {m.work {m.dao.delete(c.id)};Unit} } }
+            Actions {Action("Sửa"){editing=c};Action("Nghe nguồn"){m.open(c.source,c.start,consent=false)};Action("Xóa thẻ"){ confirm="Xóa thẻ “${c.word()}” cùng lịch và các lượt ôn của thẻ này?\n${c.contextLabel()}" to {m.work {m.dao.delete(c.id)};Unit} } }
             Divider()
         }
     }
     editing?.let { c->var g by remember(c){mutableStateOf(c.gloss)}
-        AlertDialog(onDismissRequest={editing=null},title={Text(c.word())},text={OutlinedTextField(g,{g=it},label={Text("Nghĩa")})},confirmButton={Action("Lưu"){m.work {m.dao.edit(c.id,g)}; editing=null}},dismissButton={Action("Hủy"){editing=null}})
+        AlertDialog(onDismissRequest={editing=null},title={Text(c.word())},text={Column(Modifier.verticalScroll(rememberScrollState())){
+            Text(c.contextLabel())
+            OutlinedTextField(g,{g=it},label={Text("Nghĩa")})
+        }},confirmButton={Action("Lưu"){m.work {m.dao.edit(c.id,g)}; editing=null}},dismissButton={Action("Hủy"){editing=null}})
     }
-    confirm?.let{(label,act)->AlertDialog(onDismissRequest={confirm=null},text={Text(label)},confirmButton={Action("Xóa"){act();confirm=null}},dismissButton={Action("Hủy"){confirm=null}})}
+    confirm?.let{(label,act)->AlertDialog(onDismissRequest={confirm=null},text={Text(label,modifier=Modifier.verticalScroll(rememberScrollState()))},confirmButton={Action("Xóa"){act();confirm=null}},dismissButton={Action("Hủy"){confirm=null}})}
 }
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
