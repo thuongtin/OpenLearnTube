@@ -12,8 +12,37 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.UUID
+
+// Track metadata can survive a truncated fast-start MP4. Check declared top-level box boundaries,
+// even when HTTP ended cleanly and neither the origin nor the extractor advertised byte length.
+internal fun verifyMp4BoxExtents(file:File) {
+    RandomAccessFile(file,"r").use { media ->
+        val length=media.length()
+        if(length<8)return
+        media.seek(4)
+        if(media.readInt()!=0x66747970)return // ftyp: leave other containers to their own extractor.
+        media.seek(0)
+        while(media.filePointer<length) {
+            val offset=media.filePointer
+            val remaining=length-offset
+            check(remaining>=8) { "Tệp MP4 chưa đủ dữ liệu." }
+            val compactSize=media.readInt().toLong() and 0xffffffffL
+            val type=media.readInt()
+            val headerSize=(if(compactSize==1L)16L else 8L)+(if(type==0x75756964)16L else 0L)
+            check(remaining>=headerSize) { "Tệp MP4 chưa đủ dữ liệu." }
+            val size=when(compactSize) {
+                0L -> remaining // A top-level box with size zero extends to EOF.
+                1L -> media.readLong()
+                else -> compactSize
+            }
+            check(size in headerSize..remaining) { "Tệp MP4 chưa đủ dữ liệu." }
+            media.seek(offset+size)
+        }
+    }
+}
 
 data class Transfer(val bytes:Long,val total:Long?)
 class DownloadRepository(private val ctx:Context,private val dao:StudyDao, private val freeBytes:(File)->Long={it.usableSpace}) {
@@ -99,6 +128,7 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
                         check(expected==null || f.length()==expected) { "Dung lượng tệp khác metadata nguồn." }
                     }
                 }
+                verifyMp4BoxExtents(f)
                 val media=tracks(f)
                 check(name in media && (name!="video" || v.split || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
                 manifest.put(name,digest(f))
@@ -118,7 +148,11 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
         val dir=File(root,p.directory); val j=JSONObject(File(dir,"lesson.json").readText())
         fun uri(key:String):String? {
             if(!j.has(key)) return null
-            val f=File(dir,key); check(f.isFile && digest(f)==j.getString(key)) { "Gói hỏng: $key." }; return Uri.fromFile(f).toString()
+            val f=File(dir,key)
+            check(f.isFile) { "Gói hỏng: $key." }
+            verifyMp4BoxExtents(f)
+            check(digest(f)==j.getString(key)) { "Gói hỏng: $key." }
+            return Uri.fromFile(f).toString()
         }
         val v=uri("video"); val a=uri("audio"); val split=j.getBoolean("split"); val en=track(j.getJSONObject("en"))
         check(en.language=="en" && en.lines.isNotEmpty() && (p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null)))
