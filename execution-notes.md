@@ -14,6 +14,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 | F6 Lịch sử và tiến độ | Trên Pad số lượt ôn và thẻ mới còn sau restart, có vị trí; [xóa riêng lịch sử trên AVD](docs/evidence/library-actions.md) giữ nguyên thẻ, sự kiện và nội dung gói; trên AVD UI sau force-stop vẫn dùng thẻ, số lượt không tăng do quiz. | Chưa quan sát buổi hôm sau ngoài thực tế. |
 | F7 Quiz ngắn | [UI quiz trên AVD API 36](docs/evidence/g6-quiz-matrix.md): 7 thẻ chỉ điền từ khi thiếu nhiễu; thêm thẻ đủ điều kiện cho 4 câu 3 lựa chọn, kiểm 4/4 sai và 4/4 đúng; lịch và lượt ôn giữ nguyên. | Không phải dữ liệu học thật hay đo retention. |
 
+[Đối chứng Baseline Profile đóng gói](docs/evidence/g2-prewarm-exact-apk.md#kết-quả-baseline-profile-đóng-gói): hai cặp AVD đo ứng viên chậm hơn, giữ ngoài app. Không thay trạng thái G2 trên Pad.
+
 | Gate | Quyết định | Bằng chứng hoặc phép tiếp theo |
 |---|---|---|
 | G1 | Đạt phát 3/3 và các phép thành phần; gate mở | Đã có 60 phút fixture, không chạy lại ở đây. Cần kiểm trên Pad lúc khóa tự nhiên, nguồn mạng dài, pause/play, mở lịch sử sai số ≤2 s trong điều kiện PRD; nghe trực tiếp nguồn online chưa được xác nhận. |

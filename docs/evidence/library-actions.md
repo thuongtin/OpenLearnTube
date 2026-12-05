@@ -18,3 +18,20 @@ Regression đối chiếu **nội dung từng hàng của 8 bảng** và SHA-256
 Tái lập: build `:app:assembleDebug :app:assembleDebugAndroidTest`. Với một AVD mới tên `OLT_Library_*`, chạy `OLT_DISPOSABLE_AVD=<tên> tools/library-actions-avd.sh emulator-<cổng> <app-debug.apk> <app-debug-androidTest.apk>`. Runner từ chối máy thật, tên không khớp hoặc app đã cài.
 
 Lượt CI API 36 đầu không tìm thấy nút “Xóa lịch sử” bằng thao tác dò trong danh sách sau khi lọc. Không có xác nhận xóa ở bước lỗi đó. Regression đã tách thao tác đóng bàn phím và cuộn về mục đầu chứa nút; vẫn phải thấy nút, bấm xác nhận/hủy và đối chiếu đủ snapshot.
+
+### Hai thao tác xóa qua cây trợ năng Android
+
+GitHub API 36 từng lỗi ở `clearHistory` hoặc `deleteOne`, trong
+`measureAndLayoutForTest` khi đồng hồ kiểm thử Compose và callback Room
+giao nhau. Hai pha này nay khởi chạy Activity với recomposer mặc định
+của app và thao tác qua UI Automation của Android. Vẫn kiểm nút và
+dialog đúng cửa sổ, mọi bảng Room, SHA của gói và PID thay đổi giữa pha.
+Các pha còn lại giữ Compose rule. Riêng xóa toàn bộ chờ nút thực sự
+hiển thị trạng thái vô hiệu sau khi snapshot khớp DB; không bỏ assertion.
+
+Trên AVD arm64 API 36, gốc và ứng viên đều đạt 6/6 pha, APK sản phẩm
+trùng từng byte. Sau khi xóa lịch sử còn hai thẻ, hai lịch ôn, ba lượt ôn
+và hai file gói. Xóa một thẻ vẫn giữ hàng lịch sử đối chứng, thẻ khác,
+một lượt ôn còn lại và hai file gói. Đóng tiến trình giữa các pha như
+trước. Kết quả AVD không chứng minh lỗi cũ đã biến mất trên mọi runner,
+không dùng để thay phép kiểm Pad.
