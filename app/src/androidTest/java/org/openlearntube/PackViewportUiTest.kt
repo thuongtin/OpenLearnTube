@@ -83,6 +83,15 @@ class PackViewportUiTest {
             ui.waitUntil(10000){ui.onAllNodesWithText("Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn.")
                 .fetchSemanticsNodes().size==1}
             assertNull(Playback.activeSource.value)
+            // The visible action must reflect a rejected full check without scrolling off and back.
+            try {
+                ui.waitUntil(6000){ui.onAllNodesWithText("Gói hỏng hoặc thiếu file").fetchSemanticsNodes().size==1}
+            } catch (e:ComposeTimeoutException) {
+                val ready=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
+                throw AssertionError("Rejected open did not invalidate the visible ready action: enabled=$ready",e)
+            }
+            ui.onNode(open).assertIsDisplayed().assertIsNotEnabled()
+            Log.i("OLT-PackViewport","rejectedOpenChangedVisibleRow=true withoutScroll=true")
             list.performScrollToIndex(0)
             ui.onNode(open).assertDoesNotExist()
             list.performScrollToIndex(historyCount+3)
