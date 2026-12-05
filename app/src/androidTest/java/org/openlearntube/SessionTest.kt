@@ -65,10 +65,37 @@ import org.junit.runner.RunWith
                     pendingCaptions=listOf(CaptionRef("en",false,false,xml))),1500)
             }
             s.ready("fixture-lazy",true)
-            var before=0L
-            s.desk { m->assertNull(m.video!!.en);before=Playback.running.value!!.engine.currentPosition;m.prepareCaptions(m.video!!) }
-            until {var done=false;s.desk {m->done=m.video?.en?.lines?.singleOrNull()?.text=="Test."};done}
-            s.desk {val engine=Playback.running.value!!.engine;assertTrue(engine.isPlaying);assertTrue(engine.currentPosition>=before)}
+            // A nominated initial position is visible while buffering. Observe actual
+            // progress from that position before measuring caption-only changes.
+            until {
+                var started=false
+                s.desk { val e=Playback.running.value!!.engine;started=e.isPlaying && e.currentPosition>1750 }
+                started
+            }
+            var before=0L;var transitions=0;var discontinuities=0
+            val observer=object:androidx.media3.common.Player.Listener {
+                override fun onMediaItemTransition(item:androidx.media3.common.MediaItem?,reason:Int){transitions++}
+                override fun onPositionDiscontinuity(old:androidx.media3.common.Player.PositionInfo,new:androidx.media3.common.Player.PositionInfo,reason:Int){discontinuities++}
+            }
+            s.desk { m->
+                val e=Playback.running.value!!.engine
+                assertNull(m.video!!.en);assertEquals("fixture-lazy",e.currentMediaItem?.mediaId)
+                e.addListener(observer);before=e.currentPosition;m.prepareCaptions(m.video!!)
+            }
+            try {
+                until {
+                    var done=false
+                    s.desk { m->
+                        val e=Playback.running.value!!.engine
+                        check(e.playerError==null)
+                        done=m.video?.en?.lines?.singleOrNull()?.text=="Test." && e.isPlaying && e.currentPosition>before+200
+                    }
+                    done
+                }
+                s.desk {
+                    assertEquals("media item replaced",0,transitions);assertEquals("playhead jumped",0,discontinuities)
+                }
+            } finally {s.desk {Playback.running.value?.engine?.removeListener(observer)}}
         }
     }
     @Test fun lastCueLoopsAndOneShotStaysSelected() {
