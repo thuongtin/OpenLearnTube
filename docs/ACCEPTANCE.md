@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Snapshot 985c9b8:** [đúng APK CI](evidence/release-snapshot-985c9b8.md) tải đủ hai gói fixture qua UI nhưng chưa đạt ca mở gói sau mở lạnh ở chế độ máy bay. [Bản f12e8bc](evidence/release-snapshot-f12e8bc.md) từng đạt 5/5 pha ở AOSP; kết quả đó không thay cho bản mới. Không thay đánh giá Pad và YouTube live.
+
 **Snapshot 06/12/2026:** [APK CI khớp main af5b8ed](evidence/release-snapshot-af5b8ed.md) đạt 5/5 pha AOSP, gồm tải hai gói fixture qua UI và 30 lượt tra tới frame (p95 230,698 ms). F-Droid build không ký từ đúng main đạt. Không thay nghiệm thu Pad, phụ đề YouTube live hay nghiên cứu 5 người. [Snapshot trước đó: 213495e](evidence/release-snapshot-213495e.md).
 
 **YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429. [Lượt độc lập af5b8ed với eIho2S0ZahI](evidence/g1-live-captions-af5b8ed.md) cũng phát được media, nhưng đúng một request EN trả HTTP 429; không dùng bài mẫu thay kết quả live.
