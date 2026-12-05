@@ -33,7 +33,10 @@ class Dictionary(private val ctx:Context) {
     internal fun prepare() { check(db.isOpen) }
     fun lookup(term:String):List<Entry> {
         val key=Normalizer.normalize(term.trim().lowercase(Locale.ROOT),Normalizer.Form.NFC)
-        val raw=db.rawQuery("SELECT data FROM entries WHERE word=?", arrayOf(key)).use { if(it.moveToFirst()) it.getString(0) else return emptyList() }
+        fun entry(word:String):String? =
+            db.rawQuery("SELECT data FROM entries WHERE word=?",arrayOf(word)).use { if(it.moveToFirst()) it.getString(0) else null }
+        // Prefer a literal entry if the bundled lexicon has one; normalize only on a miss.
+        val raw=entry(key) ?: normalizeStudyText(key).takeIf{it!=key}?.let(::entry) ?: return emptyList()
         val arr=JSONArray(raw)
         return buildList {
             for(i in 0 until arr.length()) {
