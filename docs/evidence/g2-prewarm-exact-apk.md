@@ -62,3 +62,19 @@ cục bộ. Manifest SHA-256 biên bản chạm:
 `b0cfae35a04db14726dddb688113580d973924909f0ee125facaa877e5879255`;
 manifest lượt học:
 `4aa988d1d2748fb0016792b45f921392f2a5ab9f00fa05e3ec99b2060f882e3c`.
+
+## Đối chứng ART bằng APK release cục bộ
+
+Đây là bản non-debuggable ký lab từ main 0e08f95, không phải APK CI và
+không phải bản phát hành. Bốn AVD sạch kiểm cùng checksum sau cài và
+cùng fixture 30 từ. Hai cặp đảo thứ tự giữa ART run-from-apk và ép
+speed, kiểm trạng thái ART thực. P95 tới lúc probe tìm được nghĩa
+trong semantics giảm 106,583 và 443,274 ms; median mẫu chữ hợp lệ từ
+lượt 9 tới 30 giảm 27,929 và 26,958 ms. Trong cặp thăm dò, ít nhất
+29/30 mẫu của speed có nghĩa thấy trước 300 ms theo ảnh, với cận trên
+p95 269 ms; lượt đầu của cặp vẫn chậm hơn đối chứng theo mẫu chữ.
+Hai số đo không thay thế cho nhau.
+
+Đủ cơ sở làm phép thử Baseline Profile đóng gói, không dùng lệnh ép
+compile làm giải pháp phát hành. G2 và Pad chưa đổi trạng thái.
+SHA-256 manifest của phép ART: f163adb4d557fbbd476788032abf96e66f2384d5eff02ce1e674db6620ebc555.
