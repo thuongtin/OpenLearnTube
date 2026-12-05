@@ -118,6 +118,11 @@ if [[ "$mode" == player-errors ]]; then
   airplane=1; a shell cmd connectivity airplane-mode enable
   a shell am force-stop --user 0 "$pkg"
   player_phase offline
+  guard
+  a shell am force-stop --user 0 "$pkg"
+  a shell am instrument -w -e cardActiveResume 1 -e class org.openlearntube.CardActiveResumeTest     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/card-active.junit"
+  grep -Eq '^OK \(1 test\)' "$tmp/card-active.junit"
+  a logcat -d -s OLT-CardResume:I | grep -E 'extractCalls=0 |unusable=true explicitResolve=1 '
   exit 0
 fi
 if [[ "$mode" == chunked || "$mode" == chunked-webm || "$mode" == chunked-webm-stream ]]; then
