@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug của main c5ce144](https://github.com/thuongtin/OpenLearnTube/actions/runs/47535691802/artifacts/15938369833) · [checksum và biên bản](docs/evidence/release-snapshot-c5ce144.md). [Phép học offline đầu-cuối tại e83d7ae](docs/evidence/release-journey-e83d7ae.md). Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật đã ký cho Pad. [Phép kiểm bảng tra](docs/evidence/g5-lookup-focus.md) · [snapshot lịch sử trước sửa d537e58](docs/evidence/build-snapshot-d537e58.md).
+**Tải để thử:** [APK debug của main ec36925](https://github.com/thuongtin/OpenLearnTube/actions/runs/47538135516/artifacts/15940138503) · [checksum và biên bản](docs/evidence/release-snapshot-ec36925.md). [Phép học offline đầu-cuối tại e83d7ae](docs/evidence/release-journey-e83d7ae.md). Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật đã ký cho Pad. [Phép kiểm bảng tra](docs/evidence/g5-lookup-focus.md) · [snapshot lịch sử trước sửa d537e58](docs/evidence/build-snapshot-d537e58.md).
 
 ## Build và cài từ checkout sạch
 
@@ -13,7 +13,7 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 ```sh
 # In a clean clone, select the source of this snapshot:
 git fetch origin main
-git switch --detach c5ce14433a33b3553fabd556e66a05367c880a36
+git switch --detach ec36925e031439d094b9b04846249475f90d8274
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 adb devices -l

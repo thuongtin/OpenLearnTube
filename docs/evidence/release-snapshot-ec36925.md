@@ -1,0 +1,7 @@
+# PR #39: APK CI đã đối chiếu, merge đã xác minh
+
+[PR #39](https://github.com/thuongtin/OpenLearnTube/pull/39) đã squash merge vào main `ec36925e031439d094b9b04846249475f90d8274` sau CI 11/11, Devin Review thành công sau yêu cầu tại đúng HEAD và không có thread mở. Git tree main và HEAD đều là `8767bc02bb39fd2219cad0117ebe38cce8ae04b5`. Job process-loss từng fail tại e0c6521, đã đạt trên HEAD cuối `de833e0313d4b3b0447a9c8895794bb2f745ff46`; chưa kết luận nguyên nhân duy nhất của lỗi cũ.
+
+[APK debug](https://github.com/thuongtin/OpenLearnTube/actions/runs/47538135516/artifacts/15940138503) SHA-256 `2f08840c3b12390ff6ce9e13a8f50b42a7183a70da20309cbbe42046c0b1e05a`; [APK instrumentation](https://github.com/thuongtin/OpenLearnTube/actions/runs/47538135516/artifacts/15940172569) SHA-256 `340a6b2258d4a4d6266db3d7cb0ae588cf15155bf220830e355ee9e5a2409025`. Đã xác minh digest ZIP, checksum APK app, chữ ký APK và hash hai package đã cài. Trên AOSP API 36 mới không có Google Play Services, runner bật chế độ máy bay; 2/2 test kiểm request cũ trả thành công hoặc thất bại đều không kết thúc/ghi đè request mới. Runner exit 0 và dọn AVD. Fixture kiểm ownership, không gọi YouTube thật. Hành trình 4 pha AOSP là phép riêng dùng APK c5ce144, không gộp hai snapshot. Không cài/bật gì trên Pad.
+
+Manifest bằng chứng cục bộ SHA-256 `158a0d5bceb570e8ace29fc2d972ac9ffc43a25ab8db38a834a5a9086232d075`. Giải nén APK debug rồi chạy `shasum -a 256 -c SHA256SUMS`.
