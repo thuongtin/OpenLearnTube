@@ -82,7 +82,8 @@ internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int, v
             val out=socket.outputStream
             if(ex.mode==Mode.CHUNKED_PREFIX || ex.mode==Mode.CHUNKED_FULL) {
                 val size=if(ex.mode==Mode.CHUNKED_PREFIX) PREFIX else media.size
-                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                val type=if(path.endsWith(".webm")) "audio/webm" else "video/mp4"
+                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: $type\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                 out.write("${size.toString(16)}\r\n".toByteArray(Charsets.US_ASCII))
                 out.write(media,0,size)
                 out.write("\r\n0\r\n\r\n".toByteArray(Charsets.US_ASCII));out.flush()

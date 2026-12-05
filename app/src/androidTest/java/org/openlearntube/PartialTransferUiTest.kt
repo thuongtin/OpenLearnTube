@@ -138,6 +138,48 @@ class PartialTransferUiTest {
         }
     }
 
+    @Test fun chunkedWebmSegmentCompleteness(){
+        assumeTrue(phase=="chunked-webm")
+        prepareExisting()
+        val saved=snapshot()
+        val media=InstrumentationRegistry.getInstrumentation().context.assets.open("g4/audio.webm").use{it.readBytes()}
+        val source=Sample.read(ctx).copy(id="g4-chunked-webm",title="G4 chunked audio",audioBytes=null)
+        val repo=DownloadRepository(ctx,db)
+        PartialTlsOrigin(ctx,media,0,"/audio.webm").use { server ->
+            val remote=source.copy(audio=server.url)
+            val truncated=server.expect(PartialTlsOrigin.Mode.CHUNKED_PREFIX)
+            val short=runBlocking{runCatching{repo.download(remote,"audio",true){}}}
+            assertTrue(truncated.done.await(3,TimeUnit.SECONDS));server.healthy()
+            val accepted=short.getOrNull()
+            val persisted=accepted?.let { File(File(root,it.directory),"audio").length() }
+            log("chunkedWebm prefix=${PartialTlsOrigin.PREFIX}/${media.size} accepted=${accepted!=null} committedBytes=$persisted")
+            assertTrue("A clean chunk ending cannot make a truncated WebM ready: committedBytes=$persisted",short.isFailure)
+            assertEquals("Tệp WebM chưa đủ dữ liệu.",short.exceptionOrNull()?.message)
+            assertTrue(runBlocking { db.forId(source.id).isEmpty() })
+            receipt.writeText(saved)
+            libraryOnlyVideo()
+            val full=server.expect(PartialTlsOrigin.Mode.CHUNKED_FULL)
+            val pack=runBlocking{repo.download(remote,"audio",true){}}
+            assertTrue(full.done.await(3,TimeUnit.SECONDS));server.healthy()
+            assertEquals(sha(media),sha(File(File(root,pack.directory),"audio").readBytes()))
+            assertNotNull(repo.open(pack).vi)
+            assertEquals(saved,snapshot())
+            assertEquals(1,Settings.Global.getInt(ctx.contentResolver,Settings.Global.AIRPLANE_MODE_ON))
+            val open=hasTestTag("offline-pack-open-audio-"+source.id)
+            ui.onNode(hasScrollAction()).performScrollToNode(open)
+            until{ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            ui.onNode(open).performClick()
+            until{ui.runOnIdle {
+                val playback=Playback.running.value
+                playback?.source?.id==source.id && playback.source?.audio?.startsWith("file:")==true &&
+                    playback.engine.isPlaying && playback.engine.currentPosition>=300 &&
+                    playback.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
+            }}
+            assertEquals(2,server.requests.get())
+            log("chunkedWebm full=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2 localAudioPlaying=true airplane=true")
+        }
+    }
+
     @Test fun cutAtOrigin(){
         assumeTrue(phase=="cut")
         prepareExisting()

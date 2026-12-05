@@ -285,7 +285,17 @@ class LibraryActionsUiTest {
         until{snapshot()==expected}
         val clearNotebook = hasText("Xóa toàn bộ thẻ và lịch ôn")
         // The snapshot can commit before the Room flow is rendered by the next frame.
-        until { ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size == 1 }
+        try {
+            until { ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size == 1 }
+        } catch (e:ComposeTimeoutException) {
+            val matching=ui.onAllNodes(clearNotebook).fetchSemanticsNodes()
+            val disabled=ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size
+            val bounds=matching.map { it.boundsInRoot }
+            val mainRoute=ui.onAllNodesWithText("Sổ từ").fetchSemanticsNodes().size
+            val dialog=ui.onAllNodes(isDialog()).fetchSemanticsNodes().size
+            throw AssertionError("clearNotebook postCommit matches=${matching.size} disabled=$disabled " +
+                "bounds=$bounds notebookHeaders=$mainRoute dialogs=$dialog",e)
+        }
         ui.onNode(clearNotebook).assertIsNotEnabled()
         checkpoint("allDeleted",expected)
     }

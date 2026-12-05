@@ -12,7 +12,7 @@ class Mp4BoxExtentsTest {
     private fun checkFile(write:DataOutputStream.()->Unit) {
         val f=folder.newFile()
         DataOutputStream(f.outputStream()).use(write)
-        verifyMp4BoxExtents(f)
+        verifyContainerExtents(f)
     }
 
     private fun DataOutputStream.box(size:Int,type:String) {
@@ -43,7 +43,7 @@ class Mp4BoxExtentsTest {
         }
     }
 
-    @Test fun nonMp4IsLeftToItsExtractor() {
-        checkFile { writeLong(0x1a45dfa3a3428681L);writeByte(1) }
+    @Test fun otherContainersAreLeftToTheirExtractor() {
+        checkFile { writeLong(0x4f67675300020000L);writeByte(1) }
     }
 }

@@ -16,14 +16,55 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.UUID
 
+private const val EBML_HEADER_ID=0x1a45dfa3
+private const val EBML_SEGMENT_ID=0x18538067L
+private const val EBML_TRUNCATED="Tệp WebM chưa đủ dữ liệu."
+
+// See RFC 8794 sections 4 and 6: Element IDs keep the marker, sizes do not.
+private fun RandomAccessFile.ebmlVint(length:Long,id:Boolean=false):Long? {
+    check(filePointer<length) { EBML_TRUNCATED }
+    val first=readUnsignedByte()
+    check(first!=0) { EBML_TRUNCATED }
+    var marker=0x80
+    var width=1
+    while(first and marker==0) { marker=marker ushr 1; width++ }
+    check((!id || width<=4) && length-filePointer>=width-1) { EBML_TRUNCATED }
+    var value=(if(id) first else first and (marker-1)).toLong()
+    repeat(width-1) { value=(value shl 8) or readUnsignedByte().toLong() }
+    return value.takeUnless { !id && it==(1L shl (7*width))-1 }
+}
+
+// A known-size Segment bounds the media even if HTTP omits Content-Length.
+// An unknown-size Segment is allowed; track, hash and transport checks still apply.
+private fun RandomAccessFile.verifyEbmlExtent(length:Long) {
+    fun skip(size:Long?) {
+        check(size!=null && size<=length-filePointer) { EBML_TRUNCATED }
+        seek(filePointer+size)
+    }
+    skip(ebmlVint(length)) // EBML Header, after its ID.
+    while(filePointer<length) {
+        val id=ebmlVint(length,id=true)
+        val size=ebmlVint(length)
+        if(id==EBML_SEGMENT_ID) {
+            if(size!=null) check(size<=length-filePointer) { EBML_TRUNCATED }
+            return
+        }
+        skip(size)
+    }
+    error(EBML_TRUNCATED)
+}
+
 // Track metadata can survive a truncated fast-start MP4. Check declared top-level box boundaries,
 // even when HTTP ended cleanly and neither the origin nor the extractor advertised byte length.
-internal fun verifyMp4BoxExtents(file:File) {
+internal fun verifyContainerExtents(file:File) {
     RandomAccessFile(file,"r").use { media ->
         val length=media.length()
-        if(length<8)return
-        media.seek(4)
-        if(media.readInt()!=0x66747970)return // ftyp: leave other containers to their own extractor.
+        if(length<4)return
+        if(media.readInt()==EBML_HEADER_ID) {
+            media.verifyEbmlExtent(length)
+            return
+        }
+        if(length<8 || media.readInt()!=0x66747970)return // ftyp: leave other containers to their own extractor.
         media.seek(0)
         while(media.filePointer<length) {
             val offset=media.filePointer
@@ -129,7 +170,7 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
                         check(expected==null || f.length()==expected) { "Dung lượng tệp khác metadata nguồn." }
                     }
                 }
-                verifyMp4BoxExtents(f)
+                verifyContainerExtents(f)
                 val media=tracks(f)
                 check(name in media && (name!="video" || v.split || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
                 manifest.put(name,digest(f))
@@ -162,7 +203,7 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             if(!j.has(key)) return null
             val f=File(dir,key)
             check(f.isFile) { "Gói hỏng: $key." }
-            verifyMp4BoxExtents(f)
+            verifyContainerExtents(f)
             check(digest(f)==j.getString(key)) { "Gói hỏng: $key." }
             return Uri.fromFile(f).toString()
         }
