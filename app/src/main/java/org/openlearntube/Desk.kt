@@ -20,6 +20,19 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     val dao=StudyDb.get(app).dao()
     val downloads=DownloadRepository(app,dao)
     private val dictionary=Dictionary(app)
+    var restoreRunning by mutableStateOf(false); private set
+    var restoreStatus by mutableStateOf(""); private set
+    internal fun restoreWork(label:String,work:()->LocalRestore.Receipt){
+        if(restoreRunning)return
+        restoreRunning=true;restoreStatus=""
+        viewModelScope.launch {
+            try { val r=withContext(Dispatchers.IO){work()};restoreStatus=label+"\n"+r.display() }
+            catch(e:CancellationException){throw e}
+            catch(e:LocalRestore.Occupied){restoreStatus="Đã từ chối: dữ liệu đích không trống."}
+            catch(e:Exception){restoreStatus="Không thể kiểm tra hoặc nhập tài liệu. Dữ liệu học không bị thay thế."}
+            finally {restoreRunning=false}
+        }
+    }
     var page by mutableStateOf("home")
     var query by mutableStateOf("")
     var hits by mutableStateOf(emptyList<Hit>())
