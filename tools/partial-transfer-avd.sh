@@ -5,7 +5,7 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states ]]
+[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -114,6 +114,42 @@ if [[ "$mode" == hard-space ]]; then
   phase hardSpaceFailures hardSpace
   a shell am force-stop --user 0 "$pkg"
   phase hardSpaceRetry hardSpaceRetry
+  a logcat -d -s OLT-G4:I | grep -F "run=$run "
+  exit 0
+fi
+if [[ "$mode" == process-loss ]]; then
+  guard
+  stage_bytes(){
+    a shell -T "run-as $pkg sh -c 'for f in no_backup/packs/*.part/audio; do if [ -f \"\$f\" ]; then wc -c < \"\$f\"; fi; done'" |
+      tr -d '[:blank:]\r'
+  }
+  a shell am instrument -w -e class 'org.openlearntube.PartialTransferUiTest#holdForProcessLoss' \
+    -e g4Partial holdProcessLoss -e g4Run "$run" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+    >"$tmp/abrupt.txt" 2>&1 &
+  inst=$!
+  logged=
+  for _ in {1..180}; do
+    kill -0 "$inst" 2>/dev/null || break
+    logged=$(a logcat -d -s 'OLT-G4:I' '*:S' | sed -n "s/^.*run=$run hostKillReady=true pid=\([0-9][0-9]*\) stagedBytes=8192 requests=1.*$/\1/p")
+    if [[ "$logged" =~ ^[0-9]+$ ]]; then break; fi
+    sleep 0.5
+  done
+  guard
+  [[ "$logged" =~ ^[0-9]+$ && "$(a shell pidof "$pkg" | tr -d '\r')" == "$logged" ]]
+  [[ "$(stage_bytes)" == 8192 ]]
+  printf 'Host pre-stop pid=%s stagingBytes=8192\n' "$logged"
+  a shell am force-stop --user 0 "$pkg"
+  if wait "$inst"; then inst_exit=0; else inst_exit=$?; fi
+  cat "$tmp/abrupt.txt"
+  grep -q 'Process crashed' "$tmp/abrupt.txt"
+  [[ -z "$(a shell pidof "$pkg" 2>/dev/null || true)" ]]
+  [[ "$(stage_bytes)" == 8192 ]]
+  printf 'Host post-stop oldPid=%s noProcess=true stagingBytes=8192 interruptedInstrumentExit=%s\n' "$logged" "$inst_exit"
+  phase recoverAfterProcessLoss recoverProcessLoss
+  [[ -z "$(stage_bytes)" ]]
+  airplane=1; a shell cmd connectivity airplane-mode enable
+  a shell am force-stop --user 0 "$pkg"
+  phase recoveredAudioOffline offline
   a logcat -d -s OLT-G4:I | grep -F "run=$run "
   exit 0
 fi

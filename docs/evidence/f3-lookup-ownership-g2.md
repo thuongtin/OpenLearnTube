@@ -13,6 +13,15 @@ Trên AVD ngoại tuyến, chủ động giữ lượt “pick up” chờ IO sa
 
 Đã đối chiếu hai SHA với các APK đang cài trên AVD API 36 ARM64 2 vCPU. Nút tải HTTPS tạo cả gói audio lẫn video có track tiếng, với ba cue EN và ba cue VI. Hai lần mở lạnh (máy bay và có mạng) đều nghe từ file, tua, tra và làm quiz mà không đổi lịch ôn. Bộ đếm IPv4 + IPv6 của UID app thấy 279 packet ở đối chứng HTTPS và 0 packet khi học offline lúc mạng bật. Gói thiếu file bị vô hiệu; xóa gói đó giữ thẻ và lịch. Bốn ca chức năng đạt; ở ca thứ năm p95 tới callback frame bảng nghĩa là **566,835 ms**, vượt 300 ms. Đây không phải mốc pixel trên Pad và chưa phải một phiên âm thanh thực.
 
+## APK CI sau chỉnh fixture voice
+
+[APK debug](https://github.com/thuongtin/OpenLearnTube/actions/runs/47526479880/artifacts/15934549613) và [APK instrumentation](https://github.com/thuongtin/OpenLearnTube/actions/runs/47526479880/artifacts/15935640763) từ build HEAD `202e9f9b99642e7763f75c27f66dbbad2d0782b8`. CI checkout `a7ae27ce5f7e83f8b08b59e8ea4e32dfe0144ebf` với tree `c2a313703d38d04c5656f2a4ada41d0285056c03` giống HEAD. Hai ZIP đều khớp digest của Actions; APK debug khớp cả manifest checksum trong ZIP.
+
+- SHA-256 APK debug: `d735124e07c9d86205997b757a026d81c0cf349fbfb5215c1eb5487ec710d291`.
+- SHA-256 APK instrumentation: `432e04e519d88227a9659b1198a39d0aa715009ce40a2bfb06aff5fcc7441605`.
+
+Đợt này chỉ bổ sung xác minh nguồn của APK; phép đo 566,835 ms ở trên thuộc snapshot trước khi chỉnh fixture, không chuyển thành số đo của APK này.
+
 ## Đối chứng thử chỉ dựng các nghĩa đang trong vùng xem
 
 Trên cùng HEAD dùng hai bản debug local, chạy 30 chạm trên mỗi AVD API 36 ARM64 2 vCPU theo thứ tự A1, B1, B2, A2. B chỉ thay cách dựng danh sách nghĩa; luồng tra, lưu, ôn và quiz đạt 1/1 cả hai bên. Không có Perfetto đồng thời với ghi màn hình. Các quan sát không khớp ảnh vẫn nằm trong tổng mẫu 30 và không nhận cận trên giả.
