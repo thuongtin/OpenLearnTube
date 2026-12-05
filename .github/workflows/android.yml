@@ -30,7 +30,6 @@ jobs:
         api: [24, 35, 36]
     steps:
       - uses: actions/checkout@v4
-        if: matrix.api == 36
       - uses: actions/download-artifact@v4
         with: {name: OpenLearnTube-debug, path: apk}
       - uses: actions/download-artifact@v4
@@ -45,11 +44,14 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
-          script: |
-            adb install apk/app-debug.apk
-            adb install tests/app-debug-androidTest.apk
-            adb shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-            grep -Eq '^OK \([1-9][0-9]* tests?\)' result.txt
+          script: tools/device-suite-avd.sh emulator-5554 apk/app-debug.apk tests/app-debug-androidTest.apk
+      - name: Retain guest evidence on suite failure
+        if: failure() && matrix.api != 36
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-${{ matrix.api }}-attempt-${{ github.run_attempt }}-evidence
+          path: device-suite-evidence/
+          if-no-files-found: ignore
       - name: Library actions and cold persistence
         if: matrix.api == 36
         uses: reactivecircus/android-emulator-runner@v2

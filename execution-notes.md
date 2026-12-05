@@ -38,6 +38,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **[G4, học offline trong cửa sổ thấp](docs/evidence/g4-short-window.md):** dành chiều cao cho vùng học bên dưới player; trên AVD 1080×830, chữ 130%, mở được hai nút gói, phát gói audio ngoại tuyến và tra đúng câu. Không thay phép trên Pad.
 
+**[G4, hủy đúng thời điểm](docs/evidence/g4-download-finalization.md):** AVD xác minh thao tác Hủy đến muộn trong lúc chốt không báo sai là đã hủy một gói vừa lưu; khi còn nhận file, đường hủy và dọn staging vẫn riêng.
+
 **[G4, máy chủ kết thúc HTTP nhưng MP4 vẫn thiếu](docs/evidence/g4-chunked-integrity.md):** trước sửa commit gói có 8.192/237.943 byte; ứng viên từ chối trước khi lưu, giữ nguyên gói/thẻ cũ. Bản đủ tải qua cùng đường HTTPS chunked có SHA-256 trùng. Phép này bổ sung kiểm gói hỏng trên AVD, không thay tải từ UI Pad.
 
 ### Hai phép còn cần Pad
@@ -56,3 +58,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 4. **Kiến trúc và vận hành:** [kiến trúc/nâng Extractor/phục hồi nguồn](docs/ARCHITECTURE.md), [schema](app/schemas), [SAF restore](docs/LOCAL-RESTORE.md), [nguồn và license](docs/ATTRIBUTION.md). [Công thức F-Droid](packaging/fdroid/README.md) đã build và scan mã nguồn lẫn APK unsigned ở main 756369b, có bản sửa TalkBack, chưa gửi duyệt.
 5. **Issue templates:** [phát](.github/ISSUE_TEMPLATE/playback.md), [lệch phụ đề](.github/ISSUE_TEMPLATE/captions.md), [mất dữ liệu](.github/ISSUE_TEMPLATE/study-data.md). Không đính kèm DB riêng, token, signed URL hoặc bản ghi học.
+
+**G4: dừng tiến trình khi chốt gói.** [Phép trên AOSP không GMS](docs/evidence/g4-download-finalization.md#chốt-gói-bị-gián-đoạn-do-tiến-trình-dừng): sau rename nhưng trước commit Room, mở lạnh bỏ thư mục mồ côi, giữ byte của gói cũ, thẻ và lịch ôn, rồi phát offline qua UI. Chưa thay gate Pad.

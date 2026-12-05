@@ -44,7 +44,7 @@ internal fun verifyMp4BoxExtents(file:File) {
     }
 }
 
-data class Transfer(val bytes:Long,val total:Long?)
+data class Transfer(val bytes:Long,val total:Long?,val finalizing:Boolean=false)
 class DownloadRepository(private val ctx:Context,private val dao:StudyDao, private val freeBytes:(File)->Long={it.usableSpace}) {
     private val root = File(ctx.noBackupFilesDir,"packs").apply { mkdirs() }
     companion object {
@@ -136,6 +136,8 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             File(stage,"lesson.json").writeText(manifest.toString())
             val p=OfflinePack(v.id,kind,uuid,v.title)
             val old=dao.forId(v.id).find { it.kind==kind }
+            // Publish the end of the cancellable phase before the filesystem/Room commit.
+            report(Transfer(finished,finished,finalizing=true))
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
                 check(stage.renameTo(final)); dao.record(p); committed=true

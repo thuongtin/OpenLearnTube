@@ -109,7 +109,9 @@ import java.util.Locale
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
                 if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
                     val progress=m.transfer
-                    if(progress!=null) {
+                    if(progress?.finalizing==true) {
+                        Text("Đang hoàn tất gói đã tải…")
+                    } else if(progress!=null) {
                         Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
                         Action("Hủy tải"){m.cancelDownload()}
                     } else {
