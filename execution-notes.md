@@ -28,6 +28,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **[F3, đổi vùng chọn trong khi đang tra](docs/evidence/f3-lookup-ownership-g2.md):** trên AVD API 36 ngoại tuyến, buộc request “pick” bị hủy quay về Main trong khi request “pick up” còn chờ IO. Logic cũ thất bại do request cũ tắt trạng thái đang tra của request mới (1/2 ca thất bại). Sau khi giới hạn cập nhật theo request hiện hành, cùng APK kiểm thử đạt 2/2; ca Compose riêng tra/lưu, ôn SM-2 và quiz đạt 1/1. Phép này kiểm thứ tự hoàn tất, không đóng chỉ tiêu độ trễ G2.
 
+**[G4, máy chủ kết thúc HTTP nhưng MP4 vẫn thiếu](docs/evidence/g4-chunked-integrity.md):** trước sửa commit gói có 8.192/237.943 byte; ứng viên từ chối trước khi lưu, giữ nguyên gói/thẻ cũ. Bản đủ tải qua cùng đường HTTPS chunked có SHA-256 trùng. Phép này bổ sung kiểm gói hỏng trên AVD, không thay tải từ UI Pad.
+
 ### Hai phép còn cần Pad
 
 - **G1:** dùng [phiếu máy tham chiếu](docs/FIELD-TEST.md) cho phiên nguồn mạng được phép ≥60 phút trên Pad: ghi build, khóa tự nhiên, nghe thực, pause/play hệ thống, xoay, số phiên, crash/ANR và mốc lưu/mở lại (lệch ≤2 s). Báo khoảng mất quan sát; không chạy lại phiên fixture offline để thay thế.
