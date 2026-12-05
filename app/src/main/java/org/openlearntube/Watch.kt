@@ -11,6 +11,11 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.PlaybackException
@@ -48,9 +53,8 @@ import java.util.Locale
     val lines=v.en?.lines.orEmpty()
     val current=Transcript.active(lines,time)
     val s=m.selection
-    Column(Modifier.fillMaxSize()) {
-        if(s==null) AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
-        if(s!=null) { Lookup(m,s); return@Column }
+    LessonWithLookup(m,s) {
+        AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
         LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 Heading(v.title)
@@ -117,6 +121,25 @@ import java.util.Locale
         }
     }
 }
+
+@Composable private fun LessonWithLookup(m:Desk,s:Selection?,content:@Composable ColumnScope.()->Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(),content=content)
+        if(s!=null) {
+            // The dialog decor can report the entire display, including the clipped system-bar area.
+            val lessonHeight=maxHeight
+            Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+                Surface(Modifier.heightIn(max=lessonHeight).fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        Box(Modifier.weight(1f)) { Lookup(m,s) }
+                        Divider()
+                        Box(Modifier.padding(horizontal=16.dp)) { Action("Đóng bảng tra"){m.closeLookup()} }
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable private fun Lookup(m:Desk,s:Selection) {
     val ctx=LocalContext.current.applicationContext
     val voiceIo=remember(ctx){Dispatchers.IO.limitedParallelism(1)}
@@ -144,7 +167,8 @@ import java.util.Locale
         checked=true
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(s.cue.text); Heading(s.term)
+        Text(s.term,style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() }.padding(vertical=8.dp))
+        Text(s.cue.text)
         Actions {
             Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
             Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
@@ -163,6 +187,6 @@ import java.util.Locale
         m.entries.firstOrNull()?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
         m.entries.forEach { e->Action(e.gloss){m.gloss=e.gloss} }
         OutlinedTextField(m.gloss,{m.gloss=it},label={Text("Nghĩa đã chọn hoặc ghi riêng")})
-        Actions {Action("Lưu từ và câu",!m.lookupBusy){m.save()};Action("Đóng bảng tra"){m.closeLookup()} }
+        Action("Lưu từ và câu",!m.lookupBusy){m.save()}
     }
 }
