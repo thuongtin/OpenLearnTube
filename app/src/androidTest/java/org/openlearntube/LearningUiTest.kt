@@ -35,6 +35,7 @@ class LearningUiTest {
             ui.onNodeWithText("Lật thẻ").performClick()
             ui.onNodeWithText("Nhớ").performScrollTo().performClick()
             ui.onNodeWithText("Hôm nay").performClick()
+            ui.waitUntil(10000){ui.onAllNodesWithText("Quiz từ câu đã lưu").fetchSemanticsNodes().size==1}
             ui.onNodeWithText("Quiz từ câu đã lưu").performScrollTo().performClick()
             val before=runBlocking {db.schedule(saved.id)}
             ui.onNodeWithText("Điền từ hoặc cụm").performTextInput("wrong")

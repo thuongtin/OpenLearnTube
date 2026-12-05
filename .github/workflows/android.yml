@@ -51,7 +51,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [partial, hard-space, player-errors]
+        scenario: [partial, hard-space, player-errors, voice-lookup]
+        include:
+          - scenario: voice-lookup
+            runner: tools/voice-lookup-avd.sh
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -69,4 +72,4 @@ jobs:
           arch: x86_64
           target: google_apis
           avd-name: olt-g4-ci
-          script: OLT_DISPOSABLE_AVD=olt-g4-ci tools/partial-transfer-avd.sh emulator-5554 ${{ matrix.scenario }}
+          script: OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}

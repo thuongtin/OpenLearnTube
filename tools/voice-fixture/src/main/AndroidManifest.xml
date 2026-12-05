@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="org.openlearntube.android"/></queries>
+    <application android:label="OpenLearnTube voice fixture" android:allowBackup="false">
+        <service android:name=".Catalog" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
