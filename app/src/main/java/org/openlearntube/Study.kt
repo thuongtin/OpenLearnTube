@@ -3,6 +3,8 @@ package org.openlearntube
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
 import java.time.LocalDate
+import java.text.Normalizer
+import java.util.Locale
 import javax.xml.parsers.SAXParserFactory
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -59,3 +61,15 @@ fun Schedule.answer(q: Int): Schedule {
 }
 fun today() = LocalDate.now().toEpochDay()
 val tokens = Regex("""[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*""")
+
+private val studyWhitespace=Regex("""[\s\p{Z}]+""")
+
+internal fun collapseStudyWhitespace(text:String):String = text.replace(studyWhitespace," ").trim()
+
+// Subtitle layout and smart apostrophes are not differences in English word spelling.
+internal fun normalizeStudyText(text:String):String =
+    collapseStudyWhitespace(Normalizer.normalize(text.lowercase(Locale.ROOT),Normalizer.Form.NFC)
+        .replace('\u2019','\''))
+
+internal fun clozeAnswerMatches(answer:String,term:String):Boolean =
+    normalizeStudyText(answer)==normalizeStudyText(term)

@@ -58,6 +58,29 @@ import java.util.UUID
             backing.deleteRecursively()
         }
     }
+    @Test fun dictionaryMatchesSubtitleTypographyWithoutChangingTheSavedTerm(){
+        val d=Dictionary(ctx)
+        val contraction=d.lookup("don't")
+        val phrase=d.lookup("ice cream")
+        assertTrue(contraction.isNotEmpty())
+        assertTrue(phrase.isNotEmpty())
+        val curved=d.lookup("don’t")
+        val wrapped=d.lookup("ice\ncream")
+        val spaced=d.lookup("ice\u00a0cream")
+        android.util.Log.i("OLT-TEST","typography contraction=${curved==contraction} wrapped=${wrapped==phrase} nbsp=${spaced==phrase}")
+        assertEquals(listOf(contraction,phrase,phrase),listOf(curved,wrapped,spaced))
+        assertEquals(emptyList<Entry>(),d.lookup("i c e cream"))
+    }
+    @Test fun dictionaryPreservesCurlyOnlyArchiveEntries(){
+        val d=Dictionary(ctx)
+        val literal=d.lookup("dog’s dinner")
+        assertTrue(literal.any { it.gloss=="Rối như tơ vò." })
+        val wrapped=d.lookup("dog’s\ndinner")
+        val straight=d.lookup("dog's dinner")
+        val straightWrapped=d.lookup("dog's\u00a0dinner")
+        android.util.Log.i("OLT-TEST","archiveCurly wrapped=${wrapped==literal} straight=${straight==literal} nbsp=${straightWrapped==literal}")
+        assertEquals(listOf(literal,literal,literal),listOf(wrapped,straight,straightWrapped))
+    }
     @Test fun thirtyRealLookups(){
         val d=Dictionary(ctx);assertTrue(d.lookup("learn").isNotEmpty())
         val words="apple water money hand head ear eye house car green red blue black book school word learn dog cat bird fish friend father mother sister brother morning time train ticket".split(" ")

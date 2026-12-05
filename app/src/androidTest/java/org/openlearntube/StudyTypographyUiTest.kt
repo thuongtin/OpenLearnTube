@@ -1,0 +1,99 @@
+package org.openlearntube
+
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class StudyTypographyUiTest {
+    @Test fun clozeAcceptsSubtitleApostropheAndLineWrapButNotADifferentWord() {
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val ctx=inst.targetContext.applicationContext
+        val db=StudyDb.get(ctx)
+        val dao=db.dao()
+        val term="don’t\nstop"
+        val sentence="Please $term."
+        assertEquals(0,runBlocking { dao.cards().first().size })
+        val id=runBlocking { dao.save(Card(source=Sample.id,title="Quiz typography fixture",start=3000,end=6000,
+            sentence=sentence,lo=7,hi=7+term.length,gloss="",createdDay=today())) }
+        val schedule=runBlocking { checkNotNull(dao.schedule(id)) }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                val ui=NativeQuizFixtureUi(ctx.packageName)
+                ui.click("Quiz từ câu đã lưu")
+                ui.waitForLabel("Please […].")
+                ui.type("dont stop")
+                ui.click("Kiểm tra");ui.waitForLabel("Chưa đúng. Hãy thử lại.")
+                ui.type("Don't stop")
+                ui.click("Kiểm tra");ui.waitForLabel("Đúng!")
+                ui.type("Don't run")
+                ui.click("Kiểm tra");ui.waitForLabel("Chưa đúng. Hãy thử lại.")
+                ui.click("Hiện đáp án");ui.waitForLabel(sentence)
+            }
+            assertEquals(term,runBlocking { dao.card(id)?.word() })
+            assertEquals(schedule,runBlocking { dao.schedule(id) })
+            db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM ReviewEvent WHERE card=?",arrayOf<Any>(id)).use {
+                assertTrue(it.moveToFirst());assertEquals(0,it.getInt(0))
+            }
+            Log.i("OLT-QuizExercise","typographicVariantAccepted=true spellingAndWordRequired=true originalAndScheduleUnchanged=true")
+        } finally {
+            runBlocking { dao.delete(id) }
+        }
+    }
+}
+
+/** Drives actual Android accessibility actions without replacing the application's frame clock. */
+internal class NativeQuizFixtureUi(private val appPackage:String) {
+    private val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+    private fun nodes():Sequence<AccessibilityNodeInfo> {
+        if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+        val root=automation.rootInActiveWindow ?:return emptySequence()
+        if(root.packageName?.toString()!=appPackage)return emptySequence()
+        fun walk(n:AccessibilityNodeInfo,depth:Int):Sequence<AccessibilityNodeInfo> = sequence {
+            yield(n)
+            if(depth<20) for(i in 0 until n.childCount) n.getChild(i)?.let{ yieldAll(walk(it,depth+1)) }
+        }
+        return walk(root,0).filter{it.isVisibleToUser}
+    }
+
+    private fun labelled(label:String)=nodes().filter{node->
+        listOfNotNull(node.text,node.contentDescription).any{it.toString()==label}
+    }
+
+    private fun <T:Any> await(label:String,read:()->T?):T {
+        val end=SystemClock.elapsedRealtime()+10_000
+        do {
+            read()?.let { return it }
+            SystemClock.sleep(45)
+        } while(SystemClock.elapsedRealtime()<end)
+        throw AssertionError("Native quiz condition not met: $label")
+    }
+
+    fun waitForLabel(label:String)=await(label){labelled(label).singleOrNull()}
+
+    fun click(label:String) {
+        val node=await("enabled action $label"){
+            labelled(label).mapNotNull{target->
+                generateSequence(target){it.parent}.take(6).firstOrNull{n->
+                    n.isEnabled && n.isClickable && n.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK}
+                }
+            }.distinct().singleOrNull()
+        }
+        assertTrue("Android rejected action $label",node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    fun type(value:String) {
+        fun field()=nodes().singleOrNull{it.isEnabled && it.isEditable &&
+            it.actionList.any{act->act.id==AccessibilityNodeInfo.ACTION_SET_TEXT}}
+        val editor=await("answer editor"){field()}
+        val args=Bundle().apply{putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value)}
+        assertTrue("Android rejected answer edit",editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,args))
+        await("answer edit displayed"){field()?.takeIf{it.text?.toString()==value}}
+    }
+}

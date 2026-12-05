@@ -37,6 +37,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 - **G1:** dùng [phiếu máy tham chiếu](docs/FIELD-TEST.md) cho phiên nguồn mạng được phép ≥60 phút trên Pad: ghi build, khóa tự nhiên, nghe thực, pause/play hệ thống, xoay, số phiên, crash/ANR và mốc lưu/mở lại (lệch ≤2 s). Báo khoảng mất quan sát; không chạy lại phiên fixture offline để thay thế.
 - **G2:** dùng bộ 30 từ cố định trong [StorageTest](app/src/androidTest/java/org/openlearntube/StorageTest.kt). Sau khi DB sẵn sàng, lấy mốc chạm chọn và frame đầu hiển thị đúng nghĩa, cùng đồng hồ hoặc đã hiệu chuẩn; p95 là mẫu thứ 29/30 sau sắp tăng, ngưỡng ≤300 ms. Đo **riêng** biên âm thanh: kit cục bộ `qa-cue-clock`, fixture 1× cue [3, 6) s, bản tham chiếu giải mã từ chính media đóng gói. Với phép thu riêng có đồng thuận, chạy đối chứng trên cùng đường phát/thu, so vị trí nguồn khớp marker ở từng biên vào/ra với 3.000/6.000 ms. Báo bất định; nếu mất biên hoặc khoảng bất định chạm ngưỡng 250 ms thì chưa kết luận. Loopback số và loa là hai bề mặt khác nhau; không so playhead với loa.
 
+**[F3/F7, kiểu chữ phụ đề](docs/evidence/study-caption-typography.md):** AVD ngoại tuyến xác minh tra từ/cụm và quiz chấp nhận kiểu dấu nháy/khoảng trắng tương đương mà không đổi câu học hoặc lịch ôn.
+
 ### Năm sản phẩm bàn giao
 
 1. **Mã nguồn:** [repo](https://github.com/thuongtin/OpenLearnTube) và [PR #18 của snapshot hiện tại](https://github.com/thuongtin/OpenLearnTube/pull/18).
