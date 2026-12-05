@@ -111,7 +111,7 @@ if [[ "$mode" == caption-states ]]; then
   grep -F 'fixtureHttp=429 requests=1 watchLabel=true studyLabel=true downloadReady=false' "$tmp/caption-evidence.txt"
   exit 0
 fi
-if [[ "$mode" == player-errors "]]; then
+if [[ "$mode" == player-errors ]]; then
   player_phase(){
     guard
     a shell am instrument -w -e f1Player yes -e class "org.openlearntube.PlayerFailureUiTest#$1" \
