@@ -15,6 +15,16 @@ pkg=org.openlearntube.android
 [[ -z "$(a shell pm list packages --user 0 "$pkg")" ]] || { echo 'Use a fresh dedicated AVD'; exit 2; }
 [[ -f "$apk" && -f "$tests" ]]
 a install --user 0 "$apk"; a install --user 0 "$tests"
+# Exercise the real offline-pack row on a fresh app before seeding Library data.
+# Keep this separate from the six cold-persistence stages and their Room fixtures.
+guard
+viewport=$(a shell am instrument -w -e g4Viewport 1 -e class org.openlearntube.PackViewportUiTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$viewport"
+grep -Fxq 'OK (1 test)' <<<"$viewport"
+a logcat -d -s 'OLT-PackViewport:I' '*:S'
+guard
+a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
 for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   guard
   a shell am force-stop --user 0 "$pkg"
