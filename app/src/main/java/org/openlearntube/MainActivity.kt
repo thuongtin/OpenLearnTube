@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onEach
 
 class MainActivity:ComponentActivity() {
     private val desk:Desk by viewModels()
@@ -39,9 +40,12 @@ class MainActivity:ComponentActivity() {
 }
 @Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { Text(label) } }
 @Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
+// Diagnostic branch only: no additional Room observer, query, or user content.
+@Volatile internal var notebookObservation:((String,Int)->Unit)?=null
+
 @Composable fun App(m:Desk) {
     val history by remember(m){m.dao.history()}.collectAsState(emptyList())
-    val cards by remember(m){m.dao.cards()}.collectAsState(emptyList())
+    val cards by remember(m){m.dao.cards().onEach { notebookObservation?.invoke("flow",it.size) }}.collectAsState(emptyList())
     val packs by remember(m){m.dao.packs()}.collectAsState(emptyList())
     var day by remember { mutableLongStateOf(today()) }
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
@@ -65,7 +69,11 @@ class MainActivity:ComponentActivity() {
                     "watch" -> Watch(m)
                     "library" -> Library(m,cards,packs,history)
                     "review" -> Review(m,due,cards)
-                    "quiz" -> Quiz(m,cards)
+                    "quiz" -> {
+                        val shown=cards
+                        SideEffect { notebookObservation?.invoke("apply",shown.size) }
+                        Quiz(m,shown)
+                    }
                     "licenses" -> Notices()
                     "restore" -> RestorePage(m)
                     else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {

@@ -1,87 +1,31 @@
 name: Android
-on: [pull_request, workflow_dispatch]
+on: [workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  build:
+  api24-quiz-observation:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
-      - run: python3 tools/test-study-restore.py
-      - run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
-      - run: cd app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OpenLearnTube-debug
-          path: app/build/outputs/apk/debug/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: instrumentation
-          path: app/build/outputs/apk/androidTest/debug/*.apk
-  device:
-    needs: build
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [24, 35, 36]
-    steps:
-      - uses: actions/checkout@v4
-        if: matrix.api == 36
-      - uses: actions/download-artifact@v4
-        with: {name: OpenLearnTube-debug, path: apk}
-      - uses: actions/download-artifact@v4
-        with: {name: instrumentation, path: tests}
+      - run: ./gradlew assembleDebug assembleDebugAndroidTest
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        if: matrix.api != 36
-        with:
-          api-level: ${{ matrix.api }}
-          arch: x86_64
-          target: google_apis
-          script: |
-            adb install apk/app-debug.apk
-            adb install tests/app-debug-androidTest.apk
-            adb shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-            grep -Eq '^OK \([1-9][0-9]* tests?\)' result.txt
-      - name: Library actions and cold persistence
-        if: matrix.api == 36
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          avd-name: OLT_Library_CI
-          script: OLT_DISPOSABLE_AVD=OLT_Library_CI tools/library-actions-avd.sh emulator-5554 apk/app-debug.apk tests/app-debug-androidTest.apk
-  partial-transfer:
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [partial, hard-space, process-loss, player-errors, voice-lookup, caption-states, chunked]
-        include:
-          - scenario: voice-lookup
-            runner: tools/voice-lookup-avd.sh
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: 24
           arch: x86_64
           target: google_apis
-          avd-name: olt-g4-ci
-          script: OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}
+          avd-name: OLT_Quiz_Diagnostic
+          script: tools/quiz-ci-observation.sh emulator-5554
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api24-quiz-evidence
+          path: quiz-probe-output/

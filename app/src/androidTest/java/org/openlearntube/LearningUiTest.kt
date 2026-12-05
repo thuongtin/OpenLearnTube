@@ -11,9 +11,22 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 
 class LearningUiTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule(order=0) val journal=object:TestWatcher(){
+        override fun starting(description:Description) {
+            Log.i("OLT-QuizProbe","start=${description.methodName} ms=${SystemClock.elapsedRealtime()}")
+            notebookObservation={stage,count ->
+                Log.i("OLT-QuizProbe","stage=$stage count=$count ms=${SystemClock.elapsedRealtime()}")
+            }
+        }
+        override fun finished(description:Description) {
+            notebookObservation=null
+        }
+    }
+    @get:Rule(order=1) val ui=createAndroidComposeRule<MainActivity>()
     private val room get()=StudyDb.get(ui.activity)
     private val db get()=room.dao()
     private val input=hasText("Điền từ hoặc cụm") and hasSetTextAction()
@@ -33,7 +46,7 @@ class LearningUiTest {
         step=s
         val ms=SystemClock.elapsedRealtime()-started
         milestones+="$s:$ms"
-        Log.i("OLT-Quiz","step=$s elapsedMs=$ms")
+        Log.i("OLT-Quiz","step=$s elapsedMs=$ms monotonicMs=${SystemClock.elapsedRealtime()}")
     }
     private fun count(m:SemanticsMatcher)=ui.onAllNodes(m).fetchSemanticsNodes().size
     private fun await(m:SemanticsMatcher)=ui.waitUntil(10000){count(m)==1}
