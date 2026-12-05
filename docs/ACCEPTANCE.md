@@ -36,6 +36,10 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 | `f2-controls-20261205-153437` | `f876c111d53c5de0af0c407b589b29d798112ab847eebde781e425946c1f3576` |
 | `g5-release-log-20261205-154720` | `2cc41995a8af6e846bd408da268b7de12d7b1e82fda21fe229b5c4dcee33eb63` |
 
+### G1: phát khi màn hình AVD tắt
+
+[Biên bản trên đúng APK CI](evidence/g1-screen-off-avd.md): 120,160 giây màn hình tắt sau pause/play hệ thống, 12/12 checkpoint tiến, mở lại lịch sử lệch 16 ms. Fixture offline, không đo loa hoặc khóa bảo mật trên Pad.
+
 ### G4: tiến trình dừng giữa lượt tải
 
 [AVD API 36](evidence/g4-process-loss.md): dừng app khi staging thực có 8.192 byte, mở lại tự dọn, dữ liệu học và gói cũ giữ nguyên. Tải lại đúng checksum rồi tra được từ trong gói audio ngoại tuyến. Không thay phép tải UI trên Pad.
