@@ -4,11 +4,15 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
+**Tải để thử:** [APK debug trên GitHub Actions](https://github.com/thuongtin/OpenLearnTube/actions/runs/47494667338/artifacts/15922370738), snapshot main `d537e58`. [Checksum APK, cách kiểm và biên bản cài mới](docs/evidence/build-snapshot-d537e58.md).
+
 ## Build và cài từ checkout sạch
 
 Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đặt ANDROID_HOME và JAVA_HOME. Wrapper Gradle 8.13, AGP 8.13.2, Kotlin 2.1.0; minSdk 24, targetSdk 35. Lần đầu cần mạng tải plugin/dependency từ Google, Maven Central, JitPack. Từ điển nằm trong Git, không cần Git LFS hay tải thêm lúc cài.
 
 ```sh
+# In a clean clone, select the source of this snapshot:
+git switch --detach d537e58a7002a5ebc34db471eead18db25abc463
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 adb devices -l
@@ -17,7 +21,7 @@ adb -s SERIAL install -r app/build/outputs/apk/androidTest/debug/app-debug-andro
 adb -s SERIAL shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Chọn SERIAL của emulator riêng hoặc thiết bị đã đồng ý. Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. CI chạy hai API riêng và xuất APK + SHA256SUMS. Bản CI và local dùng debug key khác nhau; không mặc định cài đè hoặc xóa dữ liệu để đổi chữ ký.
+Chọn SERIAL của emulator riêng hoặc thiết bị đã đồng ý. Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. CI có lane thiết bị API 24, 35 và 36 và xuất APK + SHA256SUMS. Bản CI và local dùng debug key khác nhau; không mặc định cài đè hoặc xóa dữ liệu để đổi chữ ký.
 
 ## Spike online có chủ đích
 
