@@ -4,6 +4,17 @@
 
 Xem [execution-notes.md](../execution-notes.md) cho lần kiểm từ main sau PR #2: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
 
+### G4: thiếu chỗ có giới hạn cứng
+
+**Đạt hai ca độc lập trên AVD API 36**, từ main sau PR #4. Trên filesystem 4 MiB dành riêng cho gói, UI từ chối ngay khi chỉ còn 524.288 byte. Ở ca khác, sau 8.192 byte tải thành công, syscall ghi file audio staging trả ENOSPC thực. Cả hai lần chỉ gói video cũ hiện sẵn sàng, không còn staging; digest của thẻ, lịch ôn và gói cũ giữ nguyên kể cả sau mở lại. Giải phóng riêng file giữ chỗ rồi bấm tải lại: audio đủ 42.554 byte và đúng SHA-256. [Số đo từng bước và cách tái lập](evidence/g4-hard-space.md). Không phải kết quả trên Pad.
+
+### G5: TalkBack
+
+<a id="g5-talkback"></a>
+**Đạt luồng học bằng cử chỉ TalkBack trên AVD**, không chỉ bind dịch vụ. Ở main `747a001`, AVD API 36, TalkBack 16.0.0.738667889, vuốt để chuyển focus, chạm khám phá và chạm đúp ngoài nút để kích hoạt. Observer chỉ đọc của lab đối chiếu 31 mốc accessibility focus hiện hữu. Từ transcript 0:00 sang 0:03 → chọn *ticket* → nghĩa “Vé.” → lưu. Sau mở lạnh thấy 1 thẻ đến hạn. Ở chữ 200%, lật thẻ qua từ, nghĩa, câu và “Nghe lại đoạn gốc”: player chạy ở 3.018 ms, đúng cue 3.000 ms và câu nhận focus. Tạm dừng trên câu, chọn *pick* → “Thêm từ sau” → *pick up*, lưu cụm rồi chấm thẻ *ticket*. Mở lạnh lần hai: còn 1 đến hạn, 1 lượt ôn, 2 thẻ mới; lật được thẻ *pick up* đúng câu.
+
+Có lần chuyển trang đưa focus về “Hôm nay”. Đường kỹ thuật vẫn đi tiếp được, nhưng chưa chứng minh người mới tự tìm bảng nghĩa. Không đo giọng đọc hay trải nghiệm loa; không có người tham gia. Khi có người dùng được duyệt, dùng [phiếu hiện có](FIELD-TEST.md) và quan sát khả năng tự tìm đường mà không chỉ vị trí nút.
+
 ### Cập nhật Pad thật, 05/12/2026
 
 | Hạng mục | Đã đo | Còn mở |

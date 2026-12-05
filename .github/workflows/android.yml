@@ -48,6 +48,10 @@ jobs:
             adb shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             grep -Eq '^OK \([1-9][0-9]* tests?\)' result.txt
   partial-transfer:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [partial, hard-space]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,4 +69,4 @@ jobs:
           arch: x86_64
           target: google_apis
           avd-name: olt-g4-ci
-          script: OLT_DISPOSABLE_AVD=olt-g4-ci tools/partial-transfer-avd.sh emulator-5554
+          script: OLT_DISPOSABLE_AVD=olt-g4-ci tools/partial-transfer-avd.sh emulator-5554 ${{ matrix.scenario }}

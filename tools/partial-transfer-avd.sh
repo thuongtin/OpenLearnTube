@@ -4,6 +4,8 @@ set -euo pipefail
 umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
+mode=${2:-partial}
+[[ "$mode" == partial || "$mode" == hard-space ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -18,9 +20,14 @@ pkg=org.openlearntube.android
 repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d)
 run=$(basename "$tmp")
-installed=0; airplane=0
+installed=0; airplane=0; mounted=0
+packdir="/data/user/0/$pkg/no_backup/packs"
 cleanup(){
   if guard; then
+    if [[ $mounted == 1 ]]; then
+      a shell am force-stop --user 0 "$pkg"
+      a shell nsenter -t 1 -m -- umount "$packdir"
+    fi
     if [[ $installed == 1 ]]; then a shell run-as "$pkg" rm -f cache/g4-tls-key.der; fi
     if [[ $airplane == 1 ]]; then a shell cmd connectivity airplane-mode disable; fi
   fi
@@ -64,6 +71,27 @@ phase(){
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
 }
+if [[ "$mode" == hard-space ]]; then
+  # Official userdebug image only. Mount an empty pack root before starting the app.
+  # Keep SELinux enforcing, keep Room and the rest of /data on their original FS.
+  guard
+  [[ "$(a shell getprop ro.debuggable | tr -d '\r')" == 1 ]]
+  a root; a wait-for-device; guard
+  [[ "$(a shell id -u | tr -d '\r')" == 0 && "$(a shell getenforce | tr -d '\r')" == Enforcing ]]
+  a shell run-as "$pkg" mkdir -p no_backup/packs
+  [[ -z "$(a shell run-as "$pkg" ls -A no_backup/packs)" ]]
+  read -r owner group label < <(a shell stat -c "'%u %g %C'" "$packdir" | tr -d '\r')
+  [[ "$owner" =~ ^[0-9]+$ && "$group" =~ ^[0-9]+$ && "$label" == u:object_r:app_data_file:* ]]
+  a shell nsenter -t 1 -m -- mount -t tmpfs -o "size=4m,mode=0700,uid=$owner,gid=$group" tmpfs "$packdir"
+  mounted=1
+  a shell nsenter -t 1 -m -- chcon "$label" "$packdir"
+  a shell run-as "$pkg" df -k no_backup/packs
+  phase hardSpaceFailures hardSpace
+  a shell am force-stop --user 0 "$pkg"
+  phase hardSpaceRetry hardSpaceRetry
+  a logcat -d -s OLT-G4:I | grep -F "run=$run "
+  exit 0
+fi
 phase cutAtOrigin cut
 a shell am force-stop --user 0 "$pkg"
 phase cancelThenManualRetry cancelRetry
