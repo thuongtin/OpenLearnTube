@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.viewModelScope
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -20,9 +21,17 @@ class LookupDraftUiTest {
     @Test fun dictionaryResultDoesNotReplaceMeaningEditedWhileWaiting() {
         val ticket=CompletableDeferred<List<Entry>>()
         val phrase=CompletableDeferred<List<Entry>>()
+        val holdReopen=AtomicReference<CompletableDeferred<Unit>?>(null)
+        val reopenPersisting=CompletableDeferred<Unit>()
         val desk=ui.runOnIdle {
             val app=ui.activity.applicationContext as Application
-            Desk(app) { _, term ->
+            Desk(app,persistTranscript={ dao,id,track ->
+                holdReopen.getAndSet(null)?.let { gate ->
+                    reopenPersisting.complete(Unit)
+                    gate.await()
+                }
+                dao.transcript(id,track)
+            }) { _, term ->
                 when(term) {
                     "ticket" -> ticket.await()
                     "my ticket" -> phrase.await()
@@ -47,13 +56,27 @@ class LookupDraftUiTest {
         val hi=lo+"my ticket".length
         fun ownsFixture(card:Card)=card.source==Sample.id && card.start==cue.start && card.end==cue.end &&
             card.sentence==cue.text && card.lo==lo && card.hi==hi
+        fun openIsCommitted()=ui.runOnIdle {
+            desk.page=="watch" && !desk.busy && desk.video?.id==Sample.id &&
+                Playback.running.value?.source?.id==Sample.id
+        }
+        val reopenGate=CompletableDeferred<Unit>()
         var canCleanFixture=false
         try {
             assertTrue("This test must not overwrite a pre-existing fixture card",
                 runBlocking { desk.dao.cards().first().none(::ownsFixture) })
             canCleanFixture=true
             click("Học thử bài mẫu cục bộ")
-            ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null } }
+            ui.waitUntil(15000) { openIsCommitted() }
+            ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+            holdReopen.set(reopenGate)
+            click("Học thử bài mẫu cục bộ")
+            ui.waitUntil(15000) { reopenPersisting.isCompleted }
+            // A previous sample is still visible to the model while the new open is in flight.
+            assertTrue(ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null })
+            assertTrue(!openIsCommitted())
+            reopenGate.complete(Unit)
+            ui.waitUntil(15000) { openIsCommitted() }
             ui.runOnIdle { desk.pick(cue,5) }
             awaitPendingLookup()
             field.performScrollTo().performTextReplacement("vé của mình")
@@ -77,6 +100,7 @@ class LookupDraftUiTest {
             assertEquals("my ticket",saved.word())
             assertEquals("Vé của tôi.",saved.gloss)
         } finally {
+            reopenGate.complete(Unit)
             ticket.cancel();phrase.cancel()
             ui.runOnIdle { desk.closeLookup(false);desk.viewModelScope.cancel() }
             if(canCleanFixture) runBlocking {
