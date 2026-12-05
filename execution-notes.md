@@ -1,6 +1,6 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**Alpha, chưa đủ điều kiện gọi MVP hoàn tất.** Mã ứng dụng kiểm ở lượt này là [main sau PR #2, 06aaf9ff4c8da1def18b2170b33032d2391248b2](https://github.com/thuongtin/OpenLearnTube/commit/06aaf9ff4c8da1def18b2170b33032d2391248b2), 0.1.0-alpha (1). Không có tag/commit phát hành mới. Nhánh nghiệm thu chỉ thêm test, công thức đóng gói và biên bản. Không thay app, dữ liệu hoặc cài đặt trên Pad và không lặp lại phiên một giờ.
+**Alpha, chưa đủ điều kiện gọi MVP hoàn tất.** Mã ứng dụng kiểm ở lượt này là [main sau PR #2, 06aaf9ff4c8da1def18b2170b33032d2391248b2](https://github.com/thuongtin/OpenLearnTube/commit/06aaf9ff4c8da1def18b2170b33032d2391248b2), 0.1.0-alpha (1). Không có tag/commit phát hành mới. Nhánh nghiệm thu chỉ thêm test, công thức đóng gói và biên bản. CI API 35 từng crash lúc dispose sau quiz; khi chạy lại đạt, chưa định vị nguyên nhân. Xem [biên bản và 15 lần tái hiện](docs/evidence/quiz-dispose-api35.md). Không thay app, dữ liệu hoặc cài đặt trên Pad và không lặp lại phiên một giờ.
 
 Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs/ACCEPTANCE.md), [ba ID trên Pad](docs/evidence/turner-playback.md), [AVD mới: UI, mạng, hiệu năng](docs/evidence/avd-release-journey.md). “Đạt” chỉ áp dụng cho phép thử ghi trên cùng hàng.
 
