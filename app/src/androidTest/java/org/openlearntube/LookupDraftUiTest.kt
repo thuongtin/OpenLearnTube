@@ -1,10 +1,12 @@
 package org.openlearntube
 
 import android.app.Application
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.viewModelScope
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -20,9 +22,17 @@ class LookupDraftUiTest {
     @Test fun dictionaryResultDoesNotReplaceMeaningEditedWhileWaiting() {
         val ticket=CompletableDeferred<List<Entry>>()
         val phrase=CompletableDeferred<List<Entry>>()
+        val holdReopen=AtomicReference<CompletableDeferred<Unit>?>(null)
+        val reopenPersisting=CompletableDeferred<Unit>()
         val desk=ui.runOnIdle {
             val app=ui.activity.applicationContext as Application
-            Desk(app) { _, term ->
+            Desk(app,persistTranscript={ dao,id,track ->
+                holdReopen.getAndSet(null)?.let { gate ->
+                    reopenPersisting.complete(Unit)
+                    gate.await()
+                }
+                dao.transcript(id,track)
+            }) { _, term ->
                 when(term) {
                     "ticket" -> ticket.await()
                     "my ticket" -> phrase.await()
@@ -34,10 +44,21 @@ class LookupDraftUiTest {
         val field=ui.onNode(hasSetTextAction())
         val pending=hasText("Đang mở từ điển…")
         val save=hasText("Lưu từ và câu") and hasClickAction()
-        fun awaitPendingLookup() {
-            ui.waitUntil(5000) {
-                ui.onAllNodes(pending).fetchSemanticsNodes().size==1 &&
-                    ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size==1
+        fun awaitPendingLookup(stage:String) {
+            try {
+                ui.waitUntil(5000) {
+                    ui.onAllNodes(pending).fetchSemanticsNodes().size==1 &&
+                        ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size==1
+                }
+            } catch(e:ComposeTimeoutException) {
+                val state=ui.runOnIdle {
+                    val selected=desk.selection
+                    "watch=${desk.page=="watch"} openBusy=${desk.busy} busy=${desk.lookupBusy} " +
+                        "first=${selected?.first} last=${selected?.last} entries=${desk.entries.size}"
+                }
+                val pendingCount=ui.onAllNodes(pending).fetchSemanticsNodes().size
+                val disabled=ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size
+                throw AssertionError("lookupDraft stage=$stage $state pending=$pendingCount disabledSave=$disabled",e)
             }
             ui.onNode(pending).assertExists()
             ui.onNode(save).assertIsNotEnabled()
@@ -47,23 +68,41 @@ class LookupDraftUiTest {
         val hi=lo+"my ticket".length
         fun ownsFixture(card:Card)=card.source==Sample.id && card.start==cue.start && card.end==cue.end &&
             card.sentence==cue.text && card.lo==lo && card.hi==hi
+        fun openIsCommitted()=ui.runOnIdle {
+            desk.page=="watch" && !desk.busy && desk.video?.id==Sample.id &&
+                Playback.running.value?.source?.id==Sample.id
+        }
+        val reopenGate=CompletableDeferred<Unit>()
         var canCleanFixture=false
         try {
             assertTrue("This test must not overwrite a pre-existing fixture card",
                 runBlocking { desk.dao.cards().first().none(::ownsFixture) })
             canCleanFixture=true
             click("Học thử bài mẫu cục bộ")
-            ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null } }
+            ui.waitUntil(15000) { openIsCommitted() }
+            ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+            holdReopen.set(reopenGate)
+            click("Học thử bài mẫu cục bộ")
+            ui.waitUntil(15000) { reopenPersisting.isCompleted }
+            // A previous sample is still visible to the model while the new open is in flight.
+            assertTrue(ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null })
+            assertTrue(!openIsCommitted())
+            reopenGate.complete(Unit)
+            ui.waitUntil(15000) { openIsCommitted() }
             ui.runOnIdle { desk.pick(cue,5) }
-            awaitPendingLookup()
+            awaitPendingLookup("word")
             field.performScrollTo().performTextReplacement("vé của mình")
             field.assertTextContains("vé của mình")
             ticket.complete(listOf(Entry("Vé.","","","")))
             ui.waitUntil(5000) { ui.runOnIdle { !desk.lookupBusy && desk.entries.size==1 } }
             assertEquals("An arriving dictionary result must preserve the user's draft","vé của mình",ui.runOnIdle { desk.gloss })
             field.assertTextContains("vé của mình")
-            click("Thêm từ trước")
-            awaitPendingLookup()
+            val extend=ui.onNode(hasText("Thêm từ trước") and hasClickAction())
+            extend.performScrollTo().assertIsDisplayed().assertIsEnabled()
+            val visibleBounds=extend.fetchSemanticsNode().boundsInRoot
+            Log.i("OLT-LookupDraft","extendBounds=$visibleBounds")
+            extend.performClick()
+            awaitPendingLookup("phrase")
             field.performScrollTo().performTextReplacement("temporary")
             field.performTextReplacement("")
             phrase.complete(listOf(Entry("Vé của tôi.","","","")))
@@ -77,6 +116,7 @@ class LookupDraftUiTest {
             assertEquals("my ticket",saved.word())
             assertEquals("Vé của tôi.",saved.gloss)
         } finally {
+            reopenGate.complete(Unit)
             ticket.cancel();phrase.cancel()
             ui.runOnIdle { desk.closeLookup(false);desk.viewModelScope.cancel() }
             if(canCleanFixture) runBlocking {

@@ -16,7 +16,7 @@ capture_failure() {
         a logcat -d -b crash -v threadtime > "$out/guest-crash.log" 2>&1 || true
         a logcat -d -b system -v threadtime -s 'ActivityManager:W' 'WindowManager:W' 'SystemServer:W' '*:S' \
             > "$out/guest-system.log" 2>&1 || true
-        a logcat -d -b main -v threadtime -s 'AndroidRuntime:E' 'OLT-Quiz:I' 'OLT-OpenRace:I' '*:S' \
+        a logcat -d -b main -v threadtime -s 'AndroidRuntime:E' 'OLT-Quiz:I' 'OLT-OpenRace:I' 'OLT-LookupDraft:I' '*:S' \
             > "$out/app-stages.log" 2>&1 || true
     fi
     exit "$code"
