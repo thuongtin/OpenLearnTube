@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [partial, hard-space, player-errors, voice-lookup, caption-states]
+        scenario: [partial, hard-space, process-loss, player-errors, voice-lookup, caption-states]
         include:
           - scenario: voice-lookup
             runner: tools/voice-lookup-avd.sh
