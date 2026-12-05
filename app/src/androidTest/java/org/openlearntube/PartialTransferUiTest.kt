@@ -140,9 +140,23 @@ class PartialTransferUiTest {
 
     @Test fun chunkedWebmSegmentCompleteness(){
         assumeTrue(phase=="chunked-webm")
+        checkChunkedWebm(false)
+    }
+
+    @Test fun chunkedWebmUnknownSegmentCompleteness(){
+        assumeTrue(phase=="chunked-webm-stream")
+        checkChunkedWebm(true)
+    }
+
+    private fun checkChunkedWebm(unknownSegment:Boolean){
         prepareExisting()
         val saved=snapshot()
         val media=InstrumentationRegistry.getInstrumentation().context.assets.open("g4/audio.webm").use{it.readBytes()}
+        if(unknownSegment) {
+            // Preserve the genuine audio/Cluster bytes and replace only the fixture's eight-byte Segment size.
+            assertEquals("1853806701",media.copyOfRange(36,41).joinToString(""){"%02x".format(it)})
+            media.fill(0xff.toByte(),41,48)
+        }
         val source=Sample.read(ctx).copy(id="g4-chunked-webm",title="G4 chunked audio",audioBytes=null)
         val repo=DownloadRepository(ctx,db)
         PartialTlsOrigin(ctx,media,0,"/audio.webm").use { server ->
@@ -152,7 +166,7 @@ class PartialTransferUiTest {
             assertTrue(truncated.done.await(3,TimeUnit.SECONDS));server.healthy()
             val accepted=short.getOrNull()
             val persisted=accepted?.let { File(File(root,it.directory),"audio").length() }
-            log("chunkedWebm prefix=${PartialTlsOrigin.PREFIX}/${media.size} accepted=${accepted!=null} committedBytes=$persisted")
+            log("chunkedWebm unknownSegment=$unknownSegment prefix=${PartialTlsOrigin.PREFIX}/${media.size} accepted=${accepted!=null} committedBytes=$persisted")
             assertTrue("A clean chunk ending cannot make a truncated WebM ready: committedBytes=$persisted",short.isFailure)
             assertEquals("Tệp WebM chưa đủ dữ liệu.",short.exceptionOrNull()?.message)
             assertTrue(runBlocking { db.forId(source.id).isEmpty() })
@@ -176,7 +190,7 @@ class PartialTransferUiTest {
                     playback.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
             }}
             assertEquals(2,server.requests.get())
-            log("chunkedWebm full=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2 localAudioPlaying=true airplane=true")
+            log("chunkedWebm unknownSegment=$unknownSegment full=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2 localAudioPlaying=true airplane=true")
         }
     }
 
