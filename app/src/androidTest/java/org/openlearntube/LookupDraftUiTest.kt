@@ -32,10 +32,19 @@ class LookupDraftUiTest {
         }
         fun click(text:String)=ui.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         val field=ui.onNode(hasSetTextAction())
+        val cue=Line(3000,6000,"Can you pick up my ticket?")
+        val lo=cue.text.indexOf("my ticket")
+        val hi=lo+"my ticket".length
+        fun ownsFixture(card:Card)=card.source==Sample.id && card.start==cue.start && card.end==cue.end &&
+            card.sentence==cue.text && card.lo==lo && card.hi==hi
+        var canCleanFixture=false
         try {
+            assertTrue("This test must not overwrite a pre-existing fixture card",
+                runBlocking { desk.dao.cards().first().none(::ownsFixture) })
+            canCleanFixture=true
             click("Học thử bài mẫu cục bộ")
             ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null } }
-            ui.runOnIdle { desk.pick(Line(3000,6000,"Can you pick up my ticket?"),5) }
+            ui.runOnIdle { desk.pick(cue,5) }
             ui.onNodeWithText("Đang mở từ điển…").assertExists()
             ui.onNodeWithText("Lưu từ và câu").assertIsNotEnabled()
             field.performScrollTo().performTextReplacement("vé của mình")
@@ -55,12 +64,16 @@ class LookupDraftUiTest {
             field.assertTextContains("Vé của tôi.")
             click("Lưu từ và câu")
             ui.waitUntil(5000) { ui.runOnIdle { desk.selection==null } }
-            assertTrue(runBlocking { desk.dao.cards().first() }.any {
-                it.source==Sample.id && it.start==3000L && it.word()=="my ticket" && it.gloss=="Vé của tôi."
-            })
+            val saved=runBlocking { desk.dao.cards().first().single(::ownsFixture) }
+            assertEquals("my ticket",saved.word())
+            assertEquals("Vé của tôi.",saved.gloss)
         } finally {
             ticket.cancel();phrase.cancel()
             ui.runOnIdle { desk.closeLookup(false);desk.viewModelScope.cancel() }
+            if(canCleanFixture) runBlocking {
+                desk.dao.cards().first().filter(::ownsFixture).forEach { desk.dao.delete(it.id) }
+                assertTrue("The next test must not inherit the fixture card",desk.dao.cards().first().none(::ownsFixture))
+            }
         }
     }
 }
