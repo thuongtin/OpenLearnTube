@@ -43,7 +43,19 @@ class Desk(private val app:Application):AndroidViewModel(app) {
     private var returnPage:String?=null
     fun watch(){if(page!="watch")returnPage=page;page="watch"}
     fun back(){page=if(page=="watch") returnPage ?: "home" else "home";returnPage=null}
-    var learning by mutableStateOf(false)
+    var learning by mutableStateOf(false); private set
+    private var dictionaryPrepareJob:Job?=null
+    fun toggleLearning() {
+        learning=!learning
+        if(!learning || dictionaryPrepareJob?.isActive==true)return
+        dictionaryPrepareJob=viewModelScope.launch(Dispatchers.IO) {
+            try { dictionary.prepare() }
+            catch(e:CancellationException) { throw e }
+            catch(_:Exception) {
+                // This is speculative. Lookup still retries and shows the existing error on demand.
+            }
+        }
+    }
     var showVi by mutableStateOf(true)
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)

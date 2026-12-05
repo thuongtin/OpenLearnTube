@@ -1,5 +1,6 @@
 package org.openlearntube
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,36 @@ import java.util.UUID
         assertEquals(3,r.cards().first().size);assertEquals("tìm hiểu",r.card(a)?.gloss);assertEquals(17L,r.schedule(a)?.due)
         assertTrue(r.grade(a,2,2,17)); assertEquals(0,r.schedule(a)?.streak)
         reopened.close();ctx.deleteDatabase(name);Unit
+    }
+    @Test fun preparedDictionaryRetriesFailedUnpackAndKeepsVerifiedEntries() {
+        val backing = File(ctx.cacheDir, "dictionary-${UUID.randomUUID()}")
+        assertTrue(backing.mkdir())
+        val isolated = object : ContextWrapper(ctx) {
+            override fun getNoBackupFilesDir() = backing
+        }
+        val finalDb = File(backing, "en-vi-72c1f2a1.sqlite")
+        val blocked = File(backing, "${finalDb.name}.part")
+        val sentinel = File(blocked, "blocker")
+        try {
+            assertTrue(blocked.mkdir())
+            sentinel.writeText("fixture")
+            val dictionary = Dictionary(isolated)
+            assertTrue(runCatching { dictionary.prepare() }.exceptionOrNull() is java.io.IOException)
+            assertFalse(finalDb.exists())
+            assertEquals("fixture", sentinel.readText())
+            assertTrue(sentinel.delete())
+            assertTrue(blocked.delete())
+            dictionary.prepare()
+            assertTrue(finalDb.isFile)
+            assertFalse(blocked.exists())
+            val manifest = ctx.assets.open("dictionary/manifest.json").bufferedReader().use { it.readText() }
+            val reference = org.json.JSONObject(manifest).getJSONArray("dictionaries").getJSONObject(0)
+            assertEquals(reference.getLong("databaseBytes"), finalDb.length())
+            assertTrue(dictionary.lookup("ticket").any { it.gloss == "Vé." })
+            assertTrue(dictionary.lookup("learn").isNotEmpty())
+        } finally {
+            backing.deleteRecursively()
+        }
     }
     @Test fun thirtyRealLookups(){
         val d=Dictionary(ctx);assertTrue(d.lookup("learn").isNotEmpty())
