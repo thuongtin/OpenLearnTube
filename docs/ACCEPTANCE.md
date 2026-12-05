@@ -1,10 +1,14 @@
 # Nghiệm thu OpenLearnTube Android, 05/12/2026
 
+**YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429; không dùng bài mẫu thay kết quả live.
+
 **G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. Còn phép mở lại ngày 2 trên AVD G6 riêng. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
 
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.
 
 Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [APK CI dfe1f87 sau sửa checkpoint](evidence/release-snapshot-dfe1f87.md). [Phép kiểm trên đúng binary e83d7ae trước sửa](evidence/release-journey-e83d7ae.md). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
+
+**Snapshot APK khớp main c5ce144.** [Bốn pha chức năng offline và đối chứng G2](evidence/release-snapshot-c5ce144.md): 0 gói tin đi từ UID app khi học gói offline với mạng bật; p95 trên đúng APK CI 758,7875 ms. Hai cặp AVD local giảm p95 với PR #38 nhưng vẫn vượt ngưỡng 300 ms. Pad và nghiên cứu người học chưa cập nhật.
 
 **G2 sau PR #23.** [APK CI khớp main 0e08f95](evidence/g2-prewarm-exact-apk.md): đạt bốn pha chức năng ngoại tuyến trên AVD nhưng p95 tra tới callback frame vẫn 508,276 ms. Có đối chiếu riêng 30 chạm bằng ảnh; không thay nghiệm thu thời gian lên bảng nghĩa hoặc đầu ra loa trên Pad.
 

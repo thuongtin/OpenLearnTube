@@ -19,9 +19,10 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
 }
 class Desk internal constructor(
     private val app:Application,
+    private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
-    constructor(app:Application):this(app,{ dictionary,term ->
+    constructor(app:Application):this(app,lookupSource={ dictionary,term ->
         withContext(Dispatchers.IO) { dictionary.lookup(term) }
     })
     val dao=StudyDb.get(app).dao()
@@ -74,6 +75,7 @@ class Desk internal constructor(
     var transfer by mutableStateOf<Transfer?>(null)
     private var transferJob:Job?=null
     private var loadJob:Job?=null
+    private var loadGeneration=0L
     private var lookupJob:Job?=null
     private var lookupGeneration=0L
     private val player get()=Playback.running.value
@@ -87,19 +89,27 @@ class Desk internal constructor(
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
     private fun load(retry:()->Unit,action:suspend ()->Unit) {
+        val generation=++loadGeneration
         loadJob?.cancel(); this.retry=retry
         loadJob=viewModelScope.launch {
             busy=true; message=""
-            try { action(); this@Desk.retry=null }
+            try {
+                action()
+                if(generation==loadGeneration)this@Desk.retry=null
+            }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
+                if(generation!=loadGeneration)return@launch
                 message=when {
                     generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
                     e is ContentNotAvailableException -> "Video không khả dụng."
                     else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
                 }
-            } finally { busy=false }
+            } finally {
+                // A blocking extractor call may return after a newer request has started.
+                if(generation==loadGeneration)busy=false
+            }
         }
     }
     var retry:(()->Unit)? by mutableStateOf(null); private set
@@ -109,7 +119,7 @@ class Desk internal constructor(
         if(id!=null) { open(id); return }
         if(text.contains("://")) {message="Hãy dùng liên kết video YouTube."; return}
         load(::search) {
-            hits=withContext(Dispatchers.IO) { YoutubeSource.search(text) }
+            hits=withContext(Dispatchers.IO) { searchSource(text) }
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
