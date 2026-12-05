@@ -11,6 +11,7 @@ internal object CaptionCatalog {
             "F2onlyVI001"->"vi"
             "F2noText001"->"none"
             "F2failed001"->"failed"
+            "F2limit0001"->"limited"
             else->error("Unknown lab fixture")
         }
         fun inline(lang:String,auto:Boolean)=CaptionRef(lang,auto,false,
@@ -18,6 +19,10 @@ internal object CaptionCatalog {
         val refs=when(kind){
             "auto"->listOf(inline("en",true))
             "vi"->listOf(inline("vi",false))
+            "limited"->{
+                val port=File(ctx.cacheDir,"f2-port").readText().toInt()
+                listOf("en","vi").map{CaptionRef(it,false,true,"https://localhost:$port/$it.ttml")}
+            }
             "failed"->{
                 val port=File(ctx.cacheDir,"f2-port").readText().toInt()
                 listOf(CaptionRef("en",false,true,"https://localhost:$port/en.ttml"))
