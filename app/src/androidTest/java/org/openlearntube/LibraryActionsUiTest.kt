@@ -78,12 +78,16 @@ class LibraryActionsUiTest {
             ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
             until{ui.onAllNodes(m).fetchSemanticsNodes().size==1}
         }else locate(m)
-        ui.onNode(m).performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        val node=ui.onNode(m)
+        node.performScrollTo()
+        until{node.isDisplayed()}
+        node.assertIsEnabled().performClick()
     }
     private fun filter(text:String){
         locate(hasSetTextAction())
         ui.onNode(hasSetTextAction()).performScrollTo().performTextReplacement(text)
         ui.runOnIdle{ui.activity.window.insetsController?.hide(android.view.WindowInsets.Type.ime())}
+        until{ui.runOnIdle{!ui.activity.window.decorView.rootWindowInsets.isVisible(android.view.WindowInsets.Type.ime())}}
     }
     private fun inDialog(m:SemanticsMatcher)=ui.onNode(m and hasAnyAncestor(isDialog()))
     private fun dialogText(label:String)=inDialog(hasText(label,substring=true)).assertExists()
