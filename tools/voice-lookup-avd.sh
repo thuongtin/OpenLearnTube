@@ -37,10 +37,11 @@ a install --user 0 "$tmp/voice-fixture/build/outputs/apk/debug/voice-fixture-deb
 a shell run-as "$engine" mkdir -p files
 changed=1; a shell settings --user 0 put secure tts_default_synth "$engine"
 airplane=1; a shell cmd connectivity airplane-mode enable
-for mode in none network local; do
+for mode in none network local dismiss; do
   guard
-  printf '%s\n' "$mode" | a shell -T "run-as $engine sh -c 'cat > files/mode'"
-  if [[ "$mode" == local ]]; then a shell run-as "$engine" touch files/initializing; fi
+  catalog=$mode; if [[ "$mode" == dismiss ]]; then catalog=local; fi
+  printf '%s\n' "$catalog" | a shell -T "run-as $engine sh -c 'cat > files/mode'"
+  if [[ "$catalog" == local ]]; then a shell run-as "$engine" touch files/initializing; fi
   a shell am force-stop --user 0 "$pkg"
   a shell am instrument -w -e f3Voice "$mode" -e class 'org.openlearntube.VoiceLookupUiTest#lookup' \
     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/$mode.junit"
@@ -52,3 +53,4 @@ for mode in none network local; do grep -F "catalog=$mode" "$tmp/receipts" >/dev
 grep -F 'synthesis=local local=true fixtureMatch=true' "$tmp/receipts"
 [[ $(grep -c 'synthesis=' "$tmp/receipts") == 1 ]]
 grep -E 'wasPlaying=|save=verified|onceEnd' "$tmp/receipts"
+grep -F 'mode=dismiss controlWhileCatalogPending=true' "$tmp/receipts"

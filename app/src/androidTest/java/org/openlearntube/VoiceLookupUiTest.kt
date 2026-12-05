@@ -23,7 +23,7 @@ import org.junit.Test
 class VoiceLookupUiTest {
     companion object{
         @JvmStatic @BeforeClass fun guard(){
-            assumeTrue(InstrumentationRegistry.getArguments().getString("f3Voice") in listOf("none","network","local"))
+            assumeTrue(InstrumentationRegistry.getArguments().getString("f3Voice") in listOf("none","network","local","dismiss"))
             check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         }
     }
@@ -31,6 +31,10 @@ class VoiceLookupUiTest {
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
     private fun until(f:()->Boolean)=ui.waitUntil(20000,f)
+    private fun shell(command:String):String {
+        val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use{it.readText().trim()}
+    }
     @Test fun lookup(){
         val mode=InstrumentationRegistry.getArguments().getString("f3Voice")!!
         val ctx=ui.activity.applicationContext
@@ -52,6 +56,18 @@ class VoiceLookupUiTest {
             assertEquals(wasPlaying,s.playing);assertEquals(3000L,s.cue.start);assertFalse(pl.isPlaying)
             assertTrue(s.position in lower..lower+750);s.position
         }
+        if(mode=="dismiss"){
+            // Observe an in-flight framework Binder call, not just the pre-init UI.
+            fun busy()=shell("run-as lab.openlearn.voice ls files/catalog-active")=="files/catalog-active"
+            try {
+                until{busy()};ui.onNodeWithText("Đang kiểm tra giọng EN cục bộ…").assertIsNotEnabled()
+                click("Đóng bảng tra");until{!present("Đóng bảng tra")}
+                click("Ẩn lời");until{present("Hiện lời")}
+                assertTrue("UI must respond before the engine returns its catalog",busy())
+                Log.i("OLT-F3","mode=dismiss controlWhileCatalogPending=true")
+            } finally {shell("run-as lab.openlearn.voice rm -f files/initializing")}
+            return
+        }
         if(mode=="local"){
             try {
                 val pending=ui.onNodeWithText("Đang kiểm tra giọng EN cục bộ…")
@@ -59,9 +75,7 @@ class VoiceLookupUiTest {
                 ui.onNodeWithText("Thiếu giọng EN cục bộ").assertDoesNotExist()
                 Log.i("OLT-F3","mode=local pendingChecked=true")
             } finally {
-                val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(
-                    "run-as lab.openlearn.voice rm files/initializing")
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use{it.readBytes()}
+                shell("run-as lab.openlearn.voice rm -f files/initializing")
             }
             until{present("Đọc bằng giọng EN")};ui.onNodeWithText("Đọc bằng giọng EN").assertIsEnabled()
             click("Đọc bằng giọng EN")

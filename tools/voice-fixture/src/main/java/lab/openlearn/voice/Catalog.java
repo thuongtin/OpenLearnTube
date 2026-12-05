@@ -40,8 +40,13 @@ public final class Catalog extends TextToSpeechService {
         if("local".equals(m)){
             File gate=new File(getFilesDir(),"initializing");
             long deadline=android.os.SystemClock.elapsedRealtime()+7000;
-            while(gate.exists() && android.os.SystemClock.elapsedRealtime()<deadline)
-                android.os.SystemClock.sleep(20);
+            File active=new File(getFilesDir(),"catalog-active");
+            if(gate.exists())try{
+                active.createNewFile();
+                while(gate.exists() && android.os.SystemClock.elapsedRealtime()<deadline)
+                    android.os.SystemClock.sleep(20);
+            } catch(IOException e){throw new IllegalStateException(e);}
+            finally{active.delete();}
         }
         if(!m.equals(announced)){Log.i("OLT-F3-Voice","catalog="+m);announced=m;}
         return voices(m);

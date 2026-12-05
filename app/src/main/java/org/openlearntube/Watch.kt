@@ -19,6 +19,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlin.coroutines.EmptyCoroutineContext
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -115,6 +116,7 @@ import java.util.Locale
 }
 @Composable private fun Lookup(m:Desk,s:Selection) {
     val ctx=LocalContext.current.applicationContext
+    val voiceIo=remember(ctx){Dispatchers.IO.limitedParallelism(1)}
     var tts by remember {mutableStateOf<TextToSpeech?>(null)}
     var init by remember {mutableStateOf<Int?>(null)}
     var checked by remember {mutableStateOf(false)}
@@ -122,12 +124,17 @@ import java.util.Locale
     DisposableEffect(ctx) {
         val engine=TextToSpeech(ctx) {code->init=code}
         tts=engine
-        onDispose { engine.stop();engine.shutdown() }
+        onDispose {
+            // Android serializes these Binder calls with getVoices. Do not wait for its lock on UI.
+            voiceIo.dispatch(EmptyCoroutineContext, Runnable {
+                try { engine.stop() } finally { engine.shutdown() }
+            })
+        }
     }
     LaunchedEffect(tts,init) {
         val engine=tts ?: return@LaunchedEffect
         val status=init ?: return@LaunchedEffect
-        voice=if(status==TextToSpeech.SUCCESS) withContext(Dispatchers.IO) {
+        voice=if(status==TextToSpeech.SUCCESS) withContext(voiceIo) {
             engine.voices?.firstOrNull { it.locale.language=="en" && !it.isNetworkConnectionRequired &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
         } else null
