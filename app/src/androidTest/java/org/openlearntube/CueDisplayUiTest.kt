@@ -1,0 +1,34 @@
+package org.openlearntube
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+
+class CueDisplayUiTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    @Test fun currentCueAndTranslationAdvanceDuringPlayback() {
+        val hasWord={ word:String -> ui.onAllNodes(hasText(word) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        val button={ text:String -> ui.onNode(hasText(text) and hasClickAction()) }
+        button("Học thử bài mẫu cục bộ").performClick()
+        ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
+        val player=ui.runOnIdle { Playback.running.value!!.engine }
+        ui.runOnIdle { player.pause();player.seekTo(0) }
+        button("Bật chế độ Học").performScrollTo().performClick()
+        ui.waitUntil(10000) { hasWord("learn") }
+        button("learn").assertIsDisplayed()
+        ui.runOnIdle { player.play() }
+        ui.waitUntil(10000) {
+            hasWord("ticket") && ui.onAllNodesWithText("Bạn có thể lấy vé giúp tôi không?").fetchSemanticsNodes().isNotEmpty()
+        }
+        button("learn").assertDoesNotExist()
+        button("ticket").performScrollTo().performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodes(hasText("Vé.") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() &&
+                ui.runOnIdle { !player.isPlaying }
+        }
+        button("Đóng bảng tra").performClick()
+        ui.waitUntil(10000) { ui.runOnIdle { player.isPlaying && player.currentPosition>=3000 } }
+    }
+}
