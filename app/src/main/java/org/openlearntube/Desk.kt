@@ -22,6 +22,7 @@ class Desk internal constructor(
     private val app:Application,
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
+    private val resolveSource:((String)->Video)? = null,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -143,6 +144,10 @@ class Desk internal constructor(
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
+    fun confirmResume(id:String,at:Long?) {
+        resumeAsk=null
+        open(id,at,fresh=true)
+    }
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false) {
         load({open(id,at,p,consent,fresh)}) { generation ->
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
@@ -156,7 +161,7 @@ class Desk internal constructor(
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
                 resumeAsk=id to at;return@load
             }
-            val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
+            val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else if(resolveSource!=null) resolveSource.invoke(id) else YoutubeSource.resolve(id) }
             val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
             // Captions are a cache. Let a superseding request cancel this potentially long write
             // before it can touch a resume point or replace the media.
