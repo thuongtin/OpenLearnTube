@@ -1,6 +1,9 @@
 package org.openlearntube
 
 import androidx.compose.ui.test.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.text.Normalizer
@@ -31,10 +34,22 @@ class LibrarySearchUiTest {
                 val field=hasSetTextAction() and hasText("Tìm từ, nghĩa hoặc câu")
                 list.performScrollToNode(field)
                 ui.onNode(field).performScrollTo().performTextReplacement(s)
+                // Free the viewport before checking results, including on 320x640 devices.
+                val ime=WindowInsetsCompat.Type.ime()
+                ui.runOnIdle {
+                    val window=ui.activity.window
+                    WindowCompat.getInsetsController(window,window.decorView).hide(ime)
+                }
+                ui.waitUntil(5_000) {
+                    ui.runOnIdle { ViewCompat.getRootWindowInsets(ui.activity.window.decorView)?.isVisible(ime)!=true }
+                }
             }
             fun result(s:String) {
                 list.performScrollToNode(hasText(s))
-                ui.onNodeWithText(s).assertIsDisplayed()
+                val node=ui.onNodeWithText(s)
+                node.performScrollTo()
+                ui.waitUntil(5_000) { node.isDisplayed() }
+                node.assertIsDisplayed()
             }
             fun assertFiltered(s:String, expected:String, excluded:String) {
                 query(s)
