@@ -21,8 +21,8 @@ chain="OLT_${$}"
 created=(); attached=(); toggled=0
 cleanup(){
     local tool
-    for tool in "${attached[@]}"; do a shell "$tool" -w -t mangle -D OUTPUT -m owner --uid-owner "$uid" -j "$chain"; done
-    for tool in "${created[@]}"; do
+    for tool in ${attached[@]+"${attached[@]}"}; do a shell "$tool" -w -t mangle -D OUTPUT -m owner --uid-owner "$uid" -j "$chain"; done
+    for tool in ${created[@]+"${created[@]}"}; do
         a shell "$tool" -w -t mangle -F "$chain"
         a shell "$tool" -w -t mangle -X "$chain"
     done
@@ -69,4 +69,5 @@ a shell am force-stop --user 0 "$pkg"
 p2=$(count); phase studyAfterRestart connected; p3=$(count)
 echo "connected offline study: app UID $uid IPv4+IPv6 outgoing packets=$((p3-p2))"
 ((p3==p2))
+phase brokenPackIsNotReadyAndDeletionKeepsCard negative
 phase visibleDefinitions latency

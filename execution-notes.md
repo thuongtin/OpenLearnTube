@@ -17,10 +17,10 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 | Gate | Quyết định | Bằng chứng hoặc phép tiếp theo |
 |---|---|---|
 | G1 | Đạt phát 3/3 và các phép thành phần; gate mở | Đã có 60 phút fixture, không chạy lại ở đây. Cần kiểm trên Pad lúc khóa tự nhiên, nguồn mạng dài, pause/play, mở lịch sử sai số ≤2 s trong điều kiện PRD; nghe trực tiếp nguồn online chưa được xác nhận. |
-| G2 | Đạt 20/20; gate mở | UI p95 nearest-rank trên AVD 177,083 / 180,800 / **587,860** / 159,715 ms. Cần 30 từ trên Pad tới khi **bảng nghĩa hiển thị**, ≤300 ms; số Pad 0,146 ms chỉ tới Entry. Cần tín hiệu âm thanh thật để đo sai số tua/lặp ≤250 ms, không lấy playhead. |
+| G2 | Đạt 20/20; gate mở | UI p95 nearest-rank trên AVD 177,083 / 180,800 / **587,860** / 159,715 / 152,601 ms. Cần 30 từ trên Pad tới khi **bảng nghĩa hiển thị**, ≤300 ms; số Pad 0,146 ms chỉ tới Entry. Cần tín hiệu âm thanh thật để đo sai số tua/lặp ≤250 ms, không lấy playhead. |
 | G3 | Đạt các phép kỹ thuật đã nêu | Room + fake clock, UI lưu/ôn và restart trên Pad/AVD. Không yêu cầu một buổi nghiên cứu để công nhận test scheduler. |
-| G4 | Đạt trên AVD trong phạm vi fixture | UI + hai loại track + song ngữ, process mới không mạng. Lỗi/hủy/thiếu chỗ và xóa giữ thẻ kiểm tầng kho. Pad có probe tải, không coi là Pad tải qua UI. |
-| G5 | Đạt phép privacy có mạng trên AVD; gate mở | Đếm riêng UID ở IPv4+IPv6 khi học offline: 0 packet đi, đối chứng HTTPS 304. CI có lane API 24/35, AVD chữ 200%, TalkBack bind, mất/lấy focus; Pad chạy core UI. Còn thao tác điều hướng TalkBack thực tế, không coi service bind là người dùng thao tác. |
+| G4 | Đạt trên AVD trong phạm vi fixture | UI + hai loại track + song ngữ, process mới không mạng. Gói mất file bị vô hiệu đúng nút; xóa qua UI vẫn hiện câu trên thẻ. Hủy/thiếu chỗ kiểm tầng kho. Pad có probe tải, không coi là Pad tải qua UI. |
+| G5 | Đạt phép privacy có mạng trên AVD; gate mở | Đếm riêng UID ở IPv4+IPv6 khi học offline: 0 packet đi, đối chứng HTTPS 304 và 290 ở hai lượt. CI có lane API 24/35, AVD chữ 200%, TalkBack bind, mất/lấy focus; Pad chạy core UI. Còn thao tác điều hướng TalkBack thực tế, không coi service bind là người dùng thao tác. |
 | G6 | Đạt logic/quiz trong phiên; gate mở | CI và Pad kiểm đồng nghĩa/thiếu nghĩa, sai/đúng và due không đổi. Còn lần quay lại buổi sau thực, không đổi giờ máy để pass. |
 | Nghiên cứu | Chưa đo | Chưa có nhóm 5 người, không tuyển/không liên hệ; dùng [phiếu hiện có](docs/FIELD-TEST.md). Đếm ≥4/5 cùng người tự lưu trong 180 s **và** tự tìm lại câu ở buổi sau. |
 

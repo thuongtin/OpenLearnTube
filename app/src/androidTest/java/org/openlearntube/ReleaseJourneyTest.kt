@@ -1,5 +1,7 @@
 package org.openlearntube
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.os.Process
 import android.os.SystemClock
@@ -24,6 +26,7 @@ class ReleaseJourneyTest {
     companion object {
         @JvmStatic @org.junit.BeforeClass fun dedicatedRunOnly() {
             assumeTrue(InstrumentationRegistry.getArguments().containsKey("journey"))
+            check(android.os.Build.HARDWARE in setOf("goldfish","ranchu")) { "Dedicated emulator required" }
         }
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
@@ -80,6 +83,13 @@ class ReleaseJourneyTest {
         val db=dao
         val offline = phase=="airplane"
         assertEquals(if(offline) 1 else 0,Settings.Global.getInt(ui.activity.contentResolver,"airplane_mode_on"))
+        val network=ui.activity.getSystemService(ConnectivityManager::class.java)
+        fun expectedNetwork(): Boolean {
+            val active=network.activeNetwork
+            return if(offline) active==null
+            else network.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
+        }
+        waitFor {expectedNetwork()}
         val start=counters()
         for ((index,kind) in listOf("audio","video").withIndex()) {
             nav("Thư viện")
@@ -125,9 +135,38 @@ class ReleaseJourneyTest {
         ui.onNodeWithText("Điền từ hoặc cụm").performTextReplacement("ticket")
         click("Kiểm tra");ui.onNodeWithText("Đúng!").assertExists()
         assertEquals(before,runBlocking {db.schedule(id)})
+        assertTrue("network state changed during study",expectedNetwork())
         val (rx,tx)=delta(start)
         Log.i("OLT-JOURNEY","study=$phase uidRx=$rx uidTx=$tx quizScheduleUnchanged=true")
         assertEquals(0L,rx);assertEquals(0L,tx)
+    }
+
+    @Test fun brokenPackIsNotReadyAndDeletionKeepsCard() {
+        assumeTrue(phase=="negative")
+        val db=dao
+        val packs=runBlocking { db.packs().first() }
+        val card=runBlocking { db.cards().first().single() }
+        assertEquals("ticket",card.word());assertEquals(Sample.id,card.source)
+        assertEquals(listOf("audio","video"),packs.map{it.kind})
+        assertTrue(packs.all{it.source==Sample.id})
+        val schedule=runBlocking {db.schedule(card.id)}
+        // Controlled loss of exactly one downloaded fixture file on this disposable AVD.
+        val dir=packs.first().directory
+        require(java.util.UUID.fromString(dir).toString()==dir)
+        assertTrue(java.io.File(ui.activity.noBackupFilesDir,"packs/$dir/audio").delete())
+        nav("Thư viện")
+        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
+        waitFor {present("Gói hỏng hoặc thiếu file") && present("Sẵn sàng học offline")}
+        ui.onAllNodesWithText("Học gói")[0].assertIsNotEnabled()
+        ui.onAllNodesWithText("Học gói")[1].assertIsEnabled()
+        ui.onAllNodesWithText("Xóa gói")[0].performScrollTo().performClick()
+        ui.onNodeWithText("Xóa gói, giữ nguyên sổ từ?").assertIsDisplayed()
+        ui.onNodeWithText("Xóa").performClick()
+        waitFor { runBlocking {db.forId(Sample.id).map{it.kind}==listOf("video")} }
+        assertEquals(card,runBlocking {db.card(card.id)})
+        assertEquals(schedule,runBlocking {db.schedule(card.id)})
+        nav("Hôm nay");click("Quiz từ câu đã lưu");click("Hiện đáp án")
+        ui.onNodeWithText(card.sentence).assertExists()
     }
 
     @androidx.test.filters.SdkSuppress(minSdkVersion=29)
