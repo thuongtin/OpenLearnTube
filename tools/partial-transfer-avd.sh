@@ -83,7 +83,31 @@ phase(){
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
 }
-if [[ "$mode" == player-errors || "$mode" == caption-states ]]; then
+if [[ "$mode" == caption-states ]]; then
+  caption_phase(){
+    guard
+    [[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]]
+    a shell am instrument -w -e f2Case "$1" -e class "org.openlearntube.CaptionUiTest#$1" \
+      "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/caption-$1.txt"
+    grep -Eq '^OK \(1 test\)' "$tmp/caption-$1.txt"
+  }
+  airplane=1; a shell cmd connectivity airplane-mode enable
+  caption_phase failed
+  caption_phase bookmark
+  guard
+  a shell am force-stop --user 0 "$pkg"
+  [[ -z "$(a shell pidof "$pkg" 2>/dev/null || true)" ]]
+  caption_phase cold
+  a logcat -d -s 'OLT-F2:I' '*:S' | tee "$tmp/caption-evidence.txt"
+  grep -F 'fixtureHttp=404 missingLabel=false errorLabel=true' "$tmp/caption-evidence.txt"
+  for kind in auto vi none; do
+    grep -F "$kind bookmarked=true" "$tmp/caption-evidence.txt"
+    grep -F "$kind openedFromPersistedBookmark=true" "$tmp/caption-evidence.txt"
+  done
+  [[ "$(grep -Fc 'recognitionActivityStarts=0' "$tmp/caption-evidence.txt")" == 3 ]]
+  exit 0
+fi
+if [[ "$mode" == player-errors ]]; then
   player_phase(){
     guard
     a shell am instrument -w -e f1Player yes -e class "org.openlearntube.PlayerFailureUiTest#$1" \
