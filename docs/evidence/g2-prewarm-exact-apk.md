@@ -78,3 +78,22 @@ Hai số đo không thay thế cho nhau.
 Đủ cơ sở làm phép thử Baseline Profile đóng gói, không dùng lệnh ép
 compile làm giải pháp phát hành. G2 và Pad chưa đổi trạng thái.
 SHA-256 manifest của phép ART: f163adb4d557fbbd476788032abf96e66f2384d5eff02ce1e674db6620ebc555.
+
+## Kết quả Baseline Profile đóng gói
+
+Ứng viên giữ nguyên app DEX và thêm 778 quy tắc từ 12 thao tác trên
+bài mẫu đi kèm. APK gốc đã có quy tắc thư viện. Bốn AVD API 36 arm64
+sạch kiểm cùng fixture 30 từ khác; cài APK kèm Dex Metadata, xác nhận
+trạng thái ART `speed-profile` với lý do `install-dm` trước khi mở app.
+Không dùng ép biên dịch đầy đủ thay cho profile đóng gói.
+
+| Thứ tự cặp | Median vùng chữ các lượt 9–30, gốc → ứng viên | Lần đầu, gốc → ứng viên | Số mẫu ảnh hợp lệ, gốc → ứng viên |
+|---|---:|---:|---:|
+| Gốc trước | 200,249 → 210,782 ms | 261,193 → 247,396 ms | 28 → 28/30 |
+| Ứng viên trước | 197,616 → 202,597 ms | 422,296 → 403,399 ms | 28 → 29/30 |
+
+Tất cả lượt tra đúng nghĩa qua cây UI. Không có p95 ảnh chính xác do
+mẫu mơ hồ. Cả hai chênh lệch median đi ngược mức cải thiện ít nhất
+25 ms đã đặt trước. Không đưa profile ứng viên vào app; G2 vẫn cần
+đo 30 từ và nghe biên câu trên Pad. SHA-256 manifest biên bản cục bộ:
+`24a8b88ce5fcdac9ae8f3dda691efb0491a7db0b92ad5ca91588558863770896`.

@@ -1,9 +1,13 @@
 package org.openlearntube
 
+import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import android.util.Log
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.MessageDigest
@@ -15,6 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 
 /** Opt-in, disposable device only. Seed data is a precondition, not evidence of user downloads. */
 class LibraryActionsUiTest {
@@ -30,8 +35,11 @@ class LibraryActionsUiTest {
             check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         }
     }
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
-    private val ctx get()=ui.activity.applicationContext
+    private val ui by lazy { createAndroidComposeRule<MainActivity>() }
+    @get:Rule val harness = TestRule { base, description ->
+        if (description.methodName in setOf("clearHistory", "deleteOne")) base else ui.apply(base, description)
+    }
+    private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val room get()=StudyDb.get(ctx)
     private val dao get()=room.dao()
     private val packRoot get()=File(ctx.noBackupFilesDir,"packs")
@@ -129,24 +137,144 @@ class LibraryActionsUiTest {
         checkpoint("edited",expected) // The next process checks the cancelled operations again.
     }
     @Test fun clearHistory() {
-        val before=resume("edited");library()
-        action("Xóa lịch sử");dialogText(HISTORY);answer("Xóa")
-        val expected=before.transform("Lesson"){emptyList()};until{snapshot()==expected}
-        ui.onNodeWithText("Xóa lịch sử").assertIsNotEnabled()
-        checkpoint("historyCleared",expected)
+        val before = resume("edited")
+        val expected = before.transform("Lesson") { emptyList() }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val native = NativeLibraryUi(ctx.packageName)
+            native.click("Thư viện")
+            val history = native.click("Xóa lịch sử")
+            val dialogWindow = native.visible(HISTORY, otherThan = history.window).windowId
+            native.click("Xóa", window = dialogWindow)
+            native.waitFor("history rows cleared and all other rows and packs unchanged") { snapshot() == expected }
+            native.assertHistoryDisabled(history)
+            checkpoint("historyCleared", expected)
+        }
+    }
+
+    /** Exercise the real Compose recomposer and window stack, not the simulated test frame clock. */
+    private class NativeLibraryUi(private val appPackage: String) {
+        private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+        private fun root(): AccessibilityNodeInfo? {
+            if (android.os.Build.VERSION.SDK_INT >= 33) automation.clearCache()
+            return automation.rootInActiveWindow
+        }
+
+        private fun descendants(node: AccessibilityNodeInfo, depth: Int = 0): Sequence<AccessibilityNodeInfo> =
+            sequence {
+                yield(node)
+                if (depth < 20) for (index in 0 until node.childCount) {
+                    node.getChild(index)?.let { yieldAll(descendants(it, depth + 1)) }
+                }
+            }
+
+        fun waitFor(label: String, predicate: () -> Boolean) {
+            find(label) { if (predicate()) Unit else null }
+        }
+
+        private fun <T : Any> find(label: String, query: () -> T?): T {
+            val deadline = SystemClock.elapsedRealtime() + 12_000
+            do {
+                query()?.let { return it }
+                SystemClock.sleep(50)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            val root = root()
+            val ui = root?.let { descendants(it).mapNotNull { n ->
+                (n.text ?: n.contentDescription)?.let { text ->
+                    "${n.className}:$text [visible=${n.isVisibleToUser}, enabled=${n.isEnabled}]"
+                }
+            }.take(24).toList() }
+            error("Timed out waiting for $label; root=${root?.packageName}/${root?.windowId}; fixture UI=$ui")
+        }
+
+        private fun nodes(label: String, window: Int?, otherThan: Int? = null, substring: Boolean = false): Sequence<AccessibilityNodeInfo> {
+            val root = root() ?: return emptySequence()
+            if (root.packageName?.toString() != appPackage || (window != null && root.windowId != window) ||
+                root.windowId == otherThan
+            ) return emptySequence()
+            return descendants(root).filter { n ->
+                n.isVisibleToUser && listOfNotNull(n.text, n.contentDescription).any { text ->
+                    if (substring) text.contains(label) else text.toString() == label
+                }
+            }
+        }
+
+        fun visible(label: String, otherThan: Int? = null, window: Int? = null, substring: Boolean = false): AccessibilityNodeInfo =
+            find(label) { nodes(label, window, otherThan, substring).singleOrNull() }
+
+        data class ActionTarget(val window: Int, val ancestorDepth: Int, val className: String)
+
+        private fun actionable(label: String, window: Int?): IndexedValue<AccessibilityNodeInfo>? =
+            nodes(label, window).mapNotNull { target ->
+                generateSequence(target) { it.parent }.withIndex().take(7)
+                    .firstOrNull { (_, node) -> node.isClickable && node.isEnabled &&
+                        node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } }
+            }.distinctBy { it.value }.singleOrNull()
+
+        fun click(label: String, window: Int? = null, scroll: Boolean = false): ActionTarget {
+            val (depth, node) = if (scroll) scrollTo("$label enabled, actionable") { actionable(label, window) }
+                else find("$label enabled, actionable") { actionable(label, window) }
+            assertTrue("Android rejected action: $label", node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            return ActionTarget(node.windowId, depth, node.className.toString())
+        }
+
+        private fun appRoot(): AccessibilityNodeInfo? = root()?.takeIf { it.packageName?.toString() == appPackage }
+
+        private fun <T : Any> scrollTo(label: String, query: () -> T?): T {
+            repeat(8) {
+                query()?.let { return it }
+                val scroller = appRoot()?.let { root -> descendants(root).filter { n ->
+                    n.isVisibleToUser && n.isScrollable &&
+                        n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
+                }.singleOrNull() } ?: return find(label, query)
+                if (!scroller.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return find(label, query)
+                SystemClock.sleep(420)
+            }
+            return find(label, query)
+        }
+
+        fun filterNotebook(value: String) {
+            fun editor() = appRoot()?.let { root -> descendants(root).filter {
+                it.isVisibleToUser && it.isEditable &&
+                    it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
+            }.singleOrNull() }
+            val field = scrollTo("notebook filter") { editor() }
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+            assertTrue("Android rejected notebook filter", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+            find("notebook filter set to $value") { editor()?.takeIf { it.text?.toString() == value } }
+        }
+
+        fun assertHistoryDisabled(before: ActionTarget) {
+            find("history action disabled after the database changes") {
+                nodes("Xóa lịch sử", before.window).mapNotNull { target ->
+                    generateSequence(target) { it.parent }.drop(before.ancestorDepth).firstOrNull()
+                }.filter { it.className.toString() == before.className && !it.isEnabled }
+                    .distinct().singleOrNull()
+            }
+        }
     }
     @Test fun deleteOne() {
         val cleared=resume("historyCleared");assertTrue(cleared.rows("Lesson").isEmpty())
         // Separate sentinel history row: later deletions must preserve *non-empty* history.
         runBlocking {dao.visit(Lesson("lib-sentinel","Fixture history after clear",2345,102))}
-        val before=snapshot();library();filter("platform");action("Xóa thẻ");contextLabel(A)
-        dialogText("các lượt ôn");answer("Xóa")
-        val id=before.rows("Card").single{it[5]==A}[0]
-        val expected=before.transform("Card"){it.filter{r->r[0]!=id}}
+        val before = snapshot()
+        val id = before.rows("Card").single{it[5]==A}[0]
+        val expected = before.transform("Card"){it.filter{r->r[0]!=id}}
             .transform("ReviewState"){it.filter{r->r[0]!=id}}.transform("ReviewEvent"){it.filter{r->r[1]!=id}}
-        until{snapshot()==expected}
-        assertEquals(B,expected.rows("Card").single()[5]);assertEquals(1,expected.rows("ReviewEvent").size)
-        checkpoint("oneDeleted",expected)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val native = NativeLibraryUi(ctx.packageName)
+            native.click("Thư viện")
+            native.filterNotebook("platform")
+            val library = native.click("Xóa thẻ", scroll = true)
+            val dialog = native.visible(A, otherThan = library.window, substring = true).windowId
+            native.visible("At the station · 0:00", window = dialog, substring = true)
+            native.visible("các lượt ôn", window = dialog, substring = true)
+            native.click("Xóa", window = dialog)
+            native.waitFor("selected card and only its review data deleted") { snapshot() == expected }
+            assertEquals(B, expected.rows("Card").single()[5])
+            assertEquals(1, expected.rows("ReviewEvent").size)
+            checkpoint("oneDeleted", expected)
+        }
     }
     @Test fun clearNotebook() {
         val before=resume("oneDeleted");library()
@@ -155,7 +283,10 @@ class LibraryActionsUiTest {
         action("Xóa toàn bộ thẻ và lịch ôn");dialogText(BULK);answer("Xóa")
         val expected=listOf("Card","ReviewState","ReviewEvent").fold(before){s,t->s.transform(t){emptyList()}}
         until{snapshot()==expected}
-        ui.onNodeWithText("Xóa toàn bộ thẻ và lịch ôn").assertIsNotEnabled()
+        val clearNotebook = hasText("Xóa toàn bộ thẻ và lịch ôn")
+        // The snapshot can commit before the Room flow is rendered by the next frame.
+        until { ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size == 1 }
+        ui.onNode(clearNotebook).assertIsNotEnabled()
         checkpoint("allDeleted",expected)
     }
     @Test fun coldFinal(){
