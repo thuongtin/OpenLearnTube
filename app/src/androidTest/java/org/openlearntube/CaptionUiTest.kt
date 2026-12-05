@@ -164,7 +164,7 @@ class CaptionUiTest {
                 ui.onAllNodesWithText("Tải chỉ âm thanh",substring=true).assertCountEquals(0)
                 assertAbsentControls()
                 click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
-                advance("limited")
+                ui.runOnIdle{assertNull(Playback.running.value?.engine?.playerError)}
             }finally{server.close();pool.shutdownNow();portFile.delete()}
         }
     }
