@@ -2,7 +2,35 @@
 
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.
 
-Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [snapshot APK hiện tại](evidence/build-snapshot-d537e58.md). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
+Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [APK CI của snapshot b46e8db](https://github.com/thuongtin/OpenLearnTube/actions/runs/47498382866/artifacts/15923542273). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
+
+<a id="avd-b46e8db"></a>
+
+### Snapshot b46e8db: ba phép AVD độc lập
+
+**Nguồn tải:** [artifact OpenLearnTube-debug, run 47498382866](https://github.com/thuongtin/OpenLearnTube/actions/runs/47498382866/artifacts/15923542273). Giải nén rồi chạy `shasum -a 256 -c SHA256SUMS`: **app-debug.apk** có SHA-256 `53533c7c6e06de5f4a6106d5ca5cf68b9a0fd88f6ce49f2419fd4f825c6f3736` (không phải hash ZIP). PR #12 HEAD `bba57824` và main `b46e8db` có cùng Git tree `f42d70b757a034bdf9e8796010a61404a111bc9e`. Chỉ phép Share dưới đây dùng đúng binary CI; hai phép còn lại dùng build riêng từ cùng main. Cả ba đo ngày 05/12/2026 trên AVD API 36; không có bản phát hành mới.
+
+**F1: Share qua mạng.** Trên AVD mới, không tài khoản/proxy, xác minh hash APK đã cài. Với từng ID trong `SourceLiveTest`, gửi đúng một Android `ACTION_SEND text/plain`, chọn OpenLearnTube, để chế độ Học tắt. Không nạp lời, tải gói hay thử lại; dừng toàn phiên nếu gặp từ chối/403/429. Với NewPipeExtractor v0.27.1, cả ba lượt vào player qua UI, chọn cả track hình và tiếng; không có gói offline. Kết quả từng lượt:
+
+| ID theo thứ tự thử | Vị trí app (ms) | Timestamp trình chiếu trên SurfaceView của app |
+|---|---:|---|
+| `jNQXAC9IVRw` | 1.649 → 16.909 khi phát; kết thúc ở 19.017 | 127 mốc khác nhau trong 8,40 s cuối mẫu |
+| `eIho2S0ZahI` | 820 → 2.931, rồi BUFFERING ở 2.931 | 38 mốc mới trong 1,47 s; chỉ xác nhận phát một đoạn |
+| `UF8uR6Z6KLc` | 2.261 → 9.109 | 193 mốc mới trong 6,40 s |
+
+Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; lịch sử lưu 21.822 ms. Dừng tiến trình, mở lạnh và chọn lại hàng lịch sử: mốc khác 0 đầu tiên ở 21.822 ms khi BUFFERING, sau đó PLAYING và có thêm 35 mốc hình. Lệch **0 ms so với lịch sử, +6 ms so với pause**. Khi tái lập, đối chiếu checkpoint của app và timestamp của đúng layer, không ngoại suy playhead. Đây không phải phép đo loa, từng request HTTP, hay 60 phút trên Pad.
+
+**F2: điều khiển học trên bài mẫu cục bộ.** Trong AVD riêng, chạm nút tốc độ, chọn cue [3.000, 6.000) ms, ẩn lời rồi chạm Nghe một lần/Lặp câu. Quan sát Media3 và cây Compose, không điều khiển qua API player. Ở 0,75×, playhead tiến 629 ms trong 867 ms thực; one-shot dừng tại 6.008 ms. Ở 1,25×, playhead tiến 1.018 ms trong 861 ms; hai vòng quay từ 6.051 và 6.012 về 3.000 ms. Khi ẩn, không còn câu EN/VI hay token của fixture trong cây; hiện lại đúng cue. Chạm Phát liên tục khi còn ẩn: ra khỏi vòng, đến 6.308 ms, hiện lại đúng câu kế. Probe UI 1/1 đạt. Đây là đồng hồ media, **không phải** sai số nghe tại hai tốc độ; [phép đầu ra số](evidence/g2-digital-summary.md) chỉ đo ở 1×.
+
+**G5: log của APK release.** Build sạch `:app:assembleRelease`, ký thử một lần chỉ để cài lên AVD; hash APK đã cài `6bc4381fe67d55b201f293f65f06a3ee42132f18cb7a9d6ebbc46e2bc5a6debf`. Manifest và cờ package không có debug; `run-as` bị từ chối. Không có mạng mặc định. Qua UI: tra từ → mở rộng thành cụm → nhập nghĩa fixture → lưu → lật thẻ, đối chiếu cụm/nghĩa/câu → Nhớ. Số đến hạn/lượt ôn/thẻ mới từ 1/0/1 thành 0/1/1. Đọc Logcat lọc `--uid` ngay trên AVD từ trước mở app đến sau khi chấm; kiểm UID/PID và mốc thời gian trong từng bản ghi. Trong 134,171 s có **251 bản ghi** (main/system/events/crash: 231/3/17/0), gồm một đối chứng `OLT-Player` sẵn có. Không khớp dấu hiệu nào trong năm chuỗi: từ, cụm, câu nguồn, nghĩa từ điển và nghĩa tự nhập. Rà riêng mã production: Player ghi mã lỗi/track; Source ghi trạng thái chẩn đoán, không ghi nội dung tra. Không đọc log của TTS/IME/tiến trình khác, không bấm đọc TTS, không suy rộng mọi luồng; đây không phải phép đếm gói tin.
+
+**Truy nguyên:** đã kiểm toàn bộ mục của từng `SHA256SUMS`. Tên biên bản cục bộ và SHA-256 của chính manifest (không đính kèm binary, log hay dữ liệu thô):
+
+| Thư mục biên bản | SHA-256 của SHA256SUMS |
+|---|---|
+| `pr12-live-share-20261205-153831` | `8244a8188274863904f4a196a6bb2190a3158b393ece0f14181663067729ce5d` |
+| `f2-controls-20261205-153437` | `f876c111d53c5de0af0c407b589b29d798112ab847eebde781e425946c1f3576` |
+| `g5-release-log-20261205-154720` | `2cc41995a8af6e846bd408da268b7de12d7b1e82fda21fe229b5c4dcee33eb63` |
 
 ### G4: thiếu chỗ có giới hạn cứng
 
