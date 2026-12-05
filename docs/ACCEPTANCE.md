@@ -1,6 +1,20 @@
 # Nghiệm thu OpenLearnTube Android, 05/12/2026
 
-**Alpha có APK cài được; chưa nghiệm thu MVP.** Không có phép đo trên điện thoại cá nhân hoặc người học. Thông số mục tiêu của PRD không phải kết quả đo. Thiết bị local là AVD arm64 API 36 dành riêng, headless không có đầu ra loa thực; CI dùng emulator x86_64 API 24 và target API 35.
+**Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.
+
+### Cập nhật Pad thật, 05/12/2026
+
+| Hạng mục | Đã đo | Còn mở |
+|---|---|---|
+| G1: nguồn mạng | Một lần UI mở `jNQXAC9IVRw` trên bản QA dùng mã sửa d8f1c77: không có gói offline, player chọn hình + tiếng, có frame trình chiếu, AudioTrack chạy và 27 checkpoint tăng 0 → 19.015 ms. [Nguyên nhân 429 và bằng chứng trước/sau](evidence/turner-source.md). | Hai ID còn lại trên Pad, nghe xác nhận riêng cho video YouTube, phụ đề bị rate-limit. Không coi QA song song là cập nhật bản CI gốc. |
+| G1: nền/khôi phục | Ở phiên riêng dùng gói local: 60 phút 09,357 s thực, Ethan xác nhận nghe được. File cũ có lỗi PTS AAC, không đạt chẩn đoán chênh hai đồng hồ ±2 s. Ở phép thử ngắn mới với AAC đúng cadence: sau đóng/mở tiến trình và bấm **hàng lịch sử**, Room 3.762 ms; MediaSession BUFFERING 3.762 ms, PLAYING đầu 3.802 ms, đạt ≤2 s cho ca này. | Khóa/xoay trên Pad, mở lại nguồn mạng; không suy từ panel đang ON. |
+| G2/G3: tra/lưu/ôn | UI đọc nghĩa “Vé.” từ nguồn Wiktionary cho **ticket**, chọn vùng **pick up** không có nghĩa và lưu kèm cùng câu. Lật/chấm từng thẻ thành hai lượt, đúng hai thẻ và lịch đều giữ qua mở lại tiến trình. | Sai lệch nghe theo câu ≤250 ms, toàn bộ tổ hợp G3 trên Pad. |
+| G4 | Gói AAC ngắn do QA seed; sinh sau khi giải mã PCM và kiểm tất cả frame. [Script tạo](../tools/make-short-fixture.sh) nhận đường dẫn tuyệt đối tới `app/src/main/assets/sample/audio.m4a` và đường dẫn output mới; [script kiểm](../tools/check-short-cadence.py) nhận output này: 99 s, 4.365.900 mẫu, 0 khoảng PTS thừa. | Đây **không phải** luồng người dùng tải bài hay kiểm chế độ máy bay trên Pad. |
+| G6 | Quiz cụm trả lời sai rồi đúng, câu tiếp trả lời đúng; `due`, revision, số sự kiện trước/sau quiz không đổi. Mở lại cho thấy 0 đến hạn, 2 lượt ôn và 2 thẻ mới. | Buổi hôm sau, ca đồng nghĩa đầy đủ, nghiên cứu với người học. |
+
+### Baseline lịch sử trước phép thử Pad
+
+Các hàng sau ghi đúng bề mặt AVD/CI **tại thời điểm baseline**. Thiết bị local là AVD arm64 API 36 riêng, không có đầu ra loa thực; CI dùng emulator x86_64 API 24/35.
 
 | Gate / chức năng | Đã đo | Phần chưa nghiệm thu |
 |---|---|---|
