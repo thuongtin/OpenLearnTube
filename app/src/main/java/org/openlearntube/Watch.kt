@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
@@ -27,14 +28,24 @@ import java.util.Locale
     val v=m.video
     if(pl==null || v==null) {Text("Chưa có video đang mở.");return}
     var time by remember {mutableLongStateOf(pl.currentPosition)}
-    var error by remember {mutableStateOf(false)}
-    LaunchedEffect(pl) { while(true) { time=pl.currentPosition; error=pl.playerError!=null;delay(100) } }
+    val ctx=LocalContext.current.applicationContext
+    var error by remember(pl){mutableStateOf<PlaybackException?>(pl.playerError)}
+    DisposableEffect(pl){
+        val listener=object:Player.Listener {
+            override fun onPlayerErrorChanged(playerError:PlaybackException?) { error=playerError }
+        }
+        pl.addListener(listener);error=pl.playerError
+        onDispose {pl.removeListener(listener)}
+    }
+    val shownError=error
+    val problem=remember(v,shownError){shownError?.let{playerProblem(ctx,v,it)}}
+    LaunchedEffect(pl) { while(true) { time=pl.currentPosition;delay(100) } }
     LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
     val lines=v.en?.lines.orEmpty()
     val current=Transcript.active(lines,time)
     val s=m.selection
     Column(Modifier.fillMaxSize()) {
-        if(s==null) AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
+        if(s==null) AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
         if(s!=null) { Lookup(m,s); return@Column }
         LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
@@ -42,7 +53,15 @@ import java.util.Locale
                 val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
                 val marked=marks.any{it.id==v.id}
                 Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
-                if(error) { Text("Không phát được media. Kiểm tra kết nối hoặc gói đã tải.");Action("Mở lại nguồn"){m.open(v.id,time)} }
+                if(problem!=null) {
+                    Text(problem.message)
+                    if(problem.canRetry) Action("Thử phát lại") {
+                        // Retry the same resolved item at its retained position, never switch to a pack or extractor.
+                        if(shownError!=null && pl.playerError===shownError && service?.source===v) {
+                            pl.prepare();pl.play()
+                        }
+                    }
+                }
                 Actions {
                     Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.learning=!m.learning;service?.continuous()}
                     if(m.learning) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}

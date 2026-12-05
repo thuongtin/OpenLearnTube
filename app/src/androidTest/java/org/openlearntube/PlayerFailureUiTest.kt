@@ -1,0 +1,181 @@
+package org.openlearntube
+
+import android.net.ConnectivityManager
+import android.provider.Settings
+import android.util.Log
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.media3.common.Player
+import androidx.media3.common.C
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.Closeable
+import java.io.File
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+
+/** Fixtures replace only resolved media metadata. Errors must come from the actual Media3 player. */
+class PlayerFailureUiTest {
+    companion object {
+        @JvmStatic @BeforeClass fun optIn(){
+            assumeTrue(InstrumentationRegistry.getArguments().containsKey("f1Player"))
+            check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
+        }
+    }
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private val ctx get()=ui.activity.applicationContext
+    private val dao get()=StudyDb.get(ctx).dao()
+    private val cm get()=ctx.getSystemService(ConnectivityManager::class.java)
+    private val retry="Thử phát lại"
+    private val start=3200L
+    private fun log(s:String)=Log.i("OLT-F1",s)
+    private fun until(f:()->Boolean)=ui.waitUntil(65000,f)
+    private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
+    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
+    private fun source(url:String){
+        ui.runOnIdle{Playback.running.value!!.open(Sample.read(ctx).copy(video=url,audio=null),start)}
+    }
+    private fun sample(){
+        click("Học thử bài mẫu cục bộ");until{present("Bật chế độ Học")}
+    }
+    private fun expect(label:String,canRetry:Boolean){
+        until{ui.runOnIdle{Playback.running.value?.engine?.playerError!=null}}
+        val expected=label
+        until{present(expected)};ui.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
+        assertEquals(canRetry,present(retry))
+        log("label=$expected retry=$canRetry")
+    }
+
+    private fun retryAndMeasure():Long {
+        val first=AtomicLong(-1)
+        val engine=ui.runOnIdle{Playback.running.value!!.engine}
+        val listener=object:Player.Listener{
+            override fun onIsPlayingChanged(isPlaying:Boolean){
+                if(isPlaying)first.compareAndSet(-1,engine.currentPosition)
+            }
+        }
+        ui.runOnIdle{engine.addListener(listener)}
+        try {
+            click(retry);until{first.get() >= 0}
+            val position=first.get()
+            assertTrue("First playing position $position",position in start-100..start+500)
+            return position
+        } finally {ui.runOnIdle{engine.removeListener(listener)}}
+    }
+
+    private inner class Origin:Closeable {
+        private val server=fixtureTlsServer(ctx)
+        private val bytes=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        val url="https://localhost:${server.localPort}/video.mp4"
+        val requests=AtomicInteger()
+        @Volatile var mode=200
+        @Volatile private var closed=false
+        @Volatile private var failure:Throwable?=null
+        private val worker=thread(isDaemon=true,name="f1-fixture"){
+            try {while(!closed)server.accept().use { sock->
+                sock.soTimeout=12000
+                val input=sock.getInputStream().bufferedReader(Charsets.US_ASCII)
+                check(input.readLine()=="GET /video.mp4 HTTP/1.1")
+                var range=0;var header=input.readLine()
+                while(!header.isNullOrEmpty()){
+                    if(header.startsWith("Range: bytes=",true))range=header.substringAfter('=').substringBefore('-').toInt()
+                    header=input.readLine()
+                }
+                requests.incrementAndGet()
+                if(mode==-1){
+                    // Keep the connection open beyond Media3's read timeout; no synthetic exception.
+                    try { input.read() } catch(_:SocketTimeoutException){} catch(_:SocketException){}
+                } else {
+                    val body=when(mode){200->bytes;0->ByteArray(4096){17};else->byteArrayOf()}
+                    val offset=range.coerceIn(0,body.size)
+                    val code=when{mode==0->200;mode==200 && offset>0->206;else->mode}
+                    val partial=if(code==206)"Content-Range: bytes $offset-${body.lastIndex}/${body.size}\r\n" else ""
+                    val backoff=if(code==429)"Retry-After: 120\r\n" else ""
+                    val out=sock.getOutputStream()
+                    out.write("HTTP/1.1 $code Fixture\r\nContent-Type: video/mp4\r\nContent-Length: ${body.size-offset}\r\n${partial}${backoff}Connection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                    out.write(body,offset,body.size-offset);out.flush()
+                }
+            }} catch(e:Exception){if(!closed) failure=e}
+        }
+        fun healthy(){failure?.let{throw AssertionError("fixture failed",it)}}
+        override fun close(){closed=true;server.close();worker.join(1500)}
+    }
+    @Test fun originFailures(){
+        sample();click("Tải video có tiếng")
+        until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+        click("Bật chế độ Học")
+        val row=hasText("Can you pick up my ticket?") and hasClickAction()
+        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
+        ui.onNode(row).performClick();until{present("ticket")};click("ticket");until{present("Vé.")};click("Lưu từ và câu")
+        until{runBlocking{dao.cards().first().size==1}}
+        val c=runBlocking{dao.cards().first().single()};val schedule=runBlocking{dao.schedule(c.id)}
+        Origin().use{ s->
+            for((code,label) in listOf(
+                401 to "Nguồn media từ chối truy cập (HTTP 401).",
+                403 to "Nguồn media từ chối truy cập (HTTP 403).",
+                429 to "Nguồn media giới hạn lượt phát (HTTP 429). Hãy quay lại sau.",
+                410 to "Liên kết media không còn khả dụng (HTTP 410).",
+                -1 to "Hết thời gian chờ phản hồi từ nguồn media.",
+                0 to "Không phát được media này. Chưa xác định được nguyên nhân.",
+                404 to "Liên kết media không còn khả dụng (HTTP 404)."
+            )){
+                val before=s.requests.get();s.mode=code;source(s.url)
+                expect(label,code !in listOf(401,403,429))
+                s.healthy()
+                val diff=s.requests.get()-before
+                assertTrue(diff>=1);if(code in listOf(401,403,429))assertEquals(1,diff)
+                log("case=$code requests=$diff")
+            }
+            val afterError=s.requests.get();s.mode=200
+            // Wait past a checkpoint: a failed item remains in history at its nonzero start.
+            until{runBlocking{dao.lesson(Sample.id)?.position==start}}
+            assertEquals(afterError,s.requests.get())
+            val first=retryAndMeasure()
+            until{ui.runOnIdle{Playback.running.value!!.let{p->
+                p.source?.video==s.url && p.engine.isPlaying && p.engine.currentPosition in start+150..start+4000 &&
+                    listOf(C.TRACK_TYPE_VIDEO,C.TRACK_TYPE_AUDIO).all{type->p.engine.currentTracks.groups.any{it.type==type && it.isSelected}}
+            }}}
+            assertTrue(s.requests.get()>afterError);s.healthy()
+            assertEquals(c,runBlocking{dao.card(c.id)});assertEquals(schedule,runBlocking{dao.schedule(c.id)})
+            assertEquals(1,runBlocking{dao.history().first().count{it.id==Sample.id}})
+            log("manualRetry firstPlayingMs=$first posMs="+ui.runOnIdle{Playback.running.value!!.engine.currentPosition}+" savedPosition=$start tracks=audio,video history=1 cardAndScheduleEqual=true")
+        }
+        // The same lesson also has a real UI-downloaded pack. Invalidate only this test file
+        // AFTER a successful pack open, so the failure is from the player, not the pack verifier.
+        ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
+        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Học gói"))
+        until{present("Sẵn sàng học offline")}
+        click("Học gói")
+        until{ui.runOnIdle{Playback.running.value?.let{it.source?.video?.startsWith("file:")==true && it.engine.isPlaying}==true}}
+        val pack=ui.runOnIdle{Playback.running.value!!.source!!}
+        val f=File(requireNotNull(android.net.Uri.parse(pack.video).path))
+        val backup=File(f.parentFile,"test-preserved-video")
+        check(f.renameTo(backup))
+        try {
+            ui.runOnIdle{Playback.running.value!!.open(pack,start)}
+            expect("Không đọc được media cục bộ. Kiểm tra lại tệp trong bài.",true)
+        } finally {check(backup.renameTo(f))}
+        val first=retryAndMeasure()
+        until{ui.runOnIdle{Playback.running.value!!.let{it.source===pack && it.engine.isPlaying && it.engine.currentPosition in start+150..start+4000}}}
+        assertEquals(c,runBlocking{dao.card(c.id)});assertEquals(schedule,runBlocking{dao.schedule(c.id)})
+        assertEquals(1,runBlocking{dao.packs().first().size})
+        log("localRetry samePack=true firstPlayingMs=$first positionMs="+ui.runOnIdle{Playback.running.value!!.engine.currentPosition})
+
+    }
+    @Test fun offline(){
+        assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
+        until{cm.activeNetwork==null};sample()
+        // Reserved name, no live source and no resolver operation. Loopback itself stays usable in airplane mode.
+        source("https://olt-player-fixture.invalid/video.mp4")
+        expect("Thiết bị không có kết nối mạng để phát media.",true)
+    }
+}

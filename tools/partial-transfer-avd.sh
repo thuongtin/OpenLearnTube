@@ -5,7 +5,7 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space ]]
+[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -71,6 +71,19 @@ phase(){
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
 }
+if [[ "$mode" == player-errors ]]; then
+  player_phase(){
+    guard
+    a shell am instrument -w -e f1Player yes -e class "org.openlearntube.PlayerFailureUiTest#$1" \
+      "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/player-$1.txt"
+    grep -Eq '^OK \(1 test\)' "$tmp/player-$1.txt"
+  }
+  player_phase originFailures
+  airplane=1; a shell cmd connectivity airplane-mode enable
+  a shell am force-stop --user 0 "$pkg"
+  player_phase offline
+  exit 0
+fi
 if [[ "$mode" == hard-space ]]; then
   # Official userdebug image only. Mount an empty pack root before starting the app.
   # Keep SELinux enforcing, keep Room and the rest of /data on their original FS.
