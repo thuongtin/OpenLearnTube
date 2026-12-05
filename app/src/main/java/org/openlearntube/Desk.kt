@@ -30,6 +30,17 @@ class Desk internal constructor(
     private val db=StudyDb.get(app)
     val dao=db.dao()
     val downloads=DownloadRepository(app,dao)
+    private val _rejectedPackReads=MutableSharedFlow<OfflinePack>(extraBufferCapacity=1)
+    internal val rejectedPackReads=_rejectedPackReads.asSharedFlow()
+
+    private suspend fun openExplicitPack(p:OfflinePack):Video =
+        try { downloads.open(p) }
+        catch(e:CancellationException) { throw e }
+        catch(e:Exception) {
+            // The full read rejected this exact pack. Do not leave a visible cached Ready state.
+            _rejectedPackReads.emit(p)
+            throw e
+        }
     private val dictionary=Dictionary(app)
     var restoreRunning by mutableStateOf(false); private set
     var restoreStatus by mutableStateOf(""); private set
@@ -147,7 +158,7 @@ class Desk internal constructor(
         load({open(id,at,p,consent,fresh)}) { generation ->
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
-                if(p!=null) downloads.open(p)
+                if(p!=null) openExplicitPack(p)
                 else candidates.firstNotNullOfOrNull { candidate->
                     try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
                 }
