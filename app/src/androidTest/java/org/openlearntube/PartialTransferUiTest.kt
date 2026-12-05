@@ -312,7 +312,20 @@ class PartialTransferUiTest {
             val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
             // A lazy viewport need not show or compose both packs at once.
             list.performScrollToNode(open)
-            until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            try {
+                until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            } catch (timeout: ComposeTimeoutException) {
+                val matching=ui.onAllNodes(open).fetchSemanticsNodes().size
+                val enabled=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
+                val pack=packs.single { it.kind==kind }
+                // Diagnose the selected row after timeout, without steering validation or scrolling.
+                val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
+                val validation=runCatching { desk.downloads.open(pack) }
+                val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
+                throw AssertionError("Offline pack $kind not enabled: matching=$matching enabled=$enabled " +
+                    "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")} " +
+                    "onDisk=$reason",timeout)
+            }
             return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {log("offlinePack=$kind readyAction=true")}
         }
         readyPack("video")
