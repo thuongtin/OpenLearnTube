@@ -29,7 +29,14 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
         val cancelWatch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
             try { awaitCancellation() } finally { call.cancel() }
         }
-        try { call.execute().use { action(it) } } finally { cancelWatch.cancel() }
+        try {
+            call.execute().use { action(it) }
+        } catch (e: java.io.IOException) {
+            // Closing a blocked OkHttp read during user cancellation can surface as a socket error.
+            // Preserve job cancellation, but leave genuine transport failures unchanged.
+            currentCoroutineContext().ensureActive()
+            throw e
+        } finally { cancelWatch.cancel() }
     }
     private fun digest(file:File):String = file.inputStream().use { input ->
         val md=MessageDigest.getInstance("SHA-256"); val buf=ByteArray(65536)
