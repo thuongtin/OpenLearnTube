@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android, 05/12/2026
 
+**G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. Còn phép mở lại ngày 2 trên AVD G6 riêng. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
+
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.
 
 Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [APK CI của snapshot b46e8db](https://github.com/thuongtin/OpenLearnTube/actions/runs/47498382866/artifacts/15923542273). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
