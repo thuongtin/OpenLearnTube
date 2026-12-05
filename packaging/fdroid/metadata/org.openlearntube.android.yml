@@ -16,7 +16,7 @@ Repo: https://github.com/thuongtin/OpenLearnTube.git
 Builds:
   - versionName: 0.1.0-alpha
     versionCode: 1
-    commit: 756369b54aab69ae3d1e637b24446a53afc1ee0b
+    commit: af5b8edadb70cb0737e4fe579cc8541d4e454eb5
     subdir: app
     gradle:
       - yes
