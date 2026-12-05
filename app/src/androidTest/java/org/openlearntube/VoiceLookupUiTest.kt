@@ -50,13 +50,23 @@ class VoiceLookupUiTest {
         until{ui.onAllNodes(transcriptList).fetchSemanticsNodes().size==1}
         ui.onNode(transcriptList).performScrollToNode(row)
         ui.onNode(row).assertIsDisplayed().performClick()
+        // The cue row can scroll past the lazily composed learning controls in item zero.
+        val ticket=hasText("ticket") and hasClickAction() and hasAnyAncestor(transcriptList)
+        fun showLearningControls(){
+            ui.onNode(transcriptList).performScrollToIndex(0)
+        }
+        fun selectTicket(){
+            until{ui.onAllNodes(ticket).fetchSemanticsNodes().size==1}
+            ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
+        }
+        showLearningControls()
         Log.i("OLT-F3","mode=$mode transcriptCueSelected=true")
         val pl=ui.runOnIdle{Playback.running.value!!.engine}
         until{ui.runOnIdle{pl.isPlaying && pl.currentPosition in 3040..4900}}
         val wasPlaying=mode=="network"
         if(!wasPlaying)ui.runOnIdle{pl.pause()} // Establish the input state only.
         val lower=ui.runOnIdle{assertEquals(wasPlaying,pl.isPlaying);pl.currentPosition}
-        click("ticket");until{present("Vé.")}
+        selectTicket();until{present("Vé.")}
         val panel=SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle,"Bảng tra từ")
         ui.onNode(panel and hasAnyAncestor(isDialog())).assertExists()
         ui.onNode(hasText("ticket") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
@@ -134,7 +144,7 @@ class VoiceLookupUiTest {
         }
         if(mode!="local"){
             val meaning=if(mode=="none")"Bông, phiếu." else "Thẻ, biển."
-            click("ticket");until{present(meaning)};click(meaning);click("Lưu từ và câu")
+            showLearningControls();selectTicket();until{present(meaning)};click(meaning);click("Lưu từ và câu")
             until{present("Đã lưu vào sổ từ.") && runBlocking{dao.cards().first().any{
                 it.source==Sample.id && it.start==3000L && it.word()=="ticket" && it.gloss==meaning}}}
             ui.runOnIdle{assertFalse(pl.playWhenReady)}
