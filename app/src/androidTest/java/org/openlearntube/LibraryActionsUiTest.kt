@@ -238,8 +238,8 @@ class LibraryActionsUiTest {
             return find(label, query)
         }
 
-        fun filterNotebook(value: String) {
-            fun editor() = appRoot()?.let { root -> descendants(root).filter {
+        fun filterNotebook(value: String, window: Int? = null) {
+            fun editor() = appRoot()?.takeIf { window==null || it.windowId==window }?.let { root -> descendants(root).filter {
                 it.isVisibleToUser && it.isEditable &&
                     it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
             }.singleOrNull() }
@@ -287,14 +287,14 @@ class LibraryActionsUiTest {
         val clearNotebook="Xóa toàn bộ thẻ và lịch ôn"
         ActivityScenario.launch(MainActivity::class.java).use {
             val native=NativeLibraryUi(ctx.packageName)
-            native.click("Thư viện")
-            native.filterNotebook("concert")
+            val library=native.click("Thư viện")
+            native.filterNotebook("concert",window=library.window)
             val edit=native.click("Sửa",scroll=true)
             val editor=native.visible(B,otherThan=edit.window,substring=true).windowId
             native.visible("At the station · 0:03",window=editor,substring=true)
             native.click("Hủy",window=editor)
             assertEquals("Cancelling the edit keeps every row and pack",before,snapshot())
-            native.filterNotebook("no-fixture-matches") // Bulk means all, even with no visible matching card.
+            native.filterNotebook("no-fixture-matches",window=library.window) // Bulk means all, even with no visible matching card.
             native.visible("Không tìm thấy thẻ phù hợp.",window=edit.window,scroll=true)
             val clear=native.click(clearNotebook,window=edit.window,scroll=true)
             val dialog=native.visible(BULK,otherThan=clear.window).windowId
