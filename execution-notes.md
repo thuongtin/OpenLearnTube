@@ -70,3 +70,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **[G4, cuộn Thư viện trên AVD](docs/evidence/g4-library-viewport.md):** gói không đổi giữ lại kết quả kiểm khi hàng bị cuộn ra/vào; file hỏng vẫn chặn phát, trả lại file gốc thì mở offline được. Không quy ca timeout CI cho lỗi này.
 
 **G4, WebM chunked:** [Đối chứng và hồi quy trên AVD](docs/evidence/g4-chunked-webm.md) chặn gói chỉ có 8192/22857 byte khi Segment khai báo lớn hơn EOF; lượt đủ mở file cục bộ và phát trong chế độ máy bay. Chưa thay nghiệm thu tải UI trên Pad.
+
+**G4, WebM Segment không có độ dài:** [Đối chứng trên AVD](docs/evidence/g4-chunked-webm.md#segment-không-khai-báo-độ-dài-cluster-vẫn-khai-báo) cho thấy app cũ đánh dấu sẵn sàng 8.192/22.857 byte dù còn giữa Cluster. Bản sửa chặn trước commit và vẫn phát gói đủ từ file khi máy bay. Đây chỉ là kiểm ranh giới có khai báo, không thay phép tải qua UI trên Pad.
