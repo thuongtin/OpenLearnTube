@@ -326,11 +326,22 @@ class PartialTransferUiTest {
         ui.onNode(hasScrollAction())
             .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
         ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
-        until{present("Bạn có thể lấy vé giúp tôi không?") && present("ticket")}
+        until{ui.runOnIdle{Playback.running.value!!.engine.currentPosition in 3000L..5700L}}
         val before=ui.runOnIdle{Playback.running.value!!.engine.currentPosition}
-        assertTrue(before in 3000L..5800L)
-        until{ui.runOnIdle{Playback.running.value!!.engine.let{it.isPlaying && it.currentPosition in before+200..5999}}}
-        click("ticket")
+        // Verify actual progress while playing, then pause within that cue before scrolling back.
+        // The translated line and the word button need not share a narrow viewport.
+        until{ui.runOnIdle{Playback.running.value!!.engine.let {
+            (it.isPlaying && it.currentPosition in before+200..5999).also { advanced ->
+                if(advanced)it.pause()
+            }
+        }}}
+        val watch=ui.onNode(hasScrollAction())
+        val translation=hasText("Bạn có thể lấy vé giúp tôi không?")
+        watch.performScrollToNode(translation)
+        ui.onNode(translation).assertIsDisplayed()
+        val ticket=hasText("ticket") and hasClickAction()
+        watch.performScrollToNode(ticket)
+        ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()
