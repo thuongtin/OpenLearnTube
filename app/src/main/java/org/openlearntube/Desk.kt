@@ -259,5 +259,7 @@ class Desk internal constructor(
             finally { transfer=null }
         }
     }
-    fun cancelDownload()=transferJob?.cancel()
+    fun cancelDownload() {
+        if(transfer?.finalizing!=true) transferJob?.cancel()
+    }
 }
