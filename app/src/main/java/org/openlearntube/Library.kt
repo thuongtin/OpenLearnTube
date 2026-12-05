@@ -29,6 +29,17 @@ private data class PackValidation(val stamp:List<PackFileStamp>,val result:Defer
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
+    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
+    val searchIndex by remember(cards) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
+        }
+    }
+    val shownCards=remember(cards,normalizedFilter) {
+        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
+            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
+        }
+    }
     // Rows are disposable; keep the in-flight check and its result for this Library visit.
     val validationScope=rememberCoroutineScope()
     val validations=remember(m,packs){mutableMapOf<OfflinePack,PackValidation>()}
@@ -63,7 +74,8 @@ private data class PackValidation(val stamp:List<PackFileStamp>,val result:Defer
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})
             Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
         }
-        items(cards.filter {it.sentence.contains(filter,true)||it.gloss.contains(filter,true)},key={it.id}){ c ->
+        if(cards.isNotEmpty() && shownCards.isEmpty()) item { Text("Không tìm thấy thẻ phù hợp.") }
+        items(shownCards,key={it.id}){ c ->
             Text(c.word(),style=MaterialTheme.typography.h6);Text(c.gloss);Text(c.sentence)
             Actions {Action("Sửa"){editing=c};Action("Nghe nguồn"){m.open(c.source,c.start,consent=false)};Action("Xóa thẻ"){ confirm="Xóa thẻ “${c.word()}” cùng lịch và các lượt ôn của thẻ này?\n${c.contextLabel()}" to {m.work {m.dao.delete(c.id)};Unit} } }
             Divider()

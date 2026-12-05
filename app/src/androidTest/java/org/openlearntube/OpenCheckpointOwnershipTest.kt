@@ -33,11 +33,13 @@ class OpenCheckpointOwnershipTest {
         try {
             ui.waitUntil(10_000){Playback.running.value!=null}
             val service=checkNotNull(Playback.running.value)
-            runBlocking { desk.dao.visit(saved) }
             ui.runOnIdle {
                 service.open(previous,3200)
                 service.engine.pause()
             }
+            // The preceding suite may have used this same sample. Wait for that
+            // player's in-flight checkpoint before seeding the history under test.
+            runBlocking { service.withCheckpointBarrier { desk.dao.visit(saved) } }
             val job=ui.runOnIdle {
                 val scope=desk.viewModelScope.coroutineContext[Job]!!
                 val existing=scope.children.toSet()
@@ -46,6 +48,7 @@ class OpenCheckpointOwnershipTest {
             }
             runBlocking { withTimeout(10_000){entered.await()} }
             val beforeCancellation=runBlocking { desk.dao.lesson(fixture.id) }
+            assertEquals("The fixture must be intact before cancellation",saved,beforeCancellation)
             ui.runOnIdle {
                 assertEquals(previous.id,service.source?.id)
                 desk.receiveSharedText(invalid)
