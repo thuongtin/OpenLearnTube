@@ -11,6 +11,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -195,7 +196,9 @@ import java.util.Locale
         // Keep the first result above secondary controls without putting all senses before them.
         if(m.lookupBusy) Text("Đang mở từ điển…")
         else if(firstMeaning==null) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
-        else Action(firstMeaning.gloss){m.editGloss(firstMeaning.gloss)}
+        else OutlinedButton(onClick={m.editGloss(firstMeaning.gloss)},modifier=Modifier.testTag("lookup-primary-meaning")) {
+            Text(firstMeaning.gloss)
+        }
         Actions {
             Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
             Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}

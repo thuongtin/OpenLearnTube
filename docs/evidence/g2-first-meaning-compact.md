@@ -9,3 +9,7 @@ Bảng tra vẫn bắt đầu bằng từ đang chọn rồi câu nguồn. Nghĩ
 | Khôi phục source trên bản sao | SHA-256 APK khớp đối chứng cũ; phép visibleDefinitions lại timeout 30.000 ms. |
 
 Không quy kết quả cho lỗi p95 cao ở những lượt AVD khác và không thay phép đo G2 trên máy tham chiếu hoặc biên âm thanh. Không chạm Pad và không thử với người học trong lượt này. Lane CI giọng đọc được bổ sung phép kiểm nghĩa đầu nhìn thấy và đứng trước nút chỉnh vùng chọn.
+
+### Xác minh nút nghĩa đầu
+
+[CI x86_64 API 36](https://github.com/thuongtin/OpenLearnTube/actions/runs/47583093546/job/145871825573) ghi nhận hai node khớp câu kiểm cũ: tìm theo chữ và hành động chạm không phân biệt nút nghĩa với trường nghĩa có sẵn cùng nội dung. Nay phép kiểm nhắm đúng nút nghĩa đầu qua tag, vẫn yêu cầu thấy chữ “Vé.”, nút bấm được và nằm trước các nút chỉnh, không cuộn. Trên Google APIs API 36 arm64, cả bốn chế độ giọng và ca chạm ngoài bảng tra đều đạt qua runner gốc; runner xuất bằng chứng riêng cho từng chế độ. Đây không phải phép TalkBack trên bản ứng viên hay số đo Pad.
