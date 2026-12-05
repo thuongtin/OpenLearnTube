@@ -24,6 +24,17 @@ private fun Card.contextLabel():String {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
+    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
+    val searchIndex by remember(cards) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
+        }
+    }
+    val shownCards=remember(cards,normalizedFilter) {
+        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
+            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
+        }
+    }
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
@@ -44,7 +55,8 @@ private fun Card.contextLabel():String {
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})
             Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
         }
-        items(cards.filter {it.sentence.contains(filter,true)||it.gloss.contains(filter,true)},key={it.id}){ c ->
+        if(cards.isNotEmpty() && shownCards.isEmpty()) item { Text("Không tìm thấy thẻ phù hợp.") }
+        items(shownCards,key={it.id}){ c ->
             Text(c.word(),style=MaterialTheme.typography.h6);Text(c.gloss);Text(c.sentence)
             Actions {Action("Sửa"){editing=c};Action("Nghe nguồn"){m.open(c.source,c.start,consent=false)};Action("Xóa thẻ"){ confirm="Xóa thẻ “${c.word()}” cùng lịch và các lượt ôn của thẻ này?\n${c.contextLabel()}" to {m.work {m.dao.delete(c.id)};Unit} } }
             Divider()

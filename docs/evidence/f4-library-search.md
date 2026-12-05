@@ -1,0 +1,5 @@
+# F4: Tìm lại thẻ khi cách nhập chữ khác cách lưu
+
+Sổ từ so khớp câu và nghĩa tiếng Việt theo cùng quy tắc chuẩn hóa văn bản đã dùng cho bài điền từ. Truy vấn chấp nhận Unicode tương đương (dấu tổ hợp hoặc ký tự dựng sẵn), chữ hoa/thường, dấu nháy thẳng/cong và khác biệt khoảng trắng. Dấu tiếng Việt vẫn có nghĩa: `ve len tau` không được tính là cùng chuỗi với `vé lên tàu`. Chuẩn hóa chỉ dùng để so khớp, không sửa thẻ đã lưu, câu nguồn hoặc lịch ôn. Khi không có thẻ khớp, UI báo rõ; lọc chỉ có khoảng trắng hiện lại toàn bộ thẻ.
+
+[Kiểm thử Compose](../../app/src/androidTest/java/org/openlearntube/LibrarySearchUiTest.kt) dùng hai thẻ fixture khác ngữ cảnh. Trên AVD API 36 ngoại tuyến, bản trước mở được thẻ với câu nhập đúng kiểu dấu, nhưng không tìm thấy nghĩa tiếng Việt cùng chữ biểu diễn ở dạng tổ hợp. Sau sửa, cả dạng dấu tổ hợp và truy vấn phụ đề như `CAN'T   FIND` đều mở đúng kết quả; tìm không dấu không khớp, bỏ bộ lọc hiện lại hai thẻ, bản ghi thẻ và lịch ôn bằng trước khi tìm. Điểm đo này không thay phép người học tự tìm lại câu nguồn ở buổi sau.

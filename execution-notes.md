@@ -18,6 +18,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **G5/F5 trên AOSP không có GMS:** [APK CI c5ce144](docs/evidence/g5-aosp-no-gms.md) đạt tải hai gói fixture HTTPS, học khi chế độ máy bay và khi mạng bật, kiểm gói hỏng/xóa. Không thay Pad hay YouTube live.
 
+**[F4, tìm trong sổ từ](docs/evidence/f4-library-search.md):** AVD xác minh tìm đúng thẻ khi dùng dấu tổ hợp, dấu nháy hoặc khoảng trắng khác câu lưu; không thay câu, nghĩa hoặc lịch. Chưa thay phép tìm lại câu với người học.
+
 **F2/G2:** [Chỉ cập nhật UI khi đổi câu](docs/evidence/g2-cue-publication.md): AVD giảm lần dựng Watch khi cue không đổi, vẫn hiện đúng EN/VI. Không dùng phép này thay đo G2 trên Pad.
 
 [Đối chứng Baseline Profile đóng gói](docs/evidence/g2-prewarm-exact-apk.md#kết-quả-baseline-profile-đóng-gói): hai cặp AVD đo ứng viên chậm hơn, giữ ngoài app. Không thay trạng thái G2 trên Pad.
