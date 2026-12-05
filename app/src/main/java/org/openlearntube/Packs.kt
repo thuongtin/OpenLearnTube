@@ -45,6 +45,7 @@ internal fun verifyMp4BoxExtents(file:File) {
 }
 
 data class Transfer(val bytes:Long,val total:Long?,val finalizing:Boolean=false)
+internal data class PackFileStamp(val exists:Boolean,val bytes:Long,val modified:Long)
 class DownloadRepository(private val ctx:Context,private val dao:StudyDao, private val freeBytes:(File)->Long={it.usableSpace}) {
     private val root = File(ctx.noBackupFilesDir,"packs").apply { mkdirs() }
     companion object {
@@ -146,6 +147,15 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             p
         } finally { stage.deleteRecursively(); if(!committed) final.deleteRecursively() }
     } }
+    // A cheap cache key for the screen only. Playback still performs the full digest check in open().
+    internal fun stamp(p:OfflinePack):List<PackFileStamp> =
+        File(root,p.directory).let { dir ->
+            listOf("lesson.json","audio","video").map { name ->
+                val file=File(dir,name)
+                PackFileStamp(file.isFile,file.length(),file.lastModified())
+            }
+        }
+
     fun open(p:OfflinePack):Video {
         val dir=File(root,p.directory); val j=JSONObject(File(dir,"lesson.json").readText())
         fun uri(key:String):String? {
