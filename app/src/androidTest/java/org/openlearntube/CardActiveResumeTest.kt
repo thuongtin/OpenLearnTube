@@ -7,12 +7,17 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.Closeable
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -67,6 +72,7 @@ class CardActiveResumeTest {
                 lateinit var desk:Desk
                 lateinit var player:Playback
                 lateinit var v:Video
+                val endDuringVisit=AtomicBoolean(false)
                 val saved=runBlocking{dao.save(Card(source=id,title="Remote fixture",start=start,end=5900,
                     sentence="A ticket.",lo=2,hi=8,gloss="Vé.",createdDay=today()))}
                 fun await(condition:()->Boolean) {
@@ -80,7 +86,18 @@ class CardActiveResumeTest {
                 try {
                     await{main{Playback.running.value!=null}}
                     activity.onActivity {
-                        desk=Desk(it.application,resolveSource={requests.incrementAndGet();throw IOException("Fixture resolver unavailable")}){_,_->emptyList()}
+                        desk=Desk(it.application,
+                            resolveSource={requests.incrementAndGet();throw IOException("Fixture resolver unavailable")},
+                            persistRetainedVisit={ target,lesson ->
+                                target.visit(lesson)
+                                if(endDuringVisit.get()) withContext(Dispatchers.Main.immediate) {
+                                    val e=player.engine
+                                    check(e.duration>0)
+                                    e.seekTo(e.duration);e.play()
+                                    withTimeout(8000) { while(e.playbackState!=Player.STATE_ENDED) delay(25) }
+                                }
+                            }
+                        ){_,_->emptyList()}
                         player=checkNotNull(Playback.running.value)
                         v=Sample.read(it.application).copy(id=id,video=origin.url,audio=null)
                         player.open(v,0)
@@ -103,6 +120,23 @@ class CardActiveResumeTest {
                     assertTrue(restored!!.position in start..start+900)
                     assertTrue(main{player.source===v && player.engine.playerError==null && desk.resumeAsk==null})
                     origin.healthy()
+                    val sentinel=restored.copy(opened=1L)
+                    activity.onActivity {
+                        player.engine.pause()
+                        desk.page="library"
+                        desk.open(id,start,consent=false)
+                    }
+                    await{main{!desk.busy && desk.resumeAsk==(id to start)}}
+                    runBlocking{dao.visit(sentinel)}
+                    endDuringVisit.set(true)
+                    activity.onActivity{desk.confirmResume(id,start)}
+                    await{main{!desk.busy && player.engine.playbackState==Player.STATE_ENDED && desk.message.isNotBlank()}}
+                    val opened=runBlocking{dao.lesson(id)}?.opened
+                    Log.i("OLT-CardResume","endedBeforeSeek=true rejected=true historyUntouched=${opened==sentinel.opened}")
+                    assertEquals("Rejected retained seek must not record a new visit",sentinel.opened,opened)
+                    assertTrue(main{desk.page=="library" && player.source===v})
+                    assertEquals(0,requests.get())
+                    endDuringVisit.set(false)
                     val beforeError=origin.requests.get()
                     activity.onActivity {
                         player.engine.stop() // Models an unusable media item without generating another GET.

@@ -23,6 +23,7 @@ class Desk internal constructor(
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val resolveSource:((String)->Video)? = null,
+    private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -201,7 +202,8 @@ class Desk internal constructor(
                 withContext(NonCancellable) {
                     db.withTransaction {
                         if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
-                        dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
+                        val lesson=Lesson(id,v.title,pos,System.currentTimeMillis())
+                        if(retained==null) dao.visit(lesson) else persistRetainedVisit(dao,lesson)
                     }
                     if(retained==null) service.open(v,pos)
                     else if(Playback.running.value===service && retainedStillUsable()) {
