@@ -66,7 +66,9 @@ class Desk internal constructor(
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
     var resumeAsk by mutableStateOf<Pair<String,Long?>?>(null)
-    var gloss by mutableStateOf("")
+    var gloss by mutableStateOf(""); private set
+    private var glossEdited=false
+    fun editGloss(value:String) { glossEdited=true; gloss=value }
     var entries by mutableStateOf(emptyList<Entry>())
     var lookupBusy by mutableStateOf(false); private set
     var transfer by mutableStateOf<Transfer?>(null)
@@ -171,13 +173,13 @@ class Desk internal constructor(
         val term=selection?.term ?:return
         val generation=++lookupGeneration
         lookupJob?.cancel()
-        gloss=""; entries=emptyList(); lookupBusy=true
+        gloss=""; glossEdited=false; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
                 val found=lookupSource(dictionary,term)
                 if(generation==lookupGeneration) {
                     entries=found
-                    gloss=found.firstOrNull()?.gloss.orEmpty()
+                    if(!glossEdited) gloss=found.firstOrNull()?.gloss.orEmpty()
                 }
             } catch(e:Exception) {
                 if(e is CancellationException || generation==lookupGeneration) throw e
