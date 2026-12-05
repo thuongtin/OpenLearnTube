@@ -119,7 +119,7 @@ class ReleaseJourneyTest {
             } }
             click("ticket")
             waitFor { ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank() } }
-            if (offline && kind=="video") click("Lưu từ và câu") else click("Đóng bảng tra")
+            if (offline && kind=="video") click("Lưu từ và câu") else ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick()
             Log.i("OLT-JOURNEY","study=$phase kind=$kind local=true selectedAudio=true selectedVideo=${kind=="video"} seekLookup=true progressMs>=200")
         }
         if(offline) {
@@ -191,14 +191,15 @@ class ReleaseJourneyTest {
                 androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.EditableText))
             waitFor { runCatching {definition.assertIsDisplayed()}.isSuccess }
             val frame=CountDownLatch(1)
+            // Measure the window displaying the definition, not the activity behind the dialog.
+            val view=(definition.fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
             ui.activity.runOnUiThread {
-                val view=ui.activity.window.decorView
                 view.viewTreeObserver.registerFrameCommitCallback {frame.countDown()}
                 view.invalidate()
             }
             assertTrue(frame.await(3,TimeUnit.SECONDS))
             val ms=(SystemClock.elapsedRealtimeNanos()-t)/1000000.0
-            click("Đóng bảng tra");ms
+            ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick();ms
         }
         val p95=times.sorted()[28]
         Log.i("OLT-JOURNEY","visibleFrameMs=${times.joinToString(","){"%.1f".format(java.util.Locale.US,it)}} n=30 p95=$p95")

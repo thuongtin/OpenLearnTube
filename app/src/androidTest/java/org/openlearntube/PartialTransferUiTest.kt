@@ -254,7 +254,7 @@ class PartialTransferUiTest {
         until{ui.runOnIdle{Playback.running.value!!.engine.let{it.isPlaying && it.currentPosition in before+200..5999}}}
         click("ticket")
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
-        ui.onNodeWithText("Đóng bảng tra").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()
         log("offline afterRestart=true network=none ready=2 localAudio=true EN/VI=true progressMs>=200 lookup=true snapshotEqual=true")
     }

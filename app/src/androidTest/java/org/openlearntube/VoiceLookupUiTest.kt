@@ -4,6 +4,7 @@ import android.net.ConnectivityManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -51,6 +52,10 @@ class VoiceLookupUiTest {
         if(!wasPlaying)ui.runOnIdle{pl.pause()} // Establish the input state only.
         val lower=ui.runOnIdle{assertEquals(wasPlaying,pl.isPlaying);pl.currentPosition}
         click("ticket");until{present("Vé.")}
+        val panel=SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle,"Bảng tra từ")
+        ui.onNode(panel and hasAnyAncestor(isDialog())).assertExists()
+        ui.onNode(hasText("ticket") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            and hasAnyAncestor(panel)).assertIsDisplayed()
         val saved=ui.runOnIdle{
             val s=ViewModelProvider(ui.activity)[Desk::class.java].selection!!
             assertEquals(wasPlaying,s.playing);assertEquals(3000L,s.cue.start);assertFalse(pl.isPlaying)
@@ -61,7 +66,7 @@ class VoiceLookupUiTest {
             fun busy()=shell("run-as lab.openlearn.voice ls files/catalog-active")=="files/catalog-active"
             try {
                 until{busy()};ui.onNodeWithText("Đang kiểm tra giọng EN cục bộ…").assertIsNotEnabled()
-                click("Đóng bảng tra");until{!present("Đóng bảng tra")}
+                ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick();until{!present("Đóng bảng tra")}
                 click("Ẩn lời");until{present("Hiện lời")}
                 assertTrue("UI must respond before the engine returns its catalog",busy())
                 Log.i("OLT-F3","mode=dismiss controlWhileCatalogPending=true")
@@ -105,7 +110,7 @@ class VoiceLookupUiTest {
         }
         ui.runOnIdle{pl.addListener(listener)}
         try{
-            click("Đóng bảng tra");until{!present("Đóng bảng tra")}
+            ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick();until{!present("Đóng bảng tra")}
             val actual=if(wasPlaying){
                 until{resumed.get()>=0}
                 ui.runOnIdle{assertTrue(pl.playWhenReady);destination.get().takeIf{it>=0} ?: held}
