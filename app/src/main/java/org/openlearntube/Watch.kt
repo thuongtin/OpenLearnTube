@@ -68,13 +68,16 @@ import java.util.Locale
                 }
                 Actions {
                     Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.learning=!m.learning;service?.continuous()}
-                    if(m.learning) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
+                    if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(m.learning) {
                     val cue=service?.studied ?: current
-                    if(v.captionError) Text("Một track phụ đề chưa tải được.")
+                    if("vi" in v.unloadedCaptions) Text("Chưa tải được lời VI.")
                     if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
-                    else if(lines.isEmpty())Text("Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.")
+                    else if(lines.isEmpty()) Text(
+                        if("en" in v.unloadedCaptions) "Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
+                        else "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
+                    )
                     else {
                         Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công")
                         if(!m.hidden && cue!=null) {
@@ -102,7 +105,7 @@ import java.util.Locale
                         Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
                     }
                 }
-                if(m.learning && !m.hidden) Heading("Lời theo thời gian")
+                if(m.learning && !m.hidden && lines.isNotEmpty()) Heading("Lời theo thời gian")
             }
             if(m.learning && !m.hidden) itemsIndexed(lines) { _,line ->
                 Column(Modifier.fillMaxWidth().clickable {service?.continuous();pl.seekTo(line.start);pl.play()}.padding(vertical=8.dp)) {

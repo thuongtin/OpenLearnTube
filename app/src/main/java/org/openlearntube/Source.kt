@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 data class Track(val language: String, val auto: Boolean, val lines: List<Line>)
 data class Video(val id: String, val title: String, val video: String?, val audio: String?, val split: Boolean,
-                 val en: Track?, val vi: Track?, val captionError: Boolean = false, val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList())
+                 val en: Track?, val vi: Track?, val unloadedCaptions: Set<String> = emptySet(), val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList())
 data class Hit(val id: String, val title: String)
 interface VideoSource { fun search(query: String): List<Hit>; fun resolve(id: String): Video }
 class SourceDenied internal constructor(val httpStatus:Int): IOException("Source denied access")
@@ -121,14 +121,18 @@ class CaptionRef(val language:String,val auto:Boolean,val isUrl:Boolean,val cont
 
 internal fun loadOptionalCaptions(v:Video,read:(CaptionRef)->Track?):Video {
     if(v.pendingCaptions.isEmpty()) return v
-    var en=v.en; var vi=v.vi; var failed=false
-    for(ref in v.pendingCaptions) {
+    var en=v.en; var vi=v.vi
+    val unloaded=v.unloadedCaptions.toMutableSet()
+    for((index,ref) in v.pendingCaptions.withIndex()) {
         val t=try { read(ref) }
         catch(e:java.util.concurrent.CancellationException) { throw e }
-        catch(e:SourceDenied) { failed=true; break } // No second language or fallback on a denial.
-        catch(e:Exception) { failed=true; null }
-        if(t==null) failed=true
+        catch(e:SourceDenied) {
+            // These advertised tracks were not obtained; do not request another one on denial.
+            unloaded+=v.pendingCaptions.drop(index).map { it.language }; break
+        }
+        catch(e:Exception) { null }
+        if(t==null) unloaded+=ref.language else unloaded-=ref.language
         if(ref.language=="en") en=t else if(ref.language=="vi") vi=t
     }
-    return v.copy(en=en,vi=vi,captionError=failed,pendingCaptions=emptyList())
+    return v.copy(en=en,vi=vi,unloadedCaptions=unloaded,pendingCaptions=emptyList())
 }
