@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.C
@@ -10,11 +11,49 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /** Remote media is a real HTTPS fixture. The extractor cannot accidentally contact YouTube. */
 class CardActiveResumeTest {
+    private class MediaOrigin(ctx:Context):Closeable {
+        private val server=fixtureTlsServer(ctx)
+        private val bytes=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        val url="https://localhost:${server.localPort}/video.mp4"
+        val requests=AtomicInteger()
+        @Volatile private var closed=false
+        @Volatile private var failure:Throwable?=null
+        private val worker=thread(isDaemon=true,name="card-resume-origin") {
+            try {
+                while(!closed) server.accept().use { socket ->
+                    socket.soTimeout=12000
+                    val input=socket.getInputStream().bufferedReader(Charsets.US_ASCII)
+                    check(input.readLine()=="GET /video.mp4 HTTP/1.1")
+                    var offset=0
+                    var header=input.readLine()
+                    while(!header.isNullOrEmpty()) {
+                        if(header.startsWith("Range: bytes=",true))
+                            offset=header.substringAfter('=').substringBefore('-').toInt()
+                        header=input.readLine()
+                    }
+                    check(offset in bytes.indices)
+                    requests.incrementAndGet()
+                    val code=if(offset>0)206 else 200
+                    val range=if(offset>0)"Content-Range: bytes $offset-${bytes.lastIndex}/${bytes.size}\r\n" else ""
+                    val out=socket.getOutputStream()
+                    out.write(("HTTP/1.1 $code Fixture\r\nContent-Type: video/mp4\r\n"+
+                        "Accept-Ranges: bytes\r\nContent-Length: ${bytes.size-offset}\r\n"+
+                        "${range}Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                    out.write(bytes,offset,bytes.size-offset);out.flush()
+                }
+            } catch(e:Exception){if(!closed)failure=e}
+        }
+        fun healthy(){failure?.let{throw AssertionError("origin failed",it)}}
+        override fun close(){closed=true;server.close();worker.join(1500)}
+    }
+
     @Test fun confirmedCardReusesAHealthyActiveSource() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("cardActiveResume")=="1")
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
@@ -23,9 +62,7 @@ class CardActiveResumeTest {
         val id="card_test01"
         val start=3200L
         val dao=StudyDb.get(ctx).dao()
-        val bytes=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
-        PartialTlsOrigin(ctx,bytes,0,path="/video.mp4").use { origin ->
-            origin.expect(PartialTlsOrigin.Mode.FULL)
+        MediaOrigin(ctx).use { origin ->
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 lateinit var desk:Desk
                 lateinit var player:Playback
@@ -46,10 +83,12 @@ class CardActiveResumeTest {
                         desk=Desk(it.application,resolveSource={requests.incrementAndGet();throw IOException("Fixture resolver unavailable")}){_,_->emptyList()}
                         player=checkNotNull(Playback.running.value)
                         v=Sample.read(it.application).copy(id=id,video=origin.url,audio=null)
-                        player.open(v,6400)
+                        player.open(v,0)
                     }
                     await{main{player.engine.let{it.isPlaying && it.isCurrentMediaItemSeekable &&
-                        it.bufferedPosition>=7500 && it.currentTracks.groups.any{g->g.isSelected && g.type==C.TRACK_TYPE_AUDIO}}}}
+                        it.bufferedPosition>=4500 && listOf(C.TRACK_TYPE_AUDIO,C.TRACK_TYPE_VIDEO).all{t->
+                            it.currentTracks.groups.any{g->g.isSelected && g.type==t}
+                        }}}}
                     activity.onActivity{player.engine.pause();desk.open(id,start,consent=false)}
                     await{main{!desk.busy && desk.resumeAsk==(id to start)}}
                     assertEquals(0,requests.get())
@@ -79,7 +118,7 @@ class CardActiveResumeTest {
                     assertTrue(main{player.engine.playbackState==Player.STATE_IDLE})
                     Log.i("OLT-CardResume","unusable=true explicitResolve=1 mediaGetsUnchanged=true cardAndScheduleRetained=true")
                 } finally {
-                    activity.onActivity { if(Playback.running.value===player)player.engine.stop() }
+                    activity.onActivity { Playback.running.value?.engine?.stop() }
                 }
             }
         }
