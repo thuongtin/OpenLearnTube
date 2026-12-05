@@ -71,7 +71,7 @@ import java.util.Locale
                     }
                 }
                 Actions {
-                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.learning=!m.learning;service?.continuous()}
+                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.toggleLearning();service?.continuous()}
                     if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(m.learning) {

@@ -29,6 +29,8 @@ class Dictionary(private val ctx:Context) {
         }
         SQLiteDatabase.openDatabase(file.path,null,SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
     }
+    // Share the same verified materialization as lookup, including its retry on a failed lazy initializer.
+    internal fun prepare() { check(db.isOpen) }
     fun lookup(term:String):List<Entry> {
         val key=Normalizer.normalize(term.trim().lowercase(Locale.ROOT),Normalizer.Form.NFC)
         val raw=db.rawQuery("SELECT data FROM entries WHERE word=?", arrayOf(key)).use { if(it.moveToFirst()) it.getString(0) else return emptyList() }
