@@ -68,6 +68,7 @@ class MainActivity:ComponentActivity() {
                     "review" -> Review(m,due,cards)
                     "quiz" -> Quiz(m,cards)
                     "licenses" -> Notices()
+                    "restore" -> RestorePage()
                     else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(m.page=="search") {
                             Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
@@ -82,6 +83,7 @@ class MainActivity:ComponentActivity() {
                             history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
                             Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
                             Action("Quiz từ câu đã lưu"){m.page="quiz"}
+                            Action("Khôi phục dữ liệu học"){m.page="restore"}
                             Action("Quyền riêng tư và giấy phép"){m.page="licenses"}
                         }
                     }
