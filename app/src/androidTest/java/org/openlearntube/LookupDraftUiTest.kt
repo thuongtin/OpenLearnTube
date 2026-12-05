@@ -32,6 +32,16 @@ class LookupDraftUiTest {
         }
         fun click(text:String)=ui.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         val field=ui.onNode(hasSetTextAction())
+        val pending=hasText("Đang mở từ điển…")
+        val save=hasText("Lưu từ và câu") and hasClickAction()
+        fun awaitPendingLookup() {
+            ui.waitUntil(5000) {
+                ui.onAllNodes(pending).fetchSemanticsNodes().size==1 &&
+                    ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size==1
+            }
+            ui.onNode(pending).assertExists()
+            ui.onNode(save).assertIsNotEnabled()
+        }
         val cue=Line(3000,6000,"Can you pick up my ticket?")
         val lo=cue.text.indexOf("my ticket")
         val hi=lo+"my ticket".length
@@ -45,8 +55,7 @@ class LookupDraftUiTest {
             click("Học thử bài mẫu cục bộ")
             ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null } }
             ui.runOnIdle { desk.pick(cue,5) }
-            ui.onNodeWithText("Đang mở từ điển…").assertExists()
-            ui.onNodeWithText("Lưu từ và câu").assertIsNotEnabled()
+            awaitPendingLookup()
             field.performScrollTo().performTextReplacement("vé của mình")
             field.assertTextContains("vé của mình")
             ticket.complete(listOf(Entry("Vé.","","","")))
@@ -54,7 +63,7 @@ class LookupDraftUiTest {
             assertEquals("An arriving dictionary result must preserve the user's draft","vé của mình",ui.runOnIdle { desk.gloss })
             field.assertTextContains("vé của mình")
             click("Thêm từ trước")
-            ui.onNodeWithText("Đang mở từ điển…").assertExists()
+            awaitPendingLookup()
             field.performScrollTo().performTextReplacement("temporary")
             field.performTextReplacement("")
             phrase.complete(listOf(Entry("Vé của tôi.","","","")))
