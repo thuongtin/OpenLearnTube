@@ -36,7 +36,6 @@ import java.util.Locale
     val pl=service?.engine
     val v=m.video
     if(pl==null || v==null) {Text("Chưa có video đang mở.");return}
-    var time by remember {mutableLongStateOf(pl.currentPosition)}
     val ctx=LocalContext.current.applicationContext
     var error by remember(pl){mutableStateOf<PlaybackException?>(pl.playerError)}
     DisposableEffect(pl){
@@ -48,10 +47,17 @@ import java.util.Locale
     }
     val shownError=error
     val problem=remember(v,shownError){shownError?.let{playerProblem(ctx,v,it)}}
-    LaunchedEffect(pl) { while(true) { time=pl.currentPosition;delay(100) } }
     LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
     val lines=v.en?.lines.orEmpty()
-    val current=Transcript.active(lines,time)
+    val trackedLines=if(m.learning) lines else emptyList()
+    var current by remember(pl,trackedLines) { mutableStateOf(Transcript.active(trackedLines,pl.currentPosition)) }
+    LaunchedEffect(pl,trackedLines) {
+        if(trackedLines.isEmpty())return@LaunchedEffect
+        while(true) {
+            current=Transcript.active(trackedLines,pl.currentPosition)
+            delay(100)
+        }
+    }
     val s=m.selection
     LessonWithLookup(m,s) {
         AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().heightIn(max=220.dp).aspectRatio(16f/9))
@@ -97,7 +103,7 @@ import java.util.Locale
                 }
                 if(!m.learning && v.pendingCaptions.any { it.language=="en" }) Action("Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
-                if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,time,fresh=true) }
+                if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
                 if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
                     val progress=m.transfer
                     if(progress!=null) {
