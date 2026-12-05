@@ -230,6 +230,42 @@ class PartialTransferUiTest {
         }
     }
 
+    @Test fun holdForProcessLoss(){
+        assumeTrue(phase=="holdProcessLoss")
+        prepareExisting()
+        origin(0).use { s->
+            receipt.writeText(listOf(snapshot(),s.boundPort,Process.myPid()).joinToString("\n"))
+            attach(s)
+            val ex=startPartial(s,PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            assertEquals(1,s.requests.get())
+            log("hostKillReady=true pid=${Process.myPid()} stagedBytes=8192 requests=1")
+            assertFalse("The host should terminate the process while the body is held",
+                ex.done.await(14,TimeUnit.SECONDS))
+            fail("No external process termination was observed")
+        }
+    }
+
+    @Test fun recoverAfterProcessLoss(){
+        assumeTrue(phase=="recoverProcessLoss")
+        val lines=receipt.readLines()
+        assertNotEquals(lines[2].toInt(),Process.myPid())
+        until{parts().isEmpty()}
+        libraryOnlyVideo()
+        log("coldCleanup=true oldPid=${lines[2]} newPid=${Process.myPid()} stageCount=0 readyKinds=video snapshotEqual=true")
+        nav("Hôm nay");localSample()
+        origin(lines[1].toInt()).use { s->
+            attach(s)
+            val full=s.expect(PartialTlsOrigin.Mode.FULL)
+            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
+            val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
+            assertEquals(sha(s.media),sha(audio.readBytes()))
+            assertEquals(1,s.requests.get());unchanged()
+            receipt.appendText("\n${Process.myPid()}")
+            log("manualRetryAfterKill=true bodyBytes=${audio.length()} shaMatch=true requests=1 readyKinds=audio,video")
+        }
+    }
+
     @Test fun recoveredAudioOffline(){
         assumeTrue(phase=="offline")
         assertNotEquals(receipt.readLines()[3].toInt(),Process.myPid())
