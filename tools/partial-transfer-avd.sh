@@ -5,7 +5,7 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss ]]
+[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss || "$mode" == chunked ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -94,6 +94,11 @@ if [[ "$mode" == player-errors || "$mode" == caption-states ]]; then
   airplane=1; a shell cmd connectivity airplane-mode enable
   a shell am force-stop --user 0 "$pkg"
   player_phase offline
+  exit 0
+fi
+if [[ "$mode" == chunked ]]; then
+  phase chunkedContainerCompleteness chunked
+  a logcat -d -s OLT-G4:I | grep -F "run=$run "
   exit 0
 fi
 if [[ "$mode" == hard-space ]]; then

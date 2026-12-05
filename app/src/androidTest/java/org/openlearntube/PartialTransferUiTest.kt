@@ -49,7 +49,7 @@ class PartialTransferUiTest {
     private fun snapshot():String{
         val card=runBlocking{db.cards().first().single()}
         val schedule=runBlocking{db.schedule(card.id)}!!
-        val p=rows().single{it.kind=="video"}
+        val p=rows().single{it.kind=="video" && it.source==Sample.id}
         val dir=File(root,p.directory)
         val files=dir.walkTopDown().filter{it.isFile}.sortedBy{it.name}.map{it.relativeTo(dir).path+":"+sha(it.readBytes())}.toList()
         check(files.isNotEmpty())
@@ -106,6 +106,37 @@ class PartialTransferUiTest {
         assertEquals(listOf("video"),rows().map{it.kind});unchanged()
     }
     private fun origin(port:Int)=PartialTlsOrigin(ctx,ctx.assets.open("sample/audio.m4a").use{it.readBytes()},port)
+
+    @Test fun chunkedContainerCompleteness(){
+        assumeTrue(phase=="chunked")
+        prepareExisting()
+        val saved=snapshot()
+        val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        val source=Sample.read(ctx).copy(id="g4-chunked-mp4",title="G4 chunked MP4",videoBytes=null)
+        val repo=DownloadRepository(ctx,db)
+        PartialTlsOrigin(ctx,media,0,"/video.mp4").use { server ->
+            val remote=source.copy(video=server.url)
+            val truncated=server.expect(PartialTlsOrigin.Mode.CHUNKED_PREFIX)
+            val short=runBlocking{runCatching{repo.download(remote,"video",true){}}}
+            assertTrue(truncated.done.await(3,TimeUnit.SECONDS));server.healthy()
+            val accepted=short.getOrNull()
+            val persisted=accepted?.let { File(File(root,it.directory),"video").length() }
+            log("chunked HTTP200 terminalChunk=true bytes=${PartialTlsOrigin.PREFIX}/${media.size} accepted=${accepted!=null} committedBytes=$persisted")
+            assertTrue("A clean chunk ending cannot make a truncated MP4 ready: committedBytes=$persisted",short.isFailure)
+            assertTrue(short.exceptionOrNull()?.message.orEmpty().contains("Tệp MP4 chưa đủ dữ liệu."))
+            assertTrue(runBlocking {db.forId(source.id).isEmpty()})
+            receipt.writeText(saved)
+            libraryOnlyVideo()
+            val complete=server.expect(PartialTlsOrigin.Mode.CHUNKED_FULL)
+            val p=runBlocking{repo.download(remote,"video",true){}}
+            assertTrue(complete.done.await(3,TimeUnit.SECONDS));server.healthy()
+            assertEquals(sha(media),sha(File(File(root,p.directory),"video").readBytes()))
+            assertNotNull(repo.open(p).vi)
+            assertEquals(saved,snapshot())
+            assertEquals(2,server.requests.get())
+            log("chunked completeBytes=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2")
+        }
+    }
 
     @Test fun cutAtOrigin(){
         assumeTrue(phase=="cut")

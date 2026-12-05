@@ -39,8 +39,8 @@ internal fun fixtureTlsServer(ctx:Context,port:Int=0):SSLServerSocket {
 }
 
 /** Real loopback TLS transport; never supplies an OkHttp interceptor, fake body or custom client trust manager. */
-internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) : Closeable {
-    enum class Mode { CUT, CANCEL, FULL, HOLD_THEN_FULL }
+internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int, val path:String="/audio.m4a") : Closeable {
+    enum class Mode { CUT, CANCEL, FULL, HOLD_THEN_FULL, CHUNKED_PREFIX, CHUNKED_FULL }
     class Exchange(val mode: Mode) {
         val prefixSent=CountDownLatch(1)
         val cut=CountDownLatch(1)
@@ -56,7 +56,7 @@ internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) :
     @Volatile private var closed=false
     @Volatile private var active: SSLSocket?=null
     val boundPort get()=server.localPort
-    val url get()="https://localhost:$boundPort/audio.m4a"
+    val url get()="https://localhost:$boundPort$path"
 
     init {
         require(media.size>PREFIX)
@@ -73,16 +73,26 @@ internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) :
     private fun serve(socket:SSLSocket){
         socket.soTimeout=12000
         val input=socket.inputStream.bufferedReader(Charsets.US_ASCII)
-        check(input.readLine()=="GET /audio.m4a HTTP/1.1")
+        check(input.readLine()=="GET $path HTTP/1.1")
         var header=input.readLine()
         while(!header.isNullOrEmpty()) header=input.readLine()
         val ex=checkNotNull(plan.getAndSet(null)){"Unexpected request"}
         requests.incrementAndGet()
         try{
             val out=socket.outputStream
+            if(ex.mode==Mode.CHUNKED_PREFIX || ex.mode==Mode.CHUNKED_FULL) {
+                val size=if(ex.mode==Mode.CHUNKED_PREFIX) PREFIX else media.size
+                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                out.write("${size.toString(16)}\r\n".toByteArray(Charsets.US_ASCII))
+                out.write(media,0,size)
+                out.write("\r\n0\r\n\r\n".toByteArray(Charsets.US_ASCII));out.flush()
+                ex.prefixSent.countDown()
+                return
+            }
             out.write("HTTP/1.1 200 OK\r\nContent-Length: ${media.size}\r\nContent-Type: audio/mp4\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
             out.write(media,0,PREFIX);out.flush();ex.prefixSent.countDown()
             when(ex.mode){
+                Mode.CHUNKED_PREFIX, Mode.CHUNKED_FULL -> error("Chunked response already handled")
                 Mode.CUT -> check(ex.cut.await(18,TimeUnit.SECONDS)) // leave socket scope, no remaining body
                 Mode.CANCEL -> {
                     // No server cut here. Observe EOF/reset from the app, not the test timeout.
