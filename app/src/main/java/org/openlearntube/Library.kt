@@ -111,7 +111,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                 } else {
                     Text(c.cloze(),style=MaterialTheme.typography.h5)
                     OutlinedTextField(typed,{typed=it},label={Text("Điền từ hoặc cụm")})
-                    Action("Kiểm tra"){check(typed.trim().equals(c.word(),true))}
+                    Action("Kiểm tra"){check(clozeAnswerMatches(typed,c.word()))}
                 }
                 Text(result);if(reveal){Text(c.sentence);Text(c.gloss)}
                 Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.open(c.source,c.start,consent=false)};Action("Câu tiếp"){i++} }
