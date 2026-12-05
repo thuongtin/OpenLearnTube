@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
@@ -105,10 +106,13 @@ class Desk(private val app:Application):AndroidViewModel(app) {
                 resumeAsk=id to at;return@load
             }
             val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
-            val pos=at ?: dao.lesson(id)?.position ?: 0
             val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
             val previous=service.source?.id
-            if(previous!=null) dao.position(previous,service.engine.currentPosition)
+            val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
+            // A finished player does not supply a resume point; use the saved history instead.
+            val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
+            val pos=at ?: livePosition?.takeIf { canResumeLive } ?: dao.lesson(id)?.position ?: 0
+            if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
             dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
             listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
             closeLookup(false); watch(); hidden=false
