@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.app.Application
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -43,10 +44,21 @@ class LookupDraftUiTest {
         val field=ui.onNode(hasSetTextAction())
         val pending=hasText("Đang mở từ điển…")
         val save=hasText("Lưu từ và câu") and hasClickAction()
-        fun awaitPendingLookup() {
-            ui.waitUntil(5000) {
-                ui.onAllNodes(pending).fetchSemanticsNodes().size==1 &&
-                    ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size==1
+        fun awaitPendingLookup(stage:String) {
+            try {
+                ui.waitUntil(5000) {
+                    ui.onAllNodes(pending).fetchSemanticsNodes().size==1 &&
+                        ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size==1
+                }
+            } catch(e:ComposeTimeoutException) {
+                val state=ui.runOnIdle {
+                    val selected=desk.selection
+                    "watch=${desk.page=="watch"} openBusy=${desk.busy} busy=${desk.lookupBusy} " +
+                        "first=${selected?.first} last=${selected?.last} entries=${desk.entries.size}"
+                }
+                val pendingCount=ui.onAllNodes(pending).fetchSemanticsNodes().size
+                val disabled=ui.onAllNodes(save and !isEnabled()).fetchSemanticsNodes().size
+                throw AssertionError("lookupDraft stage=$stage $state pending=$pendingCount disabledSave=$disabled",e)
             }
             ui.onNode(pending).assertExists()
             ui.onNode(save).assertIsNotEnabled()
@@ -78,15 +90,19 @@ class LookupDraftUiTest {
             reopenGate.complete(Unit)
             ui.waitUntil(15000) { openIsCommitted() }
             ui.runOnIdle { desk.pick(cue,5) }
-            awaitPendingLookup()
+            awaitPendingLookup("word")
             field.performScrollTo().performTextReplacement("vé của mình")
             field.assertTextContains("vé của mình")
             ticket.complete(listOf(Entry("Vé.","","","")))
             ui.waitUntil(5000) { ui.runOnIdle { !desk.lookupBusy && desk.entries.size==1 } }
             assertEquals("An arriving dictionary result must preserve the user's draft","vé của mình",ui.runOnIdle { desk.gloss })
             field.assertTextContains("vé của mình")
-            click("Thêm từ trước")
-            awaitPendingLookup()
+            val extend=ui.onNode(hasText("Thêm từ trước") and hasClickAction())
+            extend.performScrollTo().assertIsDisplayed().assertIsEnabled()
+            val visibleBounds=extend.fetchSemanticsNode().boundsInRoot
+            Log.i("OLT-LookupDraft","extendBounds=$visibleBounds")
+            extend.performClick()
+            awaitPendingLookup("phrase")
             field.performScrollTo().performTextReplacement("temporary")
             field.performTextReplacement("")
             phrase.complete(listOf(Entry("Vé của tôi.","","","")))
