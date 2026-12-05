@@ -6,6 +6,8 @@
 
 Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [APK CI dfe1f87 sau sửa checkpoint](evidence/release-snapshot-dfe1f87.md). [Phép kiểm trên đúng binary e83d7ae trước sửa](evidence/release-journey-e83d7ae.md). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
 
+**G2 sau PR #23.** [APK CI khớp main 0e08f95](evidence/g2-prewarm-exact-apk.md): đạt bốn pha chức năng ngoại tuyến trên AVD nhưng p95 tra tới callback frame vẫn 508,276 ms. Có đối chiếu riêng 30 chạm bằng ảnh; không thay nghiệm thu thời gian lên bảng nghĩa hoặc đầu ra loa trên Pad.
+
 <a id="avd-b46e8db"></a>
 
 ### Snapshot b46e8db: ba phép AVD độc lập
