@@ -164,8 +164,19 @@ class PartialTransferUiTest {
             assertEquals(sha(media),sha(File(File(root,pack.directory),"audio").readBytes()))
             assertNotNull(repo.open(pack).vi)
             assertEquals(saved,snapshot())
+            assertEquals(1,Settings.Global.getInt(ctx.contentResolver,Settings.Global.AIRPLANE_MODE_ON))
+            val open=hasTestTag("offline-pack-open-audio-"+source.id)
+            ui.onNode(hasScrollAction()).performScrollToNode(open)
+            until{ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            ui.onNode(open).performClick()
+            until{ui.runOnIdle {
+                val playback=Playback.running.value
+                playback?.source?.id==source.id && playback.source?.audio?.startsWith("file:")==true &&
+                    playback.engine.isPlaying && playback.engine.currentPosition>=300 &&
+                    playback.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
+            }}
             assertEquals(2,server.requests.get())
-            log("chunkedWebm full=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2")
+            log("chunkedWebm full=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2 localAudioPlaying=true airplane=true")
         }
     }
 

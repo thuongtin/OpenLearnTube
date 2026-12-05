@@ -122,7 +122,10 @@ if [[ "$mode" == player-errors ]]; then
 fi
 if [[ "$mode" == chunked || "$mode" == chunked-webm ]]; then
   if [[ "$mode" == chunked ]]; then phase chunkedContainerCompleteness chunked
-  else phase chunkedWebmSegmentCompleteness chunked-webm; fi
+  else
+    airplane=1; a shell cmd connectivity airplane-mode enable
+    phase chunkedWebmSegmentCompleteness chunked-webm
+  fi
   a logcat -d -s OLT-G4:I | grep -F "run=$run "
   exit 0
 fi
