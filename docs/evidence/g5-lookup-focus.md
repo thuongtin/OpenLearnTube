@@ -1,0 +1,17 @@
+# G5: mở và đóng bảng tra bằng TalkBack
+
+**Đã sửa lỗi mất tiêu điểm khi mở bảng tra.** Trên AVD API 36, trước sửa TalkBack về “Hôm nay” ở cả chữ 100% và 200%. Sau sửa, TalkBack chuyển vào đầu mục “ticket”. Một lần vuốt phải tiếp theo đọc tới câu gốc. Số lần vuốt từ vị trí tự nhận sau mở đến nghĩa đầu “Vé.” giảm từ 11 xuống 8 ở cả hai cỡ chữ.
+
+| Sau khi kích hoạt từ trong câu 0:03 | Chữ 100% | Chữ 200% |
+|---|---|---|
+| Trước, main `862d1d7` | Focus: Hôm nay → Tìm → Thư viện → câu gốc → ticket. Back lúc trước đó đang phát: focus về Hôm nay. | Cũng về Hôm nay. Đóng khi đang dừng: focus tới điều khiển player; vị trí trước/sau 4.142 ms. |
+| Sau, [mã ứng dụng `8527cf1`](https://github.com/thuongtin/OpenLearnTube/commit/8527cf16101e8e8de41519116bc6e31a7e61a3bb) | Sự kiện mở “Bảng tra từ” → focus heading ticket. Mở rộng thành “my ticket” rồi thu hẹp: focus vẫn trên chính nút vừa kích hoạt, không bị kéo về đầu bảng. | Cùng sự kiện mở và heading. Chạm đúp vào ô nghĩa, nhập chuỗi fixture qua bàn phím thử; trường giữ accessibility focus và hiện giá trị mới. |
+| Trở về trình phát | Trước mở PLAYING; khi tra PAUSED ở 5.235 ms; Back trả về nút “ticket” trong câu và MediaSession PLAYING ở 5.235 ms. | Chạm đúp nút “Đóng bảng tra” sau khi ẩn IME: focus trở về nút “ticket”; PAUSED ở 4.115 ms trước, trong và sau tra. |
+
+**Cách kiểm.** AVD mới, TalkBack 16.0.0.738667889, locale mặc định en-US, UI tiếng Việt, fixture cục bộ “At the station”. Đưa chuỗi tiếp xúc đa điểm của một ngón vào màn hình ảo qua emulator console: khám phá bằng chạm, vuốt sang phải, chạm đúp ở ngoài nút đang focus để kích hoạt. Observer riêng chỉ đọc app đích; đối chiếu `TYPE_VIEW_ACCESSIBILITY_FOCUSED` với `findFocus(FOCUS_ACCESSIBILITY)`. Trên bản sửa, cả hai lượt có `TYPE_WINDOW_STATE_CHANGED`, `CONTENT_CHANGE_TYPE_PANE_APPEARED` và tên “Bảng tra từ”. Đây là sự kiện nền tảng, không phải bản thu hoặc xác nhận nội dung giọng đọc. Số lần vuốt là hai cặp quan sát trên fixture này, không phải cam kết cho mọi đầu mục.
+
+**Thay đổi.** Dialog Compose có tên ổn định; đầu mục là heading, nút đóng đứng ngoài phần cuộn. Khống chế chiều cao theo vùng bài học: ở bản thử trung gian, TalkBack không thấy nút đóng sau khi nhập nghĩa ở chữ 200%. Giữ nguyên cây điều khiển của bài học phía sau dialog để hệ thống tìm lại nút nguồn. Không gọi requestFocus, không gửi lệnh accessibility focus khi dữ liệu từ điển, vùng chọn hay nội dung gõ thay đổi. App không có service mới hoặc quyền mới.
+
+**Giới hạn.** Sau Back lúc đang phát, focus trở về đúng nút trước; khi phát sang cue mới và nút cũ biến mất, observer ghi nhận focus tiếp theo là “Hôm nay”. Không ép bám từ đã hết hiệu lực. Chưa kiểm trên Pad hay với người dùng khiếm thị. Không chạy lại toàn G5 và không suy từ MediaSession ra tiếng thực.
+
+**Bản bàn giao.** [Link Actions và SHA-256 APK CI của HEAD cuối PR #12](https://github.com/thuongtin/OpenLearnTube/pull/12#issuecomment-7434759501). So sánh ở bảng dùng bản debug local `336fba00d09de93e09d31deb8346cda4b4f76d9c8cb21ebedfdf235bb96e128f`; sau review, bản cuối còn khóa đóng do chạm ngoài dialog để bảo vệ nghĩa đang nhập. Trên AVD riêng, test nhập một nghĩa fixture, ẩn IME, chạm thật vào phần bài học bị làm tối nằm ngoài cửa sổ rồi vẫn lưu được đúng nghĩa vào Room. Cùng cấu hình AVD không mất nháp khi thử trước thay đổi cờ, nên đây là kiểm phòng ngừa, không phải lỗi mất dữ liệu đã tái hiện. APK debug local cuối `252642d10cde0a5c0da8ff4a3192b410d1502b8bd6d4c53417efe5b7c42e3f9a` khác byte với APK CI.

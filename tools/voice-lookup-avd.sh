@@ -54,3 +54,8 @@ grep -F 'synthesis=local local=true fixtureMatch=true' "$tmp/receipts"
 [[ $(grep -c 'synthesis=' "$tmp/receipts") == 1 ]]
 grep -E 'wasPlaying=|save=verified|onceEnd' "$tmp/receipts"
 grep -F 'mode=dismiss controlWhileCatalogPending=true' "$tmp/receipts"
+# A real touch outside the dialog must not discard a draft before explicit Save.
+guard
+a shell am instrument -w -e outsideLookup 1 -e class org.openlearntube.LookupOutsideTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/outside.junit"
+grep -Eq '^OK \(1 test\)' "$tmp/outside.junit"

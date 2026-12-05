@@ -128,7 +128,7 @@ import java.util.Locale
         if(s!=null) {
             // The dialog decor can report the entire display, including the clipped system-bar area.
             val lessonHeight=maxHeight
-            Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+            Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
                 Surface(Modifier.heightIn(max=lessonHeight).fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         Box(Modifier.weight(1f)) { Lookup(m,s) }

@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug trên GitHub Actions](https://github.com/thuongtin/OpenLearnTube/actions/runs/47494667338/artifacts/15922370738), snapshot main `d537e58`. [Checksum APK, cách kiểm và biên bản cài mới](docs/evidence/build-snapshot-d537e58.md).
+**Tải để thử:** [APK debug sau sửa TalkBack, run Actions và checksum](https://github.com/thuongtin/OpenLearnTube/pull/12#issuecomment-7434759501). Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật đã ký cho Pad. [Phép kiểm bảng tra](docs/evidence/g5-lookup-focus.md) · [snapshot lịch sử trước sửa d537e58](docs/evidence/build-snapshot-d537e58.md).
 
 ## Build và cài từ checkout sạch
 
@@ -12,7 +12,8 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 
 ```sh
 # In a clean clone, select the source of this snapshot:
-git switch --detach d537e58a7002a5ebc34db471eead18db25abc463
+git fetch origin refs/pull/12/head
+git switch --detach FETCH_HEAD
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 adb devices -l
