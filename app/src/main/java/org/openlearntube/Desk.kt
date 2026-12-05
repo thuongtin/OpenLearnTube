@@ -107,16 +107,18 @@ class Desk(private val app:Application):AndroidViewModel(app) {
             }
             val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
             val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
-            val previous=service.source?.id
-            val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
-            // A finished player does not supply a resume point; use the saved history instead.
-            val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
-            val pos=at ?: livePosition?.takeIf { canResumeLive } ?: dao.lesson(id)?.position ?: 0
-            if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
-            dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
-            listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
-            closeLookup(false); watch(); hidden=false
-            service.open(v,pos)
+            service.withCheckpointBarrier {
+                val previous=service.source?.id
+                val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
+                // A finished player does not supply a resume point; use the saved history instead.
+                val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
+                val pos=at ?: livePosition?.takeIf { canResumeLive } ?: dao.lesson(id)?.position ?: 0
+                if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
+                dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
+                listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
+                closeLookup(false); watch(); hidden=false
+                service.open(v,pos)
+            }
         }
     }
     private var captionsFor:Video?=null

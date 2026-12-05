@@ -14,6 +14,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** A denial from the media server is terminal, unlike an unavailable optional caption. */
 internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
@@ -31,6 +33,7 @@ class Playback:MediaSessionService() {
     lateinit var engine:ExoPlayer; private set
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val dao by lazy { StudyDb.get(this).dao() }
+    private val checkpointGate=Mutex()
     val source:Video? get()=activeSource.value
     var segment by mutableStateOf<Line?>(null); private set
     var studied by mutableStateOf<Line?>(null); private set
@@ -77,7 +80,16 @@ class Playback:MediaSessionService() {
             }
         }
     }
-    private suspend fun checkpoint() { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
+    // A reopen saves its new position before replacing the engine's previous media.
+    // Wait for earlier writes and skip periodic writes until that transition is complete.
+    internal suspend fun <T> withCheckpointBarrier(block:suspend ()->T):T =
+        checkpointGate.withLock { block() }
+
+    private suspend fun checkpoint() {
+        if(!checkpointGate.tryLock())return
+        try { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
+        finally { checkpointGate.unlock() }
+    }
     fun open(video:Video,position:Long) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
