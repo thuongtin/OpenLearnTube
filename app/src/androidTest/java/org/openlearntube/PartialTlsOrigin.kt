@@ -22,6 +22,22 @@ import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
+/** Project-owned TLS origin, loopback only; test APK key is ephemeral. */
+internal fun fixtureTlsServer(ctx:Context,port:Int=0):SSLServerSocket {
+    val cert=ctx.resources.openRawResource(ctx.resources.getIdentifier("g4_origin","raw",ctx.packageName)).use {
+        CertificateFactory.getInstance("X.509").generateCertificate(it)
+    }
+    val key=KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(File(ctx.cacheDir,"g4-tls-key.der").readBytes()))
+    val keys=KeyStore.getInstance("PKCS12").apply {
+        load(null,null);setKeyEntry("origin",key,CharArray(0),arrayOf(cert))
+    }
+    val km=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply{init(keys,CharArray(0))}
+    val tls=SSLContext.getInstance("TLS").apply {init(km.keyManagers,null,null)}
+    return (tls.serverSocketFactory.createServerSocket() as SSLServerSocket).apply {
+        reuseAddress=true;bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"),port),1)
+    }
+}
+
 /** Real loopback TLS transport; never supplies an OkHttp interceptor, fake body or custom client trust manager. */
 internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) : Closeable {
     enum class Mode { CUT, CANCEL, FULL, HOLD_THEN_FULL }
@@ -44,18 +60,7 @@ internal class PartialTlsOrigin(ctx: Context, val media: ByteArray, port: Int) :
 
     init {
         require(media.size>PREFIX)
-        val cert=ctx.resources.openRawResource(ctx.resources.getIdentifier("g4_origin","raw",ctx.packageName)).use {
-            CertificateFactory.getInstance("X.509").generateCertificate(it)
-        }
-        val key=KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(File(ctx.cacheDir,"g4-tls-key.der").readBytes()))
-        val keys=KeyStore.getInstance("PKCS12").apply {
-            load(null,null);setKeyEntry("origin",key,CharArray(0),arrayOf(cert))
-        }
-        val km=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply{init(keys,CharArray(0))}
-        val tls=SSLContext.getInstance("TLS").apply {init(km.keyManagers,null,null)}
-        server=(tls.serverSocketFactory.createServerSocket() as SSLServerSocket).apply {
-            reuseAddress=true;bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"),port),1)
-        }
+        server=fixtureTlsServer(ctx,port)
         worker=thread(isDaemon=true,name="g4-private-tls-origin") {
             try { while(!closed) (server.accept() as SSLSocket).use { socket ->
                 active=socket

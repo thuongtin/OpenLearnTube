@@ -6,7 +6,7 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 | Tính năng | Bằng chứng đang có | Phần không được suy ra |
 |---|---|---|
-| F1 Xem và tiếp tục | Ba ID cố định trong player QA trên Pad. Fixture riêng: 60:09,357 nền, điều khiển hệ thống. Khôi phục lịch sử ngắn lệch 40 ms. | Không phải một phiên dài có đủ khóa, mạng, nghe và mở lại. |
+| F1 Xem và tiếp tục | Ba ID cố định trong player QA trên Pad. [Phân loại lỗi sau khi vào player và thử phát lại đúng nguồn](docs/evidence/f1-player-errors.md) trên AVD. Fixture riêng: 60:09,357 nền, điều khiển hệ thống. Khôi phục lịch sử ngắn lệch 40 ms. | Không phải một phiên dài có đủ khóa, mạng, nghe và mở lại. |
 | F2 Học theo câu | 20/20 mốc TTML; có seek, lặp/one-shot ở AVD; hai gói được mở lại có EN/VI đúng. Nguồn thiếu lời vẫn có thể phát. | Đầu ra số của Media3 trên AVD có cận sai số lớn nhất 210 ms (PCM) và 199 ms (AAC); chưa đo loa Pad; không thay caption bị 429 bằng dữ liệu giả. |
 | F3 Tra và lưu | UI Pad chọn ticket/pick up; Compose tra và lưu nghĩa theo ngữ cảnh. Bộ 30 từ đo tới frame hiển thị trên AVD có cả lượt đạt và không đạt. | Chưa có phép đo p95 UI Pad, chưa kết luận trải nghiệm TTS khi thiếu giọng cho mọi thiết bị. |
 | F4 Sổ từ và ôn | Room đóng/mở vẫn giữ thẻ và lịch; trùng span cập nhật, khác cue tách. UI lật/chấm và SRS 1/6 ngày; Quên/reset, chống chấm hai lần. | Kiểm lịch bằng đồng hồ thử không chứng minh trí nhớ người học. |

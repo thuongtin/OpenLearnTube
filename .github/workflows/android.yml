@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [partial, hard-space]
+        scenario: [partial, hard-space, player-errors]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
