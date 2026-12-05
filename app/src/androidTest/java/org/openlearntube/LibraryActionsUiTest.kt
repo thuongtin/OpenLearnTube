@@ -243,9 +243,14 @@ class LibraryActionsUiTest {
                 it.isVisibleToUser && it.isEditable &&
                     it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
             }.singleOrNull() }
-            val field = scrollTo("notebook filter") { editor() }
+            scrollTo("notebook filter", ::editor)
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-            assertTrue("Android rejected notebook filter", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+            // A lazy item may be recreated after a scroll. Reacquire on rejection only.
+            find("notebook filter accepted $value") {
+                editor()?.let { field ->
+                    if (field.text?.toString() == value || field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) Unit else null
+                }
+            }
             find("notebook filter set to $value") { editor()?.takeIf { it.text?.toString() == value } }
         }
 
