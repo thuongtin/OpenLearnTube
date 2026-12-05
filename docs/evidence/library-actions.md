@@ -16,3 +16,5 @@ Regression đối chiếu **nội dung từng hàng của 8 bảng** và SHA-256
 **Phạm vi:** thẻ, lịch và sự kiện do test chuẩn bị qua DAO; gói tạo bằng repository từ media/TTML của dự án, không tính là một lượt người dùng tải. Những thao tác sửa/xóa, xác nhận/hủy và quan sát nhãn chạy qua giao diện thật. Không dùng backup, Pad hay AVD G6; không đo retention hoặc thay buổi thử với người học.
 
 Tái lập: build `:app:assembleDebug :app:assembleDebugAndroidTest`. Với một AVD mới tên `OLT_Library_*`, chạy `OLT_DISPOSABLE_AVD=<tên> tools/library-actions-avd.sh emulator-<cổng> <app-debug.apk> <app-debug-androidTest.apk>`. Runner từ chối máy thật, tên không khớp hoặc app đã cài.
+
+Lượt CI API 36 đầu không tìm thấy nút “Xóa lịch sử” bằng thao tác dò trong danh sách sau khi lọc. Không có xác nhận xóa ở bước lỗi đó. Regression đã tách thao tác đóng bàn phím và cuộn về mục đầu chứa nút; vẫn phải thấy nút, bấm xác nhận/hủy và đối chiếu đủ snapshot.
