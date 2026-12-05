@@ -2,7 +2,7 @@
 
 **Snapshot 06/12/2026:** [APK CI khớp main af5b8ed](evidence/release-snapshot-af5b8ed.md) đạt 5/5 pha AOSP, gồm tải hai gói fixture qua UI và 30 lượt tra tới frame (p95 230,698 ms). F-Droid build không ký từ đúng main đạt. Không thay nghiệm thu Pad, phụ đề YouTube live hay nghiên cứu 5 người. [Snapshot trước đó: 213495e](evidence/release-snapshot-213495e.md).
 
-**YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429; không dùng bài mẫu thay kết quả live.
+**YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429. [Lượt độc lập af5b8ed với eIho2S0ZahI](evidence/g1-live-captions-af5b8ed.md) cũng phát được media, nhưng đúng một request EN trả HTTP 429; không dùng bài mẫu thay kết quả live.
 
 **G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. [Mở lạnh đúng AVD và APK ngày tiếp theo](evidence/g6-real-calendar-avd.md) cũng đạt: thẻ đến hạn, quiz không đổi lịch, và thẻ ôn mở đúng câu. Chưa thử với người học. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
 
