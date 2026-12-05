@@ -203,14 +203,21 @@ class Desk internal constructor(
                     db.withTransaction {
                         if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
                         val lesson=Lesson(id,v.title,pos,System.currentTimeMillis())
-                        if(retained==null) dao.visit(lesson) else persistRetainedVisit(dao,lesson)
+                        if(retained==null) dao.visit(lesson)
+                        else {
+                            persistRetainedVisit(dao,lesson)
+                            // The retained item may end or change while Room writes. Reject the
+                            // seek inside this transaction so that rejection rolls back the visit.
+                            withContext(Dispatchers.Main.immediate) {
+                                if(Playback.running.value!==service || !retainedStillUsable())
+                                    throw IOException("Playback changed before seek")
+                                service.continuous()
+                                service.engine.seekTo(pos.coerceAtLeast(0))
+                                service.engine.play()
+                            }
+                        }
                     }
                     if(retained==null) service.open(v,pos)
-                    else if(Playback.running.value===service && retainedStillUsable()) {
-                        service.continuous()
-                        service.engine.seekTo(pos.coerceAtLeast(0))
-                        service.engine.play()
-                    } else throw IOException("Playback changed before seek")
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }

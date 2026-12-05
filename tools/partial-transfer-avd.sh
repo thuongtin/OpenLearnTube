@@ -122,7 +122,10 @@ if [[ "$mode" == player-errors ]]; then
   a shell am force-stop --user 0 "$pkg"
   a shell am instrument -w -e cardActiveResume 1 -e class org.openlearntube.CardActiveResumeTest     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/card-active.junit"
   grep -Eq '^OK \(1 test\)' "$tmp/card-active.junit"
-  a logcat -d -s OLT-CardResume:I | grep -E 'extractCalls=0 |unusable=true explicitResolve=1 '
+  a logcat -d -s OLT-CardResume:I > "$tmp/card-active.log"
+  grep -F 'extractCalls=0 ' "$tmp/card-active.log"
+  grep -F 'endedBeforeSeek=true rejected=true historyUntouched=true' "$tmp/card-active.log"
+  grep -F 'unusable=true explicitResolve=1 ' "$tmp/card-active.log"
   exit 0
 fi
 if [[ "$mode" == chunked || "$mode" == chunked-webm || "$mode" == chunked-webm-stream ]]; then
