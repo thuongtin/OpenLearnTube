@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +34,11 @@ private fun Card.contextLabel():String {
             LaunchedEffect(p){valid=withContext(Dispatchers.IO){runCatching {m.downloads.open(p)}.isSuccess}}
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
             Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
-            Actions {Action("Học gói",valid==true){m.open(p.source,p=p)};Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}} }
+            Actions {
+                OutlinedButton(onClick={m.open(p.source,p=p)},enabled=valid==true,
+                    modifier=Modifier.testTag("offline-pack-open-${p.kind}-${p.source}")){Text("Học gói")}
+                Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}}
+            }
         }
         item {
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})

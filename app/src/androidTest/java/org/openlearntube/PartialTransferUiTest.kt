@@ -303,9 +303,20 @@ class PartialTransferUiTest {
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         unchanged();nav("Thư viện")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-        until {ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size==2}
-        ui.onAllNodesWithText("Học gói")[0].performScrollTo().performClick()
+        val packs=rows()
+        assertEquals(setOf("audio","video"),packs.map{it.kind}.toSet())
+        assertEquals(2,packs.size)
+        assertTrue(packs.all{it.source==Sample.id})
+        val list=ui.onNode(hasScrollAction())
+        fun readyPack(kind:String):SemanticsNodeInteraction {
+            val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
+            // A lazy viewport need not show or compose both packs at once.
+            list.performScrollToNode(open)
+            until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {log("offlinePack=$kind readyAction=true")}
+        }
+        readyPack("video")
+        readyPack("audio").performClick()
         until{ui.runOnIdle{
             val p=Playback.running.value
             p?.source?.audio?.startsWith("file:")==true && p.source?.video==null &&
