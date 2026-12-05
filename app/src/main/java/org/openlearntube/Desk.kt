@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
+import androidx.room.withTransaction
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
@@ -20,12 +21,14 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
 class Desk internal constructor(
     private val app:Application,
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
+    private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
         withContext(Dispatchers.IO) { dictionary.lookup(term) }
     })
-    val dao=StudyDb.get(app).dao()
+    private val db=StudyDb.get(app)
+    val dao=db.dao()
     val downloads=DownloadRepository(app,dao)
     private val dictionary=Dictionary(app)
     var restoreRunning by mutableStateOf(false); private set
@@ -88,13 +91,13 @@ class Desk internal constructor(
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
-    private fun load(retry:()->Unit,action:suspend ()->Unit) {
+    private fun load(retry:()->Unit,action:suspend (Long)->Unit) {
         val generation=++loadGeneration
         loadJob?.cancel(); this.retry=retry
         loadJob=viewModelScope.launch {
             busy=true; message=""
             try {
-                action()
+                action(generation)
                 if(generation==loadGeneration)this@Desk.retry=null
             }
             catch(e:CancellationException) { throw e }
@@ -113,6 +116,23 @@ class Desk internal constructor(
         }
     }
     var retry:(()->Unit)? by mutableStateOf(null); private set
+    internal fun receiveSharedText(text:String) {
+        closeLookup()
+        resumeAsk=null
+        page="search"
+        query=text
+        hits=emptyList()
+        val id=YoutubeSource.id(text)
+        if(id!=null) {
+            open(id)
+        } else {
+            // Invalid input still supersedes the old request and its retry action.
+            ++loadGeneration
+            loadJob?.cancel(); loadJob=null
+            busy=false; retry=null
+            message="Liên kết chia sẻ không phải video YouTube."
+        }
+    }
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
         val id=YoutubeSource.id(text)
@@ -124,7 +144,7 @@ class Desk internal constructor(
         }
     }
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false) {
-        load({open(id,at,p,consent,fresh)}) {
+        load({open(id,at,p,consent,fresh)}) { generation ->
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
                 if(p!=null) downloads.open(p)
@@ -138,17 +158,31 @@ class Desk internal constructor(
             }
             val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
             val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
+            // Captions are a cache. Let a superseding request cancel this potentially long write
+            // before it can touch a resume point or replace the media.
+            listOfNotNull(v.en,v.vi).takeIf { it.isNotEmpty() }?.let { tracks ->
+                db.withTransaction { tracks.forEach { persistTranscript(dao,id,it) } }
+            }
             service.withCheckpointBarrier {
                 val previous=service.source?.id
-                val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
                 // A finished player does not supply a resume point; use the saved history instead.
                 val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
-                val pos=at ?: livePosition?.takeIf { canResumeLive } ?: dao.lesson(id)?.position ?: 0
-                if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
-                dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
-                listOfNotNull(v.en,v.vi).forEach { dao.transcript(id,it) }
-                closeLookup(false); watch(); hidden=false
-                service.open(v,pos)
+                val saved=if(at==null && !canResumeLive) dao.lesson(id)?.position else null
+                currentCoroutineContext().ensureActive()
+                if(Playback.running.value!==service) throw IOException("Playback service changed before open")
+                val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
+                val pos=at ?: livePosition?.takeIf { canResumeLive } ?: saved ?: 0
+                // Accept the switch once. A later share owns the route, but must not leave a
+                // committed resume point for media we did not switch to.
+                withContext(NonCancellable) {
+                    db.withTransaction {
+                        if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
+                        dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
+                    }
+                    service.open(v,pos)
+                    hidden=false
+                    if(generation==loadGeneration) { closeLookup(false); watch() }
+                }
             }
         }
     }
