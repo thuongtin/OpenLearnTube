@@ -91,18 +91,28 @@ class VoiceLookupUiTest {
             assertEquals("Bông, phiếu.",ViewModelProvider(ui.activity)[Desk::class.java].gloss)
         }
         val resumed=AtomicLong(-1)
-        val listener=object:Player.Listener{override fun onIsPlayingChanged(isPlaying:Boolean){
-            if(isPlaying)resumed.compareAndSet(-1,pl.currentPosition)
-        }}
+        // Reading the running clock in onIsPlayingChanged includes any callback delay.
+        // If closing seeks, measure the event's destination; otherwise use the held position.
+        val held=ui.runOnIdle{pl.currentPosition}
+        val destination=AtomicLong(-1)
+        val listener=object:Player.Listener{
+            override fun onPositionDiscontinuity(oldPosition:Player.PositionInfo,newPosition:Player.PositionInfo,reason:Int){
+                destination.set(newPosition.positionMs)
+            }
+            override fun onIsPlayingChanged(isPlaying:Boolean){
+                if(isPlaying)resumed.compareAndSet(-1,pl.currentPosition)
+            }
+        }
         ui.runOnIdle{pl.addListener(listener)}
         try{
             click("Đóng bảng tra");until{!present("Đóng bảng tra")}
             val actual=if(wasPlaying){
-                until{resumed.get()>=0};resumed.get()
+                until{resumed.get()>=0}
+                ui.runOnIdle{assertTrue(pl.playWhenReady);destination.get().takeIf{it>=0} ?: held}
             }else ui.runOnIdle{assertFalse(pl.playWhenReady);pl.currentPosition}
-            assertTrue("restored $actual vs $saved",abs(actual-saved)<=150)
+            assertEquals("position at restoration",saved,actual)
             if(!wasPlaying){Thread.sleep(220);ui.runOnIdle{assertFalse(pl.isPlaying);assertEquals(actual,pl.currentPosition)}}
-            Log.i("OLT-F3","mode=$mode wasPlaying=$wasPlaying retainedMs=$saved restoredMs=$actual")
+            Log.i("OLT-F3","mode=$mode wasPlaying=$wasPlaying retainedMs=$saved restoredMs=$actual playCallbackMs=${resumed.get()}")
         }finally{ui.runOnIdle{pl.removeListener(listener)}}
         if(wasPlaying){
             // This is the actual media control, not a TTS/button or player-only seek.
