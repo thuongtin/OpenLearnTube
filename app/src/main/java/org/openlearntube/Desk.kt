@@ -22,6 +22,8 @@ class Desk internal constructor(
     private val app:Application,
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
+    private val resolveSource:((String)->Video)? = null,
+    private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -154,8 +156,12 @@ class Desk internal constructor(
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
-    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false) {
-        load({open(id,at,p,consent,fresh)}) { generation ->
+    fun confirmResume(id:String,at:Long?) {
+        resumeAsk=null
+        open(id,at,fresh=true,retainActiveCue=at!=null)
+    }
+    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) {
+        load({open(id,at,p,consent,fresh,retainActiveCue)}) { generation ->
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
                 if(p!=null) openExplicitPack(p)
@@ -167,11 +173,29 @@ class Desk internal constructor(
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
                 resumeAsk=id to at;return@load
             }
-            val v=local ?: withContext(Dispatchers.IO) { if(id==Sample.id) Sample.read(app) else YoutubeSource.resolve(id) }
-            val service=withTimeout(8000) { Playback.running.filterNotNull().first() }
-            // Captions are a cache. Let a superseding request cancel this potentially long write
-            // before it can touch a resume point or replace the media.
-            listOfNotNull(v.en,v.vi).takeIf { it.isNotEmpty() }?.let { tracks ->
+            // An explicit online confirmation may reuse this exact healthy stream. Keep the
+            // confirmation itself: seeking can still cause Media3 to request a media range.
+            val retained=player?.takeIf { service ->
+                retainActiveCue && consent && fresh && at!=null && local==null && id!=Sample.id &&
+                    service.source?.let { v ->
+                        v.id==id && (v.video ?: v.audio)?.startsWith("https://")==true
+                    }==true && service.engine.let { e ->
+                        e.currentMediaItem?.mediaId==id && e.playerError==null &&
+                            e.playbackState==Player.STATE_READY && e.isCurrentMediaItemSeekable
+                    }
+            }
+            val item=retained?.engine?.currentMediaItem
+            val v=local ?: retained?.source ?: withContext(Dispatchers.IO) {
+                if(id==Sample.id) Sample.read(app) else if(resolveSource!=null) resolveSource.invoke(id) else YoutubeSource.resolve(id)
+            }
+            val service=retained ?: withTimeout(8000) { Playback.running.filterNotNull().first() }
+            fun retainedStillUsable()=service.engine.let { e ->
+                service.source?.id==id && e.currentMediaItem===item && e.playerError==null &&
+                    e.playbackState in Player.STATE_BUFFERING..Player.STATE_READY && e.isCurrentMediaItemSeekable
+            }
+            // A retained item already owns its captions. For a new source, let a superseding
+            // request cancel this cache write before touching the resume point.
+            if(retained==null) listOfNotNull(v.en,v.vi).takeIf { it.isNotEmpty() }?.let { tracks ->
                 db.withTransaction { tracks.forEach { persistTranscript(dao,id,it) } }
             }
             service.withCheckpointBarrier {
@@ -180,7 +204,8 @@ class Desk internal constructor(
                 val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
                 val saved=if(at==null && !canResumeLive) dao.lesson(id)?.position else null
                 currentCoroutineContext().ensureActive()
-                if(Playback.running.value!==service) throw IOException("Playback service changed before open")
+                if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()))
+                    throw IOException("Playback changed before open")
                 val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
                 val pos=at ?: livePosition?.takeIf { canResumeLive } ?: saved ?: 0
                 // Accept the switch once. A later share owns the route, but must not leave a
@@ -188,9 +213,22 @@ class Desk internal constructor(
                 withContext(NonCancellable) {
                     db.withTransaction {
                         if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
-                        dao.visit(Lesson(id,v.title,pos,System.currentTimeMillis()))
+                        val lesson=Lesson(id,v.title,pos,System.currentTimeMillis())
+                        if(retained==null) dao.visit(lesson)
+                        else {
+                            persistRetainedVisit(dao,lesson)
+                            // The retained item may end or change while Room writes. Reject the
+                            // seek inside this transaction so that rejection rolls back the visit.
+                            withContext(Dispatchers.Main.immediate) {
+                                if(Playback.running.value!==service || !retainedStillUsable())
+                                    throw IOException("Playback changed before seek")
+                                service.continuous()
+                                service.engine.seekTo(pos.coerceAtLeast(0))
+                                service.engine.play()
+                            }
+                        }
                     }
-                    service.open(v,pos)
+                    if(retained==null) service.open(v,pos)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }
