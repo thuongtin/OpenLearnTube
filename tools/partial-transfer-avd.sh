@@ -17,6 +17,7 @@ pkg=org.openlearntube.android
 [[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 0 ]]
 repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d)
+run=$(basename "$tmp")
 installed=0; airplane=0
 cleanup(){
   if guard; then
@@ -58,7 +59,7 @@ a shell -T "run-as $pkg sh -c 'cat > cache/g4-tls-key.der'" < "$tmp/key.der"
 phase(){
   local file="$tmp/$2.txt"
   guard
-  a shell am instrument -w -e class "org.openlearntube.PartialTransferUiTest#$1" -e g4Partial "$2" \
+  a shell am instrument -w -e class "org.openlearntube.PartialTransferUiTest#$1" -e g4Partial "$2" -e g4Run "$run" \
     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$file"
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
@@ -69,4 +70,4 @@ phase cancelThenManualRetry cancelRetry
 airplane=1; a shell cmd connectivity airplane-mode enable
 a shell am force-stop --user 0 "$pkg"
 phase recoveredAudioOffline offline
-a logcat -d -s OLT-G4:I
+a logcat -d -s OLT-G4:I | grep -F "run=$run "

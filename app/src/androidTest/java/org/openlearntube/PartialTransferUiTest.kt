@@ -35,6 +35,10 @@ class PartialTransferUiTest {
     private val root get()=File(ctx.noBackupFilesDir,"packs")
     private val receipt get()=File(ctx.cacheDir,"g4-baseline.txt")
     private val title="Bài mẫu cục bộ: At the station"
+    private fun log(message:String) {
+        val run=InstrumentationRegistry.getArguments().getString("g4Run","manual")
+        Log.i("OLT-G4","run=$run $message")
+    }
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
@@ -83,7 +87,7 @@ class PartialTransferUiTest {
         }
         ui.onNodeWithText("Đang tải: 8 KiB",substring=true).performScrollTo().assertIsDisplayed()
         assertTrue(rows().none{it.kind=="audio"})
-        Log.i("OLT-G4","$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
+        log("$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
         return ex
     }
     private fun unchanged(){
@@ -114,7 +118,7 @@ class PartialTransferUiTest {
             until{present(msg)};ui.onNodeWithText(msg).assertIsDisplayed()
             assertTrue(ex.done.await(2,TimeUnit.SECONDS));s.healthy()
             libraryOnlyVideo();assertEquals(1,s.requests.get())
-            Log.i("OLT-G4","cut errorVisible=true stageGone=true readyKinds=video snapshotEqual=true originRequests=1")
+            log("cut errorVisible=true stageGone=true readyKinds=video snapshotEqual=true originRequests=1")
         }
     }
     @Test fun cancelThenManualRetry(){
@@ -123,11 +127,20 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use {s->
             attach(s);val ex=startPartial(s,PartialTlsOrigin.Mode.CANCEL)
+            val started=android.os.SystemClock.elapsedRealtime()
             click("Hủy tải")
-            until{present("Đã hủy tải.")};ui.onNodeWithText("Đã hủy tải.").assertIsDisplayed()
+            until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer==null}}
+            val result=when {
+                present("Đã hủy tải.")->"cancelled"
+                present("Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói.")->"interrupted"
+                else->"other"
+            }
+            log("afterCancel ui=$result ms=${android.os.SystemClock.elapsedRealtime()-started} stageCount=${parts().size} peerClosed=${ex.peerClosed}")
+            assertEquals("explicit UI cancellation", "cancelled",result)
+            ui.onNodeWithText("Đã hủy tải.").assertIsDisplayed()
             assertTrue("server did not observe client disconnect",ex.done.await(3,TimeUnit.SECONDS))
             s.healthy();assertTrue(ex.peerClosed);libraryOnlyVideo()
-            Log.i("OLT-G4","cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
+            log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
             nav("Hôm nay");click("Về trình phát")
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
             click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
@@ -136,7 +149,7 @@ class PartialTransferUiTest {
             val f=File(File(root,p.directory),"audio")
             assertEquals(sha(s.media),sha(f.readBytes()));unchanged()
             receipt.appendText("\n${Process.myPid()}")
-            Log.i("OLT-G4","retry manual=true sameURL=true bodyBytes=${f.length()} shaMatch=true readyKinds=audio,video")
+            log("retry manual=true sameURL=true bodyBytes=${f.length()} shaMatch=true readyKinds=audio,video")
         }
     }
     @Test fun recoveredAudioOffline(){
@@ -165,6 +178,6 @@ class PartialTransferUiTest {
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").performScrollTo().assertIsDisplayed()
         unchanged()
-        Log.i("OLT-G4","offline afterRestart=true network=none ready=2 localAudio=true EN/VI=true progressMs>=200 lookup=true snapshotEqual=true")
+        log("offline afterRestart=true network=none ready=2 localAudio=true EN/VI=true progressMs>=200 lookup=true snapshotEqual=true")
     }
 }
