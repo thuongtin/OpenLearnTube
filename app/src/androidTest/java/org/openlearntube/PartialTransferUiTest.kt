@@ -303,23 +303,45 @@ class PartialTransferUiTest {
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         unchanged();nav("Thư viện")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-        until {ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size==2}
-        ui.onAllNodesWithText("Học gói")[0].performScrollTo().performClick()
+        val packs=rows()
+        assertEquals(setOf("audio","video"),packs.map{it.kind}.toSet())
+        assertEquals(2,packs.size)
+        assertTrue(packs.all{it.source==Sample.id})
+        val list=ui.onNode(hasScrollAction())
+        fun readyPack(kind:String):SemanticsNodeInteraction {
+            val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
+            // A lazy viewport need not show or compose both packs at once.
+            list.performScrollToNode(open)
+            until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+            return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {log("offlinePack=$kind readyAction=true")}
+        }
+        readyPack("video")
+        readyPack("audio").performClick()
         until{ui.runOnIdle{
             val p=Playback.running.value
             p?.source?.audio?.startsWith("file:")==true && p.source?.video==null &&
                 p.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
         }}
         click("Bật chế độ Học")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian")))
+        ui.onNode(hasScrollAction())
             .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
         ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
-        until{present("Bạn có thể lấy vé giúp tôi không?") && present("ticket")}
+        until{ui.runOnIdle{Playback.running.value!!.engine.currentPosition in 3000L..5700L}}
         val before=ui.runOnIdle{Playback.running.value!!.engine.currentPosition}
-        assertTrue(before in 3000L..5800L)
-        until{ui.runOnIdle{Playback.running.value!!.engine.let{it.isPlaying && it.currentPosition in before+200..5999}}}
-        click("ticket")
+        // Verify actual progress while playing, then pause within that cue before scrolling back.
+        // The translated line and the word button need not share a narrow viewport.
+        until{ui.runOnIdle{Playback.running.value!!.engine.let {
+            (it.isPlaying && it.currentPosition in before+200..5999).also { advanced ->
+                if(advanced)it.pause()
+            }
+        }}}
+        val watch=ui.onNode(hasScrollAction())
+        val translation=hasText("Bạn có thể lấy vé giúp tôi không?")
+        watch.performScrollToNode(translation)
+        ui.onNode(translation).assertIsDisplayed()
+        val ticket=hasText("ticket") and hasClickAction()
+        watch.performScrollToNode(ticket)
+        ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()

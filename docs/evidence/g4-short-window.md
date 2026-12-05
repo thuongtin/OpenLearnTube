@@ -1,0 +1,6 @@
+# G4: học offline trong cửa sổ thấp
+- AVD API 36 dùng riêng, màn hình ghi đè từ 1080×2400 thành 1080×830, cỡ chữ 130% ở pha offline. Gói video có tiếng và audio là fixture của dự án. Không thử trên Xiaomi Pad Mini.
+- Bản gốc trong cửa sổ thấp: lượt ngắt và hủy HTTPS đạt; phép offline dừng khi phần lịch sử bị cuộn khỏi cây UI. Khi tách riêng lỗi locator, thấy và mở được gói audio nhưng khung phát lấp đầy vùng dưới thanh điều hướng, không còn vùng cuộn để học.
+- Bản sửa: khung phát giới hạn ở giá trị nhỏ nhất trong 220 dp, chiều cao theo tỷ lệ 16:9 và 45% chiều cao vùng nội dung. Phần học dùng khoảng còn lại. Bộ kiểm xác nhận từng nút theo loại gói khi nó thực sự hiện, không đòi hai gói cùng lọt vào khung nhìn.
+- Kết quả: 3/3 pha đạt. Ngắt và hủy tại 8.192/42.554 byte, dọn staging và giữ dữ liệu cũ; thử lại thủ công tải đủ 42.554 byte, khớp SHA-256. Sau khi dừng tiến trình và bật chế độ máy bay, cả hai nút đều truy cập được. Gói audio mở từ file cục bộ, playhead tiến ít nhất 200 ms, thấy câu VI và tra được từ trong câu EN. Digest thẻ, lịch ôn và gói video cũ giữ nguyên.
+- Phép này không thay phép tải UI, xoay màn hình hoặc đo tiếng trên Pad. CI mặc định vẫn chạy luồng kích thước chuẩn; ca diện tích nhỏ được đo riêng.

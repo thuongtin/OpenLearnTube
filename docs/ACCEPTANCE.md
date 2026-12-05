@@ -6,6 +6,8 @@
 
 Xem [execution-notes.md](../execution-notes.md) cho trạng thái tổng hợp và [APK CI dfe1f87 sau sửa checkpoint](evidence/release-snapshot-dfe1f87.md). [Phép kiểm trên đúng binary e83d7ae trước sửa](evidence/release-journey-e83d7ae.md). Lần kiểm lịch sử từ main sau PR #2 gồm: tải qua nút UI trên AVD, mở lạnh sau khi ngắt mạng, đếm gói tin theo UID khi mạng bật và 30 lần tra đến frame bảng nghĩa. Các bảng bên dưới giữ kết quả theo thời điểm, không phải trạng thái tổng hợp mới nhất.
 
+**Snapshot APK khớp main c5ce144.** [Bốn pha chức năng offline và đối chứng G2](evidence/release-snapshot-c5ce144.md): 0 gói tin đi từ UID app khi học gói offline với mạng bật; p95 trên đúng APK CI 758,7875 ms. Hai cặp AVD local giảm p95 với PR #38 nhưng vẫn vượt ngưỡng 300 ms. Pad và nghiên cứu người học chưa cập nhật.
+
 **G2 sau PR #23.** [APK CI khớp main 0e08f95](evidence/g2-prewarm-exact-apk.md): đạt bốn pha chức năng ngoại tuyến trên AVD nhưng p95 tra tới callback frame vẫn 508,276 ms. Có đối chiếu riêng 30 chạm bằng ảnh; không thay nghiệm thu thời gian lên bảng nghĩa hoặc đầu ra loa trên Pad.
 
 <a id="avd-b46e8db"></a>
@@ -47,6 +49,8 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 ### G4: tiến trình dừng giữa lượt tải
 
 [AVD API 36](evidence/g4-process-loss.md): dừng app khi staging thực có 8.192 byte, mở lại tự dọn, dữ liệu học và gói cũ giữ nguyên. Tải lại đúng checksum rồi tra được từ trong gói audio ngoại tuyến. Không thay phép tải UI trên Pad.
+
+**G4, cửa sổ thấp:** [AVD 1080×830, chữ 130%](evidence/g4-short-window.md): hai gói truy cập riêng; gói audio mở lạnh không mạng, phát và tra đúng câu. Không thay phép trên Pad.
 
 ### G4: thiếu chỗ có giới hạn cứng
 
