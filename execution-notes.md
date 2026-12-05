@@ -69,7 +69,7 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **G4: dừng tiến trình khi chốt gói.** [Phép trên AOSP không GMS](docs/evidence/g4-download-finalization.md#chốt-gói-bị-gián-đoạn-do-tiến-trình-dừng): sau rename nhưng trước commit Room, mở lạnh bỏ thư mục mồ côi, giữ byte của gói cũ, thẻ và lịch ôn, rồi phát offline qua UI. Chưa thay gate Pad.
 
-**[G4, cuộn Thư viện trên AVD](docs/evidence/g4-library-viewport.md):** gói không đổi giữ lại kết quả kiểm khi hàng bị cuộn ra/vào; file hỏng vẫn chặn phát, trả lại file gốc thì mở offline được. Không quy ca timeout CI cho lỗi này.
+**[G4, cuộn Thư viện trên AVD](docs/evidence/g4-library-viewport.md):** gói không đổi giữ lại kết quả kiểm khi hàng bị cuộn ra/vào; file hỏng vẫn chặn phát, trả lại file gốc thì mở offline được. Không quy ca timeout CI cho lỗi này. [Gói bị từ chối ngay khi mở](docs/evidence/g4-rejected-pack-visible-state.md) làm mới và vô hiệu đúng nút đang nhìn mà không cần cuộn; khôi phục file đủ thì mở offline được.
 
 **G4, WebM chunked:** [Đối chứng và hồi quy trên AVD](docs/evidence/g4-chunked-webm.md) chặn gói chỉ có 8192/22857 byte khi Segment khai báo lớn hơn EOF; lượt đủ mở file cục bộ và phát trong chế độ máy bay. Chưa thay nghiệm thu tải UI trên Pad.
 
