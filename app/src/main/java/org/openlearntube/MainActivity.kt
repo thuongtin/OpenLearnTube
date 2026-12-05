@@ -33,8 +33,7 @@ class MainActivity:ComponentActivity() {
     private fun accept(intent:Intent?) {
         if(intent?.action!=Intent.ACTION_SEND)return
         val text=intent.getStringExtra(Intent.EXTRA_TEXT) ?:return
-        desk.page="search"; desk.query=text
-        YoutubeSource.id(text)?.let { desk.open(it) } ?:run { desk.message="Liên kết chia sẻ không phải video YouTube." }
+        desk.receiveSharedText(text)
     }
     override fun onDestroy() { MediaController.releaseFuture(connection); super.onDestroy() }
 }

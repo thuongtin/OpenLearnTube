@@ -113,6 +113,23 @@ class Desk internal constructor(
         }
     }
     var retry:(()->Unit)? by mutableStateOf(null); private set
+    internal fun receiveSharedText(text:String) {
+        closeLookup()
+        resumeAsk=null
+        page="search"
+        query=text
+        hits=emptyList()
+        val id=YoutubeSource.id(text)
+        if(id!=null) {
+            open(id)
+        } else {
+            // Invalid input still supersedes the old request and its retry action.
+            ++loadGeneration
+            loadJob?.cancel(); loadJob=null
+            busy=false; retry=null
+            message="Liên kết chia sẻ không phải video YouTube."
+        }
+    }
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
         val id=YoutubeSource.id(text)

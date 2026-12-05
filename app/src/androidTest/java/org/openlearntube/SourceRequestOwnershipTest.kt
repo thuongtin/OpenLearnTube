@@ -33,6 +33,49 @@ class SourceRequestOwnershipTest {
 
     @Test fun lateCanceledFailureCannotEndOrReplaceStatus() = overlapSearches(true)
 
+    @Test fun invalidSharedTextRetiresAnInFlightRequest() {
+        val started=CountDownLatch(1)
+        val canFinish=CountDownLatch(1)
+        val completed=CountDownLatch(1)
+        val stale=Hit("StaleVideo1","Stale fixture")
+        val desk=main { Desk(app,searchSource={
+            started.countDown()
+            check(canFinish.await(10,TimeUnit.SECONDS))
+            throw java.net.UnknownHostException("Fixture query failed")
+        }) { _,_->emptyList() } }
+        val invalid="https://example.invalid/watch"
+        fun assertShareOwnsRoute() {
+            assertEquals("search",desk.page)
+            assertEquals(invalid,desk.query)
+            assertEquals("Liên kết chia sẻ không phải video YouTube.",desk.message)
+            assertNull(desk.retry)
+            assertTrue(desk.hits.isEmpty())
+            assertFalse(desk.busy)
+        }
+        try {
+            main {
+                val scope=desk.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!
+                val before=scope.children.toSet()
+                desk.hits=listOf(stale)
+                desk.query="first search";desk.search()
+                scope.children.single{it !in before}.invokeOnCompletion{completed.countDown()}
+            }
+            assertTrue(started.await(5,TimeUnit.SECONDS))
+            main {
+                assertTrue(desk.busy)
+                assertNotNull(desk.retry)
+                desk.receiveSharedText(invalid)
+                assertShareOwnsRoute()
+            }
+            canFinish.countDown()
+            assertTrue("The old request completed",completed.await(5,TimeUnit.SECONDS))
+            main { assertShareOwnsRoute() }
+        } finally {
+            canFinish.countDown()
+            main { desk.viewModelScope.cancel() }
+        }
+    }
+
     private fun overlapSearches(firstFails:Boolean) {
         val firstStarted=CountDownLatch(1)
         val firstCanReturn=CountDownLatch(1)
