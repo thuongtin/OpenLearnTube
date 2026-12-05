@@ -1,0 +1,29 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Online video search and playback use YouTube. Local lessons work offline.
+Categories:
+  - Multimedia
+  - Science & Education
+License: GPL-3.0-only
+SourceCode: https://github.com/thuongtin/OpenLearnTube
+IssueTracker: https://github.com/thuongtin/OpenLearnTube/issues
+
+AutoName: OpenLearnTube
+
+RepoType: git
+Repo: https://github.com/thuongtin/OpenLearnTube.git
+
+Builds:
+  - versionName: 0.1.0-alpha
+    versionCode: 1
+    commit: 06aaf9ff4c8da1def18b2170b33032d2391248b2
+    subdir: app
+    gradle:
+      - yes
+    rm:
+      - app/src/androidTest/assets/restore-golden.bin
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.1.0-alpha
+CurrentVersionCode: 1
