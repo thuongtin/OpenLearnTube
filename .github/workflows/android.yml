@@ -27,8 +27,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 35]
+        api: [24, 35, 36]
     steps:
+      - uses: actions/checkout@v4
+        if: matrix.api == 36
       - uses: actions/download-artifact@v4
         with: {name: OpenLearnTube-debug, path: apk}
       - uses: actions/download-artifact@v4
@@ -38,6 +40,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.api != 36
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
@@ -47,6 +50,15 @@ jobs:
             adb install tests/app-debug-androidTest.apk
             adb shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             grep -Eq '^OK \([1-9][0-9]* tests?\)' result.txt
+      - name: Library actions and cold persistence
+        if: matrix.api == 36
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          avd-name: OLT_Library_CI
+          script: OLT_DISPOSABLE_AVD=OLT_Library_CI tools/library-actions-avd.sh emulator-5554 apk/app-debug.apk tests/app-debug-androidTest.apk
   partial-transfer:
     strategy:
       fail-fast: false
