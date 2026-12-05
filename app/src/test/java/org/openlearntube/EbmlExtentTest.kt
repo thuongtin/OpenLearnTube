@@ -25,8 +25,29 @@ class EbmlExtentTest {
             header(); writeByte(0xec); writeByte(0x82); writeShort(0)
             writeInt(0x18538067); writeLong(0x0100000000000002); writeShort(0)
         }
-        checkFile { header(); writeInt(0x18538067); writeLong(0x01ffffffffffffff); writeShort(0) }
-        checkFile { header(); writeInt(0x18538067); writeByte(0xff); writeShort(0) }
+        checkFile { header(); writeInt(0x18538067); writeLong(0x01ffffffffffffff); writeShort(0xec80) }
+        checkFile { header(); writeInt(0x18538067); writeByte(0xff); writeShort(0xec80) }
+        checkFile {
+            header(); writeInt(0x18538067); writeByte(0xff)
+            writeInt(0x1f43b675); writeByte(0xff) // Unknown-size Cluster: leave descendants to the extractor.
+            writeByte(0xe7); writeByte(0x81); writeByte(0)
+        }
+    }
+
+    @Test fun rejectsIncompleteDeclaredChildInsideUnknownSegment() {
+        listOf<DataOutputStream.()->Unit>(
+            { writeInt(0x1f43b675); writeByte(0x82); writeByte(0) },
+            { writeInt(0x1f43b675) },
+            { writeByte(0x1f); writeByte(0x43) }
+        ).forEach { writeChild ->
+            assertEquals("Tệp WebM chưa đủ dữ liệu.", assertThrows(IllegalStateException::class.java) {
+                checkFile {
+                    header(); writeInt(0x18538067); writeByte(0xff)
+                    writeShort(0xec80)
+                    writeChild()
+                }
+            }.message)
+        }
     }
 
     @Test fun rejectsTruncatedKnownExtentAndInvalidHeader() {

@@ -18,6 +18,7 @@ import java.util.UUID
 
 private const val EBML_HEADER_ID=0x1a45dfa3
 private const val EBML_SEGMENT_ID=0x18538067L
+private const val EBML_MAX_CHILD_HEADERS=4096
 private const val EBML_TRUNCATED="Tệp WebM chưa đủ dữ liệu."
 
 // See RFC 8794 sections 4 and 6: Element IDs keep the marker, sizes do not.
@@ -34,8 +35,9 @@ private fun RandomAccessFile.ebmlVint(length:Long,id:Boolean=false):Long? {
     return value.takeUnless { !id && it==(1L shl (7*width))-1 }
 }
 
-// A known-size Segment bounds the media even if HTTP omits Content-Length.
-// An unknown-size Segment is allowed; track, hash and transport checks still apply.
+// A declared Segment or child extent can detect truncation even without Content-Length.
+// Unknown-size children require schema-aware parsing; leave them to the extractor.
+// Boundary-aligned EOF cannot prove completeness without an independent length.
 private fun RandomAccessFile.verifyEbmlExtent(length:Long) {
     fun skip(size:Long?) {
         check(size!=null && size<=length-filePointer) { EBML_TRUNCATED }
@@ -46,7 +48,17 @@ private fun RandomAccessFile.verifyEbmlExtent(length:Long) {
         val id=ebmlVint(length,id=true)
         val size=ebmlVint(length)
         if(id==EBML_SEGMENT_ID) {
-            if(size!=null) check(size<=length-filePointer) { EBML_TRUNCATED }
+            if(size!=null) {
+                check(size<=length-filePointer) { EBML_TRUNCATED }
+            } else {
+                // Bound work for inputs with many tiny elements. Only walk direct Segment children.
+                repeat(EBML_MAX_CHILD_HEADERS) {
+                    if(filePointer==length) return
+                    ebmlVint(length,id=true)
+                    val child=ebmlVint(length) ?: return
+                    skip(child)
+                }
+            }
             return
         }
         skip(size)
