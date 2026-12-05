@@ -71,6 +71,13 @@ class VoiceLookupUiTest {
         ui.onNode(panel and hasAnyAncestor(isDialog())).assertExists()
         ui.onNode(hasText("ticket") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
             and hasAnyAncestor(panel)).assertIsDisplayed()
+        val firstMeaning=ui.onNode(hasText("Vé.") and hasClickAction() and hasAnyAncestor(panel))
+            .assertIsDisplayed().assertIsEnabled().fetchSemanticsNode()
+        val adjust=ui.onNode(hasText("Thêm từ trước") and hasClickAction() and hasAnyAncestor(panel))
+            .fetchSemanticsNode()
+        assertTrue("The first meaning must precede selection controls",
+            firstMeaning.positionInRoot.y < adjust.positionInRoot.y)
+        Log.i("OLT-F3","mode=$mode firstMeaningVisibleBeforeSelection=true")
         val saved=ui.runOnIdle{
             val s=ViewModelProvider(ui.activity)[Desk::class.java].selection!!
             assertEquals(wasPlaying,s.playing);assertEquals(3000L,s.cue.start);assertFalse(pl.isPlaying)
