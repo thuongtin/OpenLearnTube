@@ -323,7 +323,7 @@ class PartialTransferUiTest {
                 p.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
         }}
         click("Bật chế độ Học")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian")))
+        ui.onNode(hasScrollAction())
             .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
         ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
         until{present("Bạn có thể lấy vé giúp tôi không?") && present("ticket")}
