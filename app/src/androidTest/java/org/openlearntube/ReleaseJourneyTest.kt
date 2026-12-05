@@ -36,6 +36,29 @@ class ReleaseJourneyTest {
     private fun nav(text: String) = ui.onNode(hasText(text) and hasClickAction()).performClick()
     private fun waitFor(check: () -> Boolean) = ui.waitUntil(30000, check)
     private fun present(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun packAction(kind: String, enabled: Boolean): SemanticsNodeInteraction {
+        val match = hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
+        val library = ui.onNode(hasScrollAction())
+        val action = ui.onNode(match)
+        val state = if (enabled) isEnabled() else isNotEnabled()
+        // Only the selected pack needs to be composed in the lazy viewport.
+        library.performScrollToNode(match)
+        try {
+            waitFor {
+                ui.onAllNodes(match and state).fetchSemanticsNodes().size == 1 && action.isDisplayed()
+            }
+        } catch (timeout: ComposeTimeoutException) {
+            val nodes = ui.onAllNodes(match).fetchSemanticsNodes()
+            throw AssertionError(
+                "Pack action state not reached: kind=$kind expectedEnabled=$enabled " +
+                    "nodes=${nodes.size} bounds=${nodes.singleOrNull()?.boundsInRoot} " +
+                    "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")}",
+                timeout,
+            )
+        }
+        Log.i("OLT-JOURNEY", "packAction phase=$phase kind=$kind displayed=true enabled=$enabled")
+        return action
+    }
     private fun sample() {
         click("Học thử bài mẫu cục bộ")
         waitFor { present("Bật chế độ Học") }
@@ -91,13 +114,9 @@ class ReleaseJourneyTest {
         }
         waitFor {expectedNetwork()}
         val start=counters()
-        for ((index,kind) in listOf("audio","video").withIndex()) {
+        for (kind in listOf("audio", "video")) {
             nav("Thư viện")
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-            waitFor { ui.onAllNodesWithText("Học gói").fetchSemanticsNodes().size==2 }
-            val button=ui.onAllNodesWithText("Học gói")[index]
-            waitFor { runCatching {button.assertIsEnabled()}.isSuccess }
-            button.performScrollTo().performClick()
+            packAction(kind, enabled = true).performTouchInput { click() }
             waitFor { ui.runOnIdle {
                 val p=Playback.running.value
                 val v=p?.source
@@ -155,11 +174,18 @@ class ReleaseJourneyTest {
         require(java.util.UUID.fromString(dir).toString()==dir)
         assertTrue(java.io.File(ui.activity.noBackupFilesDir,"packs/$dir/audio").delete())
         nav("Thư viện")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-        waitFor {present("Gói hỏng hoặc thiếu file") && present("Sẵn sàng học offline")}
-        ui.onAllNodesWithText("Học gói")[0].assertIsNotEnabled()
-        ui.onAllNodesWithText("Học gói")[1].assertIsEnabled()
-        ui.onAllNodesWithText("Xóa gói")[0].performScrollTo().performClick()
+        packAction("video", enabled = true)
+        ui.onNode(hasScrollAction()).performScrollToNode(hasText("Sẵn sàng học offline"))
+        ui.onNodeWithText("Sẵn sàng học offline").assertIsDisplayed()
+        ui.onNode(hasScrollAction()).performScrollToNode(hasText("Gói hỏng hoặc thiếu file"))
+        ui.onNodeWithText("Gói hỏng hoặc thiếu file").assertIsDisplayed()
+        val audio = packAction("audio", enabled = false).fetchSemanticsNode().boundsInRoot
+        val deleteAudio = hasText("Xóa gói") and hasClickAction() and SemanticsMatcher("same row as audio action") {
+            val bounds = it.boundsInRoot
+            bounds.height > 0 && bounds.width > 0 && bounds.left >= audio.right &&
+                bounds.top < audio.bottom && bounds.bottom > audio.top
+        }
+        ui.onNode(deleteAudio).assertIsDisplayed().performTouchInput { click() }
         ui.onNodeWithText("Xóa gói, giữ nguyên sổ từ?").assertIsDisplayed()
         ui.onNodeWithText("Xóa").performClick()
         waitFor { runBlocking {db.forId(Sample.id).map{it.kind}==listOf("video")} }
