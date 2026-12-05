@@ -44,8 +44,13 @@ class VoiceLookupUiTest {
         val dao=StudyDb.get(ctx).dao()
         click("Học thử bài mẫu cục bộ");until{present("Bật chế độ Học")};click("Bật chế độ Học")
         val row=hasText("Can you pick up my ticket?") and hasClickAction()
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
-        ui.onNode(row).performClick()
+        // Anchor on the player's lazy list, not on an off-screen descendant of that list.
+        // Only query a single node after the synchronized semantics snapshot has found it.
+        val transcriptList=hasScrollToIndexAction()
+        until{ui.onAllNodes(transcriptList).fetchSemanticsNodes().size==1}
+        ui.onNode(transcriptList).performScrollToNode(row)
+        ui.onNode(row).assertIsDisplayed().performClick()
+        Log.i("OLT-F3","mode=$mode transcriptCueSelected=true")
         val pl=ui.runOnIdle{Playback.running.value!!.engine}
         until{ui.runOnIdle{pl.isPlaying && pl.currentPosition in 3040..4900}}
         val wasPlaying=mode=="network"
