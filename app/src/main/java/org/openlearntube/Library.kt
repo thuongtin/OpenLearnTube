@@ -1,8 +1,12 @@
 package org.openlearntube
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -13,9 +17,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -24,14 +33,82 @@ private fun Card.contextLabel():String {
     val seconds=start/1000
     return "$sentence\n$title · ${seconds/60}:" + "%02d".format(Locale.ROOT,seconds%60)
 }
-private data class PackValidation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
-private class PackChecks {
-    val validations=mutableMapOf<OfflinePack,PackValidation>()
-    private val revisions=mutableStateMapOf<OfflinePack,Int>()
-    fun revision(pack:OfflinePack)=revisions[pack] ?: 0
+internal class PackChecks(
+    private val scope:CoroutineScope,
+    private val stamp:suspend (OfflinePack)->List<PackFileStamp>,
+    private val read:suspend (OfflinePack,List<PackFileStamp>)->Boolean,
+) {
+    private class Validation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
+    private class Visit(var job:Job?=null)
+    private val lock=Any()
+    private val validations=mutableMapOf<OfflinePack,Validation>()
+    private val visits=mutableMapOf<OfflinePack,Visit>()
+    private val verdict=MutableStateFlow<Map<OfflinePack,Boolean>>(emptyMap())
+    val ready=verdict.asStateFlow()
+
+    // The Compose scope can resume on different workers. Serialize identity checks
+    // and map updates together; never wait for a stamp or digest while holding the lock.
+    fun setVisible(packs:Set<OfflinePack>) {
+        synchronized(lock) {
+            val removed=visits.keys-packs
+            for(pack in removed) visits.remove(pack)?.job?.cancel()
+            if(removed.isNotEmpty()) verdict.value=verdict.value-removed
+            for(pack in packs) if(pack !in visits) startLocked(pack)
+        }
+    }
+
     fun invalidate(pack:OfflinePack) {
-        validations.remove(pack)
-        revisions[pack]=revision(pack)+1
+        synchronized(lock) {
+            val visible=visits.remove(pack)
+            visible?.job?.cancel()
+            validations.remove(pack)?.result?.cancel()
+            verdict.value=verdict.value-pack
+            if(visible!=null) startLocked(pack)
+        }
+    }
+
+    fun close() {
+        synchronized(lock) {
+            visits.values.forEach { it.job?.cancel() }
+            visits.clear()
+            validations.values.forEach { it.result.cancel() }
+            validations.clear()
+            verdict.value=emptyMap()
+        }
+    }
+
+    private fun startLocked(pack:OfflinePack) {
+        val visit=Visit()
+        visits[pack]=visit
+        visit.job=scope.launch {
+            val fingerprint=try { withContext(Dispatchers.IO){stamp(pack)} }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){
+                synchronized(lock) {
+                    if(visits[pack]===visit) verdict.value=verdict.value+(pack to false)
+                }
+                return@launch
+            }
+            val check=synchronized(lock) {
+                if(visits[pack]!==visit) return@launch
+                val cached=validations[pack]
+                if(cached?.stamp==fingerprint) cached else {
+                    cached?.result?.cancel()
+                    // Keep the digest job for this stamp even if the row goes offscreen.
+                    val result=scope.async(Dispatchers.IO) {
+                        try { read(pack,fingerprint) }
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){false}
+                    }
+                    Validation(fingerprint,result).also { validations[pack]=it }
+                }
+            }
+            val valid=check.result.await()
+            synchronized(lock) {
+                if(visits[pack]===visit && validations[pack]===check)
+                    verdict.value=verdict.value+(pack to valid)
+            }
+        }
     }
 }
 
@@ -50,32 +127,33 @@ private class PackChecks {
             card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
         }
     }
-    // Rows are disposable; keep the in-flight check and its result for this Library visit.
+    val list=rememberLazyListState()
     val validationScope=rememberCoroutineScope()
-    val checks=remember(m,packs){PackChecks()}
+    val checks=remember(m,packs,validationScope){
+        PackChecks(validationScope,m.downloads::stamp) { pack,fingerprint ->
+            m.downloads.open(pack)
+            m.downloads.stamp(pack)==fingerprint
+        }
+    }
+    DisposableEffect(checks){onDispose(checks::close)}
+    val packsByKey=remember(packs){packs.associateBy { it.directory }}
+    // Read the immutable verdict snapshot in Library, outside lazy row composition.
+    val ready=checks.ready.collectAsState().value
+    LaunchedEffect(checks,list,packsByKey) {
+        snapshotFlow {
+            list.layoutInfo.visibleItemsInfo.mapNotNull { packsByKey[it.key] }.toSet()
+        }.collect(checks::setVisible)
+    }
     LaunchedEffect(m,checks) {
         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
     }
-    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    LazyColumn(state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
         item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
         item { Heading("Gói đã tải") }
         items(packs,key={it.directory}){ p->
-            val revision=checks.revision(p)
-            var valid by remember(p,checks,revision){mutableStateOf<Boolean?>(null)}
-            LaunchedEffect(p,checks,revision){
-                val stamp=withContext(Dispatchers.IO){m.downloads.stamp(p)}
-                val check=checks.validations[p]?.takeIf{it.stamp==stamp} ?: PackValidation(stamp,
-                    validationScope.async(Dispatchers.IO){
-                        try {
-                            m.downloads.open(p)
-                            m.downloads.stamp(p)==stamp
-                        } catch(e:CancellationException){throw e} catch(_:Exception){false}
-                    }
-                ).also{checks.validations[p]=it}
-                valid=check.result.await()
-            }
+            val valid=ready[p]
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
             Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
             Actions {
@@ -105,14 +183,16 @@ private class PackChecks {
 }
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    // Keep position for the same review across recreation, not for a different prompt.
+    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberScrollState()}
+    Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Ôn theo ngữ cảnh")
         if(c==null || r==null) {
             Text(if(cards.isEmpty())"Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên." else "Đã hết thẻ đến hạn.")
             Action("Tìm video"){m.page="search"};return@Column
         }
         var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
-        Text(c.cloze(),style=MaterialTheme.typography.h5)
+        Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=MaterialTheme.typography.h5)
         if(!flip) Action("Lật thẻ"){flip=true} else {
             Text(c.word());Text(c.gloss);Text(c.sentence);Action("Nghe lại đoạn gốc"){m.open(c.source,c.start,consent=false)}
             Actions {listOf("Quên" to 2,"Khó" to 3,"Nhớ" to 5).forEach {(label,q)->Action(label){m.work {m.dao.grade(c.id,r.revision,q)} } } }
@@ -128,11 +208,13 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     return if(others.size!=2) emptyList() else (others.map {it.gloss}+c.gloss).shuffled(kotlin.random.Random(c.id))
 }
 @Composable fun Quiz(m:Desk,cards:List<Card>) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    var i by rememberSaveable{mutableIntStateOf(0)}
+    val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
+    // The same card can be revisited as a new question after wrapping around.
+    val scroll=key(c?.id,i){rememberScrollState()}
+    Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Quiz từ sổ từ")
-        if(cards.isEmpty()) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.page="search"};return@Column}
-        var i by rememberSaveable{mutableIntStateOf(0)}
-        val c=cards[i.mod(cards.size)]
+        if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.page="search"};return@Column}
         key(c.id,i) {
             val choices=remember(c,cards){quizChoices(c,cards)}
             var meaningMode by rememberSaveable {mutableStateOf(false)}
@@ -154,12 +236,12 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                     Text("Chọn nghĩa của ${c.word()}",style=MaterialTheme.typography.h5)
                     choices.forEach{ Action(it){check(it==c.gloss)} }
                 } else {
-                    Text(c.cloze(),style=MaterialTheme.typography.h5)
+                    Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=MaterialTheme.typography.h5)
                     OutlinedTextField(typed,{typed=it},label={Text("Điền từ hoặc cụm")})
                     Action("Kiểm tra"){check(clozeAnswerMatches(typed,c.word()))}
                 }
                 Text(result);if(reveal){Text(c.sentence);Text(c.gloss)}
-                Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.open(c.source,c.start,consent=false)};Action("Câu tiếp"){i++} }
+                Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.playQuizSample(c)};Action("Câu tiếp"){i++} }
             }
         }
     }
@@ -167,10 +249,36 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
 @Composable fun Notices() {
     val ctx=LocalContext.current
     val notice=remember {ctx.assets.open("dictionary/NOTICE.md").bufferedReader().use{it.readText()}}
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    var unavailableLink by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openSource(url:String) {
+        unavailableLink=null
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
+        } catch (_:ActivityNotFoundException) {
+            unavailableLink=url
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Heading("Quyền riêng tư")
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         Heading("Giấy phép");Text("OpenLearnTube và NewPipeExtractor: GPL-3.0. AndroidX, Media3 và OkHttp: Apache-2.0. Bài mẫu tự tạo với Flite 2.2.")
-        Text("Bộ Anh-Việt giữ nguyên từ Enjoy, commit 7b3ae1d. Chỉ phân phối en-vi.sqlite.gz.");Text(notice)
+        Heading("Từ điển Anh-Việt")
+        Text("Chỉ đóng gói dữ liệu Anh-Việt từ Enjoy (7b3ae1d), theo CC BY-SA 4.0. Tệp en-vi.archive trong APK giữ nguyên nội dung của en-vi.sqlite.gz.")
+        Text("Nguồn văn bản: cộng tác viên Wiktionary tiếng Việt; trích xuất bằng Wiktextract/Kaikki. Enjoy đã lọc dữ liệu, chuẩn hóa và ghi riêng các sửa chữa biên tập. OpenLearnTube không sửa dữ liệu.")
+        Action("Mở nguồn Wiktionary tiếng Việt"){openSource("https://vi.wiktionary.org/")}
+        Action("Mở bộ dữ liệu Enjoy"){openSource("https://github.com/thuongtin/everyone-can-use-english/tree/7b3ae1dd6500ea8adee3f32c79b1d8708b8ace05/enjoy/dictionaries")}
+        unavailableLink?.let { link ->
+            Text("Thiết bị không có ứng dụng mở liên kết này. Bạn có thể sao chép địa chỉ:")
+            SelectionContainer { Text(link) }
+        }
+        Action(if(showLicense)"Ẩn toàn văn giấy phép" else "Đọc toàn văn CC BY-SA 4.0 offline"){showLicense=!showLicense}
+        if(showLicense) {
+            val license=remember {ctx.assets.open("dictionary/LICENSE-CC-BY-SA-4.0.txt").bufferedReader().use{it.readText()}}
+            Text(license)
+        }
+        Heading("Thông báo gốc từ Enjoy")
+        Text("Thông báo dưới đây mô tả cả hai bộ từ điển của Enjoy; OpenLearnTube chỉ kèm bộ Anh-Việt.")
+        Text(notice)
     }
 }

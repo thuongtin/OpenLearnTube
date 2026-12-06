@@ -1,8 +1,60 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G4/G2 trên bản ghép cục bộ 9545e06:** [Cửa sổ 320×480 dp, đúng APK đã cài](evidence/g4-integrated-compact-9545e06.md). Hai gói tải qua UI và học sau mở lạnh; quiz giữ lịch, lỗi mất file không xóa thẻ, 30 nghĩa đầu hiện không cuộn bảng (p95 211,026 ms). Đây không phải kết quả Pad hoặc CI.
+
+**G5, bước Android Lint:** [Đối chứng lỗi và hoàn tác](evidence/g5-android-lint-gate.md). Bản cục bộ `e846491` giảm 16 lỗi opt-in Media3 xuống 0, giữ nguyên 19 cảnh báo; chuẩn bị bắt buộc chạy lint trước khi xuất APK CI. Chưa chạy workflow này trên GitHub hoặc kiểm máy thật.
+
+**F1/G1, cuộn lời ở cỡ chữ 200%:** [Đối chứng giữ nhãn đệm cạnh trình phát](evidence/g1-buffering-transcript.md). Bản cục bộ `6242fa6` vẫn hiện trạng thái khi câu 50 đang ở vùng nhìn thấy; tiếp tục phát không kéo danh sách về đầu. Bộ `player-errors` đạt 8/8 trên AOSP API 36; không thay CI, Pad hay bài người học.
+
+**Bản ghép cục bộ 17f176a:** [Build sạch và đúng APK đã cài](evidence/local-bundle-17f176a.md). 27 unit test đạt, 1 live test chủ động bỏ qua; suite mặc định trên AOSP API 36 không GMS báo `OK (48 tests)`. Ca TLS lab cần CA riêng không có trong APK chuẩn, nên không tính đạt trên chính APK này. Không thay CI, Pad hoặc nghiệm thu người học.
+
+**F1/G1, phản hồi khi đệm:** [Đối chứng đỏ/xanh và hoàn tác](evidence/g1-buffering-status-rc78.md) cho thấy bản sửa cục bộ `bca4e8e` báo đúng BUFFERING, giữ ưu tiên lỗi HTTP 403 và đạt 7/7 ca `player-errors` trên AOSP API 36. Không đổi thời gian mở video, chưa vào PR #78 hoặc APK CI.
+
+**G1, trace live riêng trên AOSP:** [Stanford một Share](evidence/g1-live-startup-trace-rc78.md) đạt PLAYING sau 6.544 ms; resolve 4.121 ms, hai luồng HTTP 200, từ lần đọc đầu của luồng chậm hơn tới PLAYING 200 ms. Không tái hiện hoặc giải thích được lượt cũ khoảng 78 giây.
+
+**G1, thời gian mở video:** [Đối chứng TLS loopback](evidence/g1-startup-attribution-rc78.md) giữ body hình hoặc tiếng 2.600 ms đều giữ player BUFFERING; ca metadata audio ở cuối cần thêm byte range. Chưa xác định nguyên nhân lượt Stanford khoảng 78 giây.
+
+**Chuẩn bị nghiên cứu:** [Tiền kiểm Stanford](evidence/learner-stanford-preflight-rc78.md) nhận 244 đoạn EN thủ công, nguồn không quảng bá VI trong lượt đo. Chưa chọn bài song ngữ, chưa đo người học. [Tiền kiểm trên đúng APK CI](evidence/learner-stanford-en-only-rc78.md) tra được nghĩa VI, lưu đúng cụm và về đúng 35.559 ms sau mở lạnh với lời chỉ EN. Lượt mở ban đầu chờ nhiều; chưa khóa bài hoặc đo người học.
+
+**G2, phân định phụ đề TED:** [DOM kiểm TTML trước parser](evidence/g2-live-ttml-before-parser.md) khớp 476/476 khoảng với parser. VI ở hai mốc đầu đã sớm 8.496 ms trong đầu vào; không suy offset toàn bài hoặc đóng G2.
+
+[Tiền kiểm cụm cho nghiên cứu](evidence/learner-phrase-preflight-rc78.md) đạt lưu nghĩa riêng và quay từ thẻ Ôn về đúng cue trên AVD. Phụ đề VI ở cue này không cùng nghĩa với EN; chưa chốt bài thử song ngữ, chưa đo người học.
+
+**G5, log release từ payload F-Droid #78:** [Phiên ngoại tuyến qua mở lạnh](evidence/g5-rc78-fdroid-privacy.md) có 673 bản ghi đúng UID, đối chứng ở cả hai tiến trình và 0/7 dấu hiệu nội dung học. Chỉ tính cho AOSP API 36 ngoại tuyến.
+
+**G5, audio focus trên APK CI #78:** [Ba ca mất focus và hai lần tiếp tục lặp](evidence/g5-rc78-focus.md) đạt trên AOSP API 36 ngoại tuyến. Đây là trạng thái MediaSession, không phải phép đo loa hoặc Pad.
+
+**Cập nhật tại chỗ từ main lên #78:** [Đối chứng chữ ký và hai gói đã có](evidence/rc78-same-signer-upgrade.md). AVD API 36 giữ 8 snapshot bảng và hash gói khi cùng chữ ký; APK CI nguyên gốc khác chữ ký bị Android từ chối. Không áp kết quả này cho Pad.
+
+**YouTube live trên đúng APK #78:** [Một lượt TED xuyên suốt](evidence/rc78-exact-live-ted.md): 229 EN / 247 VI, nghe một lần đến 16.047 ms, tra-lưu-ôn và về đúng 13.960 ms trên AOSP. CI 13/13 sau retry riêng voice-lookup. Không đo âm thanh loa hay thao tác Pad.
+
+**Ứng viên PR #78:** [Biên bản APK CI khớp cây mã](evidence/rc78-exact-apk.md): 5/5 pha AOSP, hai gói qua UI, học khi mất mạng và 0 packet khi mạng bật, p95 235,994 ms trong một lượt AVD; F-Droid local đạt. CI lần đầu 12/13 và Devin bỏ qua; chưa nghiệm thu Pad hoặc người học.
+
+**G4, dừng tiến trình trên ứng viên tích hợp:** [Hồi quy patch chẩn đoán có ngữ cảnh](evidence/g4-readiness-context.md). Mốc dừng 8.192 byte; tự dọn khi mở lại, tải đúng hash, ba lần mở lạnh không mạng và dữ liệu học giữ nguyên trên AVD.
+
+**G4, bản ghép cục bộ:** [Cửa sổ thấp 1080 × 830 ở chữ 200% và gói hình/tiếng tách](evidence/g4-integrated-pin-transfer.md). Hủy ở cue 50, tải lại, học ngoại tuyến và từ chối gói mất tệp âm thanh đạt trên AVD. Không phải APK CI của PR #77 hoặc nghiệm thu Pad.
+
+**F5/G4, hủy tải sau khi rời bài:** [Đối chứng và hồi quy trên AOSP API 36](evidence/g4-cancel-across-navigation.md) sửa lỗi nút hủy biến mất ở Thư viện dù đang tải 8 KiB. Bản sửa giữ đúng tên gói ngay cả khi mở bài khác thiếu lời; hủy đóng kết nối, giữ gói/thẻ/lịch cũ, tải lại và học máy bay đạt. Pha hoàn tất không có nút hủy. Chưa thay kiểm Pad hay CI của ứng viên.
+
+**F5/G4, gói video ghép hai stream riêng:** [Ba lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
+
+**G5, release c6b0576:** [Phiên log offline trên AOSP](evidence/rc76-release-privacy.md) có 596 bản ghi đúng UID app, 3 đối chứng trình phát và không thấy 7 dấu hiệu nội dung học qua lưu/ôn, quiz và lọc Thư viện. Không tính cho các UID khác, thiết bị thật hay người học.
+
+**YouTube live, đúng APK CI c6b0576:** [Phiên TED trên AOSP API 36](evidence/rc76-exact-live-ted.md) nhận EN/VI, dừng câu +41 ms theo MediaSession, tra/lưu, chấm Nhớ và trở lại đúng 13.960 ms. Không tính nghiệm thu âm thanh trên Pad, YouTube cho ID khác hay với 5 người học.
+
+**Ứng viên PR #76, c6b0576:** [Biên bản APK CI khớp cây và bề mặt kiểm](evidence/rc76-exact-apk.md). CI 13/13; AOSP API 36 đạt 5/5 pha học offline, sau bật mạng vẫn 0 packet từ UID app, p95 AVD 227,624 ms. Build F-Droid unsigned đạt. Devin bỏ qua vì hết credits; chưa merge hoặc thay các gate Pad/người học.
+
+**G4, xác minh song song:** [Hồi quy và đối chứng AVD](evidence/g4-concurrent-pack-verdict.md) xác nhận và sửa lỗi mất kết quả khi hai gói đồng thời hoàn tất; tải gián đoạn, mở lạnh và học lại cả hai gói đạt trong lab ARM64. Không thay kiểm Pad hoặc dùng kết quả ARM64 tính đạt cho CI x86_64.
+
+**Bản ghép cục bộ 367b920:** [Biên bản G4/G5](evidence/rc-stacked-offline-367b920.md): AVD API 36 đạt hai gói học offline qua mở lạnh, quiz không đổi lịch, 0 packet UID app khi học gói dù mạng bật. Đây là APK cục bộ, chưa có CI/review; không thay Pad hoặc 5 người học. [Tìm và học từ YouTube trên cùng APK](evidence/g1-live-search-367b920.md): 20 kết quả, mở đúng ID ở hàng đầu, nghe/tra/lưu/ôn và về đúng 13.960 ms.
+
 **Snapshot 06/12/2026:** [APK CI khớp main af5b8ed](evidence/release-snapshot-af5b8ed.md) đạt 5/5 pha AOSP, gồm tải hai gói fixture qua UI và 30 lượt tra tới frame (p95 230,698 ms). F-Droid build không ký từ đúng main đạt. Không thay nghiệm thu Pad, phụ đề YouTube live hay nghiên cứu 5 người. [Snapshot trước đó: 213495e](evidence/release-snapshot-213495e.md).
 
 **YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429. [Lượt độc lập af5b8ed với eIho2S0ZahI](evidence/g1-live-captions-af5b8ed.md) cũng phát được media, nhưng đúng một request EN trả HTTP 429; không dùng bài mẫu thay kết quả live.
+
+**YouTube live, be28986:** [Lượt TED trên AVD](evidence/g1-live-captions-be28986.md) phát hình/tiếng qua Share, nhận 229 đoạn EN và 247 đoạn VI từ nguồn, không dùng cue lưu sẵn. Probe dừng sau khi chọn hàng lời vì chưa thấy “Nghe một lần”; chưa xác nhận nghe lại câu, tra/lưu, ôn và về đúng đoạn trên YouTube. [Ca xuyên suốt TED trên đúng APK](evidence/g1-live-study-be28986.md): phát một lần và dừng tại 16.070 ms (cue 13.960–16.046 ms), tra EN→VI, lưu đúng ngữ cảnh, chấm Nhớ và mở lại đúng 13.960 ms qua Thư viện. Đạt một ca YouTube live trên AVD, không thay phép khóa/phát dài, đo âm thanh trên Pad hoặc nghiên cứu 5 người.
+
+**F7: nghe mẫu từ quiz.** [AVD kiểm dừng theo câu lưu và giữ câu trả lời khi Back](evidence/f7-quiz-sample-cue.md), kể cả ca URL fixture trả 410 rồi lấy liên kết mới. [Ca đối chứng chờ Room phát thẻ](evidence/f7-quiz-hydration.md) vẫn dừng đúng biên sau khi lấy URL mới. Đây không phải nghe loa trên Pad hay thử với người học.
 
 **G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. [Mở lạnh đúng AVD và APK ngày tiếp theo](evidence/g6-real-calendar-avd.md) cũng đạt: thẻ đến hạn, quiz không đổi lịch, và thẻ ôn mở đúng câu. Chưa thử với người học. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
 

@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.room.withTransaction
 import kotlinx.coroutines.*
@@ -18,12 +20,16 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
     val hi get()=spans[last].range.last+1
     val term get()=cue.text.substring(lo,hi)
 }
+internal data class ActiveDownload(val title:String,val kind:String,val progress:Transfer)
+internal data class ResumeRequest(val id:String,val position:Long?,val sample:Line?=null)
+
 class Desk internal constructor(
     private val app:Application,
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val resolveSource:((String)->Video)? = null,
     private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
+    private val loadCaptions:suspend (Video)->Video = YoutubeSource::captions,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -82,13 +88,14 @@ class Desk internal constructor(
     var showVi by mutableStateOf(true)
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
-    var resumeAsk by mutableStateOf<Pair<String,Long?>?>(null)
+    internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
     var gloss by mutableStateOf(""); private set
     private var glossEdited=false
     fun editGloss(value:String) { glossEdited=true; gloss=value }
     var entries by mutableStateOf(emptyList<Entry>())
     var lookupBusy by mutableStateOf(false); private set
-    var transfer by mutableStateOf<Transfer?>(null)
+    internal var activeDownload by mutableStateOf<ActiveDownload?>(null); private set
+    val transfer:Transfer? get()=activeDownload?.progress
     private var transferJob:Job?=null
     private var loadJob:Job?=null
     private var loadGeneration=0L
@@ -104,7 +111,7 @@ class Desk internal constructor(
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
-    private fun load(retry:()->Unit,action:suspend (Long)->Unit) {
+    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,action:suspend (Long)->Unit) {
         val generation=++loadGeneration
         loadJob?.cancel(); this.retry=retry
         loadJob=viewModelScope.launch {
@@ -116,9 +123,15 @@ class Desk internal constructor(
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 if(generation!=loadGeneration)return@launch
+                // A provider denial ends this attempt, whether it was an initial load or a refresh.
+                if(e is SourceDenied) {
+                    if(refreshItem!=null)deniedRefresh=refreshItem
+                    this@Desk.retry=null
+                }
                 message=when {
-                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
+                    e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
+                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
                     e is ContentNotAvailableException -> "Video không khả dụng."
                     else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
                 }
@@ -129,6 +142,11 @@ class Desk internal constructor(
         }
     }
     var retry:(()->Unit)? by mutableStateOf(null); private set
+    private fun retireLoad() {
+        ++loadGeneration
+        loadJob?.cancel();loadJob=null
+        busy=false;retry=null
+    }
     internal fun receiveSharedText(text:String) {
         closeLookup()
         resumeAsk=null
@@ -140,28 +158,62 @@ class Desk internal constructor(
             open(id)
         } else {
             // Invalid input still supersedes the old request and its retry action.
-            ++loadGeneration
-            loadJob?.cancel(); loadJob=null
-            busy=false; retry=null
+            retireLoad()
             message="Liên kết chia sẻ không phải video YouTube."
         }
     }
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
+        // Hits belong to the submitted query, not to this screen across requests.
+        hits=emptyList()
         val id=YoutubeSource.id(text)
         if(id!=null) { open(id); return }
-        if(text.contains("://")) {message="Hãy dùng liên kết video YouTube."; return}
+        if(text.contains("://")) {
+            retireLoad()
+            message="Hãy dùng liên kết video YouTube."
+            return
+        }
         load(::search) {
             hits=withContext(Dispatchers.IO) { searchSource(text) }
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
-    fun confirmResume(id:String,at:Long?) {
-        resumeAsk=null
-        open(id,at,fresh=true,retainActiveCue=at!=null)
+    internal fun dismissResume(request:ResumeRequest) {
+        if(resumeAsk==request) resumeAsk=null
     }
-    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) {
-        load({open(id,at,p,consent,fresh,retainActiveCue)}) { generation ->
+    internal fun confirmResume(request:ResumeRequest) {
+        if(resumeAsk!=request)return
+        dismissResume(request)
+        openRequest(request.id,request.position,null,true,true,request.position!=null,null,request.sample)
+    }
+    fun playQuizSample(card:Card) {
+        val sample=Line(card.start,card.end,card.sentence)
+        openRequest(card.source,sample.start,null,false,false,false,null,sample)
+    }
+    // An explicit denial belongs to this expired item, not to subsequent independent opens.
+    private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
+    internal fun refreshDenied(item:MediaItem?)=item!=null && deniedRefresh===item
+
+    internal fun refreshFailedLink(expected:Video,error:PlaybackException) {
+        val service=player ?: return
+        val engine=service.engine
+        val item=engine.currentMediaItem ?: return
+        if(busy || service.source!==expected || engine.playerError!==error || refreshDenied(item) ||
+            !playerProblem(app,expected,error).canRefreshLink)return
+        val sample=service.quizSample
+        val position=engine.currentPosition.coerceAtLeast(0)
+        val resume=if(sample!=null && position !in sample.start until sample.end) sample.start else position
+        openRequest(expected.id,resume,null,true,true,false,item,sample)
+    }
+
+    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) =
+        openRequest(id,at,p,consent,fresh,retainActiveCue,null)
+
+    private fun openRequest(id:String,at:Long?,p:OfflinePack?,consent:Boolean,fresh:Boolean,
+        retainActiveCue:Boolean,refreshItem:MediaItem?,sample:Line?=null) {
+        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,sample)},refreshItem) { generation ->
+            if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
+                return@load
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
                 if(p!=null) openExplicitPack(p)
@@ -169,9 +221,9 @@ class Desk internal constructor(
                     try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
                 }
             }
-            if(local==null && id!=Sample.id && !consent) { resumeAsk=id to at; return@load }
+            if(local==null && id!=Sample.id && !consent) { resumeAsk=ResumeRequest(id,at,sample); return@load }
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
-                resumeAsk=id to at;return@load
+                resumeAsk=ResumeRequest(id,at,sample);return@load
             }
             // An explicit online confirmation may reuse this exact healthy stream. Keep the
             // confirmation itself: seeking can still cause Media3 to request a media range.
@@ -200,14 +252,15 @@ class Desk internal constructor(
             }
             service.withCheckpointBarrier {
                 val previous=service.source?.id
-                // A finished player does not supply a resume point; use the saved history instead.
                 val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
                 val saved=if(at==null && !canResumeLive) dao.lesson(id)?.position else null
                 currentCoroutineContext().ensureActive()
                 if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()))
                     throw IOException("Playback changed before open")
                 val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
-                val pos=at ?: livePosition?.takeIf { canResumeLive } ?: saved ?: 0
+                // The active player's EOF is newer than an in-range periodic history write.
+                val completed=at==null && previous==id && service.canReplayCompleted(id)
+                val pos=at ?: if(completed) 0 else livePosition?.takeIf { canResumeLive } ?: saved ?: 0
                 // Accept the switch once. A later share owns the route, but must not leave a
                 // committed resume point for media we did not switch to.
                 withContext(NonCancellable) {
@@ -222,13 +275,16 @@ class Desk internal constructor(
                             withContext(Dispatchers.Main.immediate) {
                                 if(Playback.running.value!==service || !retainedStillUsable())
                                     throw IOException("Playback changed before seek")
-                                service.continuous()
-                                service.engine.seekTo(pos.coerceAtLeast(0))
-                                service.engine.play()
+                                if(sample!=null) service.listenQuizSample(sample)
+                                else {
+                                    service.continuous()
+                                    service.engine.seekTo(pos.coerceAtLeast(0))
+                                    service.engine.play()
+                                }
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos)
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,sample=sample)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }
@@ -242,11 +298,21 @@ class Desk internal constructor(
         captionsFor=v; captionLoading=true
         work {
             try {
-                val ready=withContext(Dispatchers.IO){YoutubeSource.captions(v)}
+                val fetched=withContext(Dispatchers.IO){loadCaptions(v)}
+                if(player?.source!==v)return@work
+                // After a temporary limit, learn from previously stored cues for this exact
+                // source and track origin. This is a local read, not a new provider request.
+                val saved=mutableMapOf<String,Track>()
+                for(ref in v.pendingCaptions) {
+                    if(!ref.isUrl || ref.language !in fetched.rateLimitedCaptions)continue
+                    val live=when(ref.language) { "en"->fetched.en; "vi"->fetched.vi; else->continue }
+                    if(live==null) dao.savedTranscript(v.id,ref.language,ref.auto)?.let { saved[ref.language]=it }
+                }
+                val ready=fetched.copy(en=fetched.en ?: saved["en"],vi=fetched.vi ?: saved["vi"],savedCaptions=saved.keys.toSet())
                 if(player?.source!==v) return@work
                 // Publish only track data; do not replace the MediaSource, seek, or restart audio.
                 Playback.activeSource.value=ready
-                listOfNotNull(ready.en,ready.vi).forEach { dao.transcript(v.id,it) }
+                listOfNotNull(fetched.en,fetched.vi).forEach { dao.transcript(v.id,it) }
             } finally { if(captionsFor===v){captionsFor=null;captionLoading=false} }
         }
     }
@@ -296,19 +362,24 @@ class Desk internal constructor(
         }
     }
     fun download(kind:String) {
-        val v=video ?:return; if(transferJob?.isActive==true)return
+        val v=video ?:return; if(activeDownload!=null)return
+        if("en" in v.savedCaptions){ message="Bản lời EN đã lưu chỉ dùng để học phiên này."; return }
         if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
-        val vi=showVi; transfer=Transfer(0,null)
+        val vi=showVi && "vi" !in v.savedCaptions
+        val started=ActiveDownload(v.title,kind,Transfer(0,null))
+        activeDownload=started
         transferJob=viewModelScope.launch {
             try {
-                downloads.download(v,kind,vi) { t -> withContext(Dispatchers.Main) { transfer=t } }
+                downloads.download(v,kind,vi) { t ->
+                    withContext(Dispatchers.Main) { activeDownload=started.copy(progress=t) }
+                }
                 message="Gói đã tải và kiểm tra đủ thành phần."
             } catch(e:CancellationException) { message="Đã hủy tải."; throw e }
             catch(e:Exception) { message=if(e is IOException) "Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói." else e.message?.take(120) ?: "Gói chưa hoàn chỉnh." }
-            finally { transfer=null }
+            finally { activeDownload=null }
         }
     }
     fun cancelDownload() {
-        if(transfer?.finalizing!=true) transferJob?.cancel()
+        if(activeDownload?.progress?.finalizing==false) transferJob?.cancel()
     }
 }

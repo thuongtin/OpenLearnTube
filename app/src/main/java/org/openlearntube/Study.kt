@@ -73,3 +73,36 @@ internal fun normalizeStudyText(text:String):String =
 
 internal fun clozeAnswerMatches(answer:String,term:String):Boolean =
     normalizeStudyText(answer)==normalizeStudyText(term)
+
+
+// Keep combining marks with their letters so NFC-equivalent repetitions are full words.
+private val clozeTokens = Regex("""[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’\-][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*""")
+
+internal fun clozePrompt(sentence:String,lo:Int,hi:Int):String {
+    val selected=lo until hi
+    val words=clozeTokens.findAll(sentence).map { it.range }.toList()
+    val first=words.indexOfFirst { it.first==lo }
+    val last=words.indexOfFirst { it.last==selected.last }
+    // A historical or imported non-token span still gets the exact saved blank.
+    if(first<0 || last<first) return sentence.replaceRange(lo,hi,"[…]")
+    val target=normalizeStudyText(sentence.substring(lo,hi))
+    val offset=last-first
+    val hidden=mutableListOf<IntRange>()
+    for(i in 0 until words.size-offset) {
+        val range=words[i].first..words[i+offset].last
+        if(range!=selected && normalizeStudyText(sentence.substring(range))!=target) continue
+        val previous=hidden.lastOrNull()
+        if(previous!=null && range.first<=previous.last) {
+            hidden[hidden.lastIndex]=previous.first..range.last
+        } else hidden.add(range)
+    }
+    return buildString {
+        var from=0
+        for(range in hidden) {
+            append(sentence,from,range.first)
+            append("[…]")
+            from=range.last+1
+        }
+        append(sentence,from,sentence.length)
+    }
+}

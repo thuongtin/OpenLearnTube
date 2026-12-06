@@ -2,7 +2,9 @@ package org.openlearntube
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.*
+import androidx.media3.common.util.UnstableApi
 import androidx.compose.runtime.*
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
@@ -18,14 +20,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A denial from the media server is terminal, unlike an unavailable optional caption. */
+@OptIn(UnstableApi::class)
 internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
-    private fun denied(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
+    private fun terminalUrl(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
         generateSequence<Throwable>(info.exception){it.cause}.filterIsInstance<InvalidResponseCodeException>()
-            .any { SourceGate.http(it.responseCode)!=null }
+            // 410 ends attempts at this URL. The user can still retry or resolve a new URL.
+            .any { it.responseCode==410 || SourceGate.http(it.responseCode)!=null }
     override fun getRetryDelayMsFor(loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
-        if(denied(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+        if(terminalUrl(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
     override fun getFallbackSelectionFor(fallbackOptions:LoadErrorHandlingPolicy.FallbackOptions,loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
-        if(denied(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
+        if(terminalUrl(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
 }
 
 class Playback:MediaSessionService() {
@@ -37,7 +41,9 @@ class Playback:MediaSessionService() {
     val source:Video? get()=activeSource.value
     var segment by mutableStateOf<Line?>(null); private set
     var studied by mutableStateOf<Line?>(null); private set
+    internal var quizSample:Line?=null; private set
     private var loop=false
+    private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
     override fun onCreate() {
         super.onCreate()
@@ -55,9 +61,26 @@ class Playback:MediaSessionService() {
             }
             override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
                 if(reason==Player.DISCONTINUITY_REASON_SEEK) {
+                    historyResume=null
                     val cue=segment
                     if(cue==null || new.positionMs !in cue.start until cue.end) continuous()
                 }
+            }
+            override fun onEvents(player:Player,events:Player.Events) {
+                val (id,position)=historyResume ?:return
+                if(player.currentMediaItem?.mediaId!=id) { historyResume=null; return }
+                val timeline=player.currentTimeline
+                if(timeline.isEmpty)return
+                val window=timeline.getWindow(player.currentMediaItemIndex,Timeline.Window())
+                if(window.isPlaceholder || window.durationMs<=0) {
+                    if(player.isPlaying)historyResume=null
+                    return
+                }
+                // A persisted EOF is not a resumable position. Do this once, only when the
+                // new finite timeline confirms EOF, and leave the user's play/pause state alone.
+                historyResume=null
+                if(window.isSeekable && !window.isDynamic && !window.isLive && position>=window.durationMs)
+                    player.seekTo(0)
             }
             override fun onIsPlayingChanged(isPlaying:Boolean) {
                 if(isPlaying) {
@@ -90,21 +113,39 @@ class Playback:MediaSessionService() {
         try { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
         finally { checkpointGate.unlock() }
     }
-    fun open(video:Video,position:Long) {
+    internal fun canReplayCompleted(id:String):Boolean=engine.run {
+        playbackState==Player.STATE_ENDED && currentMediaItem?.mediaId==id &&
+            duration>0 && isCurrentMediaItemSeekable && !isCurrentMediaItemLive && !isCurrentMediaItemDynamic
+    }
+
+    @OptIn(UnstableApi::class)
+    fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,sample:Line?=null) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
         val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
         val src=if(video.split) MergingMediaSource(base,factory.createMediaSource(item(requireNotNull(video.audio)))) else base
         activeSource.value=video; continuous()
-        engine.setMediaSource(src,position.coerceAtLeast(0)); engine.prepare(); engine.play()
+        historyResume=null
+        engine.setMediaSource(src,position.coerceAtLeast(0))
+        if(resumeFromHistory && position>0)historyResume=video.id to position
+        if(sample!=null) configureSegment(sample,false,quiz=true)
+        engine.prepare(); engine.play()
     }
     private fun finishSegment() {
         val cue=segment ?:return
         if(loop){ engine.seekTo(cue.start);engine.play() }
-        else { engine.pause();segment=null;studied=cue }
+        else { engine.pause();segment=null;studied=cue;quizSample=null }
     }
-    fun listen(cue:Line,repeat:Boolean) { studied=cue;segment=cue; loop=repeat; engine.seekTo(cue.start); engine.play() }
-    fun continuous() { segment=null;studied=null }
+    private fun configureSegment(cue:Line,repeat:Boolean,quiz:Boolean) {
+        studied=cue; segment=cue; loop=repeat; quizSample=cue.takeIf { quiz }
+    }
+    private fun startSegment(cue:Line,repeat:Boolean,quiz:Boolean) {
+        configureSegment(cue,repeat,quiz)
+        engine.seekTo(cue.start); engine.play()
+    }
+    internal fun listenQuizSample(cue:Line) = startSegment(cue,false,true)
+    fun listen(cue:Line,repeat:Boolean) = startSegment(cue,repeat,false)
+    fun continuous() { segment=null;studied=null;quizSample=null }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
     override fun onDestroy() { running.value=null; activeSource.value=null; scope.cancel(); session.release(); engine.release(); super.onDestroy() }
 }

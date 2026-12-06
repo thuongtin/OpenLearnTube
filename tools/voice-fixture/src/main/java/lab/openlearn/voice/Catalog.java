@@ -36,6 +36,7 @@ public final class Catalog extends TextToSpeechService {
     }
     @Override public synchronized List<Voice> onGetVoices(){
         String m=mode();
+        if(!m.equals(announced))Log.i("OLT-F3-Voice","catalogRequested="+m);
         // Hold catalog enumeration, not Android's initialization task or the UI thread.
         if("local".equals(m)){
             File gate=new File(getFilesDir(),"initializing");
@@ -48,8 +49,16 @@ public final class Catalog extends TextToSpeechService {
             } catch(IOException e){throw new IllegalStateException(e);}
             finally{active.delete();}
         }
-        if(!m.equals(announced)){Log.i("OLT-F3-Voice","catalog="+m);announced=m;}
-        return voices(m);
+        List<Voice> result=voices(m);
+        if(!m.equals(announced)){
+            int localEnglish=0;
+            for(Voice v: result) if("en".equals(v.getLocale().getLanguage()) &&
+                !v.isNetworkConnectionRequired() &&
+                !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) localEnglish++;
+            Log.i("OLT-F3-Voice","catalog="+m+" localEnglish="+localEnglish);
+            announced=m;
+        }
+        return result;
     }
     @Override protected String[] onGetLanguage(){return new String[]{"fra","FRA",""};}
     @Override protected int onIsLanguageAvailable(String l,String c,String v){

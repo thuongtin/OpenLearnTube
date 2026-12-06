@@ -1,0 +1,166 @@
+diff --git a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
+index 1816c9b..7dabbd8 100644
+--- a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
++++ b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
+@@ -426,10 +426,18 @@ class PartialTransferUiTest {
+         assertTrue(packs.all{it.source==Sample.id})
+         val list=ui.onNode(hasScrollAction())
+         fun readyPack(kind:String):SemanticsNodeInteraction {
+             val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
++            fun traceRow(stage:String) {
++                val nodes=ui.onAllNodes(open).fetchSemanticsNodes()
++                val enabled=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
++                val bounds=nodes.joinToString(","){it.boundsInRoot.toString()}.ifEmpty{"none"}
++                val displayed=nodes.size==1 && ui.onNode(open).isDisplayed()
++                Log.i("OLT-PackReady","stage=$stage kind=$kind matches=${nodes.size} enabled=$enabled displayed=$displayed bounds=$bounds")
++            }
+             // A lazy viewport need not show or compose both packs at once.
+             list.performScrollToNode(open)
++            traceRow("after-scroll")
+             try {
+                 until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
+             } catch (timeout: ComposeTimeoutException) {
+                 val matching=ui.onAllNodes(open).fetchSemanticsNodes().size
+@@ -438,12 +446,14 @@ class PartialTransferUiTest {
+                 // Diagnose the selected row after timeout, without steering validation or scrolling.
+                 val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
+                 val validation=runBlocking(Dispatchers.IO) { runCatching { desk.downloads.open(pack) } }
+                 val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
++                traceRow("timeout")
+                 throw AssertionError("Offline pack $kind not enabled: matching=$matching enabled=$enabled " +
+                     "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")} " +
+                     "onDisk=$reason",timeout)
+             }
++            traceRow("ready")
+             return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {log("offlinePack=$kind readyAction=true")}
+         }
+         readyPack("video")
+         readyPack("audio").performClick()
+diff --git a/app/src/main/java/org/openlearntube/Library.kt b/app/src/main/java/org/openlearntube/Library.kt
+index bcd2395..7be1138 100644
+--- a/app/src/main/java/org/openlearntube/Library.kt
++++ b/app/src/main/java/org/openlearntube/Library.kt
+@@ -1,7 +1,8 @@
+ package org.openlearntube
+
+ import android.content.ActivityNotFoundException
++import android.util.Log
+ import android.content.Intent
+ import android.net.Uri
+ import androidx.compose.foundation.layout.*
+ import androidx.compose.foundation.lazy.*
+@@ -44,22 +45,30 @@ internal class PackChecks(
+     private val validations=mutableMapOf<OfflinePack,Validation>()
+     private val visits=mutableMapOf<OfflinePack,Visit>()
+     private val verdict=MutableStateFlow<Map<OfflinePack,Boolean>>(emptyMap())
+     val ready=verdict.asStateFlow()
++    private fun trace(state:String) {
++        Log.i("OLT-PackReady","owner=${System.identityHashCode(this)} $state")
++    }
+
+     // The Compose scope can resume on different workers. Serialize identity checks
+     // and map updates together; never wait for a stamp or digest while holding the lock.
+     fun setVisible(packs:Set<OfflinePack>) {
+         synchronized(lock) {
+             val removed=visits.keys-packs
+-            for(pack in removed) visits.remove(pack)?.job?.cancel()
++            trace("visible=${packs.map{it.kind}.sorted().joinToString(",").ifEmpty{"none"}}")
++            for(pack in removed) {
++                trace("kind=${pack.kind} event=viewport-exit")
++                visits.remove(pack)?.job?.cancel()
++            }
+             if(removed.isNotEmpty()) verdict.value=verdict.value-removed
+             for(pack in packs) if(pack !in visits) startLocked(pack)
+         }
+     }
+
+     fun invalidate(pack:OfflinePack) {
+         synchronized(lock) {
++            trace("kind=${pack.kind} event=invalidate")
+             val visible=visits.remove(pack)
+             visible?.job?.cancel()
+             validations.remove(pack)?.result?.cancel()
+             verdict.value=verdict.value-pack
+@@ -68,8 +77,9 @@ internal class PackChecks(
+     }
+
+     fun close() {
+         synchronized(lock) {
++            trace("event=owner-close")
+             visits.values.forEach { it.job?.cancel() }
+             visits.clear()
+             validations.values.forEach { it.result.cancel() }
+             validations.clear()
+@@ -80,34 +90,47 @@ internal class PackChecks(
+     private fun startLocked(pack:OfflinePack) {
+         val visit=Visit()
+         visits[pack]=visit
+         visit.job=scope.launch {
++            trace("kind=${pack.kind} event=stamp-start")
+             val fingerprint=try { withContext(Dispatchers.IO){stamp(pack)} }
+             catch(e:CancellationException){throw e}
+-            catch(_:Exception){
++            catch(e:Exception){
++                trace("kind=${pack.kind} event=stamp-error type=${e.javaClass.simpleName}")
+                 synchronized(lock) {
+                     if(visits[pack]===visit) verdict.value=verdict.value+(pack to false)
+                 }
+                 return@launch
+             }
+             val check=synchronized(lock) {
+-                if(visits[pack]!==visit) return@launch
++                val current=visits[pack]===visit
++                trace("kind=${pack.kind} event=stamp-end current=$current")
++                if(!current) return@launch
+                 val cached=validations[pack]
++                trace("kind=${pack.kind} event=await-check cached=${cached?.stamp==fingerprint}")
+                 if(cached?.stamp==fingerprint) cached else {
+                     cached?.result?.cancel()
+                     // Keep the digest job for this stamp even if the row goes offscreen.
+                     val result=scope.async(Dispatchers.IO) {
+-                        try { read(pack,fingerprint) }
+-                        catch(e:CancellationException){throw e}
+-                        catch(_:Exception){false}
++                        trace("kind=${pack.kind} event=read-start")
++                        try {
++                            read(pack,fingerprint).also { trace("kind=${pack.kind} event=read-end valid=$it") }
++                        } catch(e:CancellationException){
++                            trace("kind=${pack.kind} event=read-cancel")
++                            throw e
++                        } catch(e:Exception){
++                            trace("kind=${pack.kind} event=read-error type=${e.javaClass.simpleName}")
++                            false
++                        }
+                     }
+                     Validation(fingerprint,result).also { validations[pack]=it }
+                 }
+             }
+             val valid=check.result.await()
+             synchronized(lock) {
+-                if(visits[pack]===visit && validations[pack]===check)
+-                    verdict.value=verdict.value+(pack to valid)
++                val publish=visits[pack]===visit && validations[pack]===check
++                if(publish) verdict.value=verdict.value+(pack to valid)
++                trace("kind=${pack.kind} event=verdict valid=$valid published=$publish")
+             }
+         }
+     }
+ }
+@@ -141,9 +164,16 @@ internal class PackChecks(
+     val ready=checks.ready.collectAsState().value
+     LaunchedEffect(checks,list,packsByKey) {
+         snapshotFlow {
+             list.layoutInfo.visibleItemsInfo.mapNotNull { packsByKey[it.key] }.toSet()
+-        }.collect(checks::setVisible)
++        }.collect { visible ->
++            val layout=list.layoutInfo
++            val spans=layout.visibleItemsInfo.mapNotNull { item ->
++                packsByKey[item.key]?.let { pack -> "${pack.kind}:${item.offset}+${item.size}" }
++            }.joinToString(",").ifEmpty { "none" }
++            Log.i("OLT-PackReady","stage=layout owner=${System.identityHashCode(checks)} start=${layout.viewportStartOffset} end=${layout.viewportEndOffset} spans=$spans")
++            checks.setVisible(visible)
++        }
+     }
+     LaunchedEffect(m,checks) {
+         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
+     }

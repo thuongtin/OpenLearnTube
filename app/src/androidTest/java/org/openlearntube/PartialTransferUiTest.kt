@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -42,6 +43,10 @@ class PartialTransferUiTest {
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
+        if(!node.isDisplayed())node.performScrollTo()
+        node.assertIsDisplayed()
+    }
     private fun nav(t:String)=ui.onNode(hasText(t) and hasClickAction()).performClick()
     private fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
     private fun rows()=runBlocking{db.packs().first()}
@@ -63,10 +68,20 @@ class PartialTransferUiTest {
         assertTrue(rows().isEmpty());assertTrue(runBlocking{db.cards().first().isEmpty()})
         localSample();click("Tải video có tiếng");until{rows().size==1}
         click("Bật chế độ Học")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian")))
-            .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
-        ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
-        until{present("ticket")};click("ticket")
+        val watch=ui.onNode(hasScrollToIndexAction())
+        val cue=hasText("Can you pick up my ticket?") and hasClickAction()
+        watch.performScrollToNode(cue)
+        ui.onNode(cue).assertIsDisplayed().performClick()
+        // The saved-card seed uses the actual cue and UI. Hold within that cue so
+        // a compact viewport can scroll to the token before the cue ends.
+        until{ui.runOnIdle{
+            val player=Playback.running.value!!.engine
+            (player.currentPosition in 3050L..5600L).also { if(it)player.pause() }
+        }}
+        val ticket=hasText("ticket") and hasClickAction()
+        watch.performScrollToIndex(0)
+        watch.performScrollToNode(ticket)
+        ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         click("Lưu từ và câu");until{runBlocking{db.cards().first().size==1}}
     }
@@ -85,7 +100,7 @@ class PartialTransferUiTest {
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
                 ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer?.bytes==PartialTlsOrigin.PREFIX.toLong()}
         }
-        ui.onNodeWithText("Đang tải: 8 KiB",substring=true).performScrollTo().assertIsDisplayed()
+        assertVisibleOrScroll(ui.onNodeWithText("Đang tải: 8 KiB",substring=true))
         assertTrue(rows().none{it.kind=="audio"})
         log("$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
         return ex
@@ -98,11 +113,14 @@ class PartialTransferUiTest {
     }
     private fun libraryOnlyVideo(){
         nav("Thư viện")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-        until{present("Sẵn sàng học offline")}
-        ui.onNodeWithText("$title · video có tiếng").assertExists()
+        val library=ui.onNode(hasScrollToIndexAction())
+        val readyPack=hasTestTag("offline-pack-open-video-${Sample.id}")
+        library.performScrollToNode(readyPack)
+        until{ui.onAllNodes(readyPack and isEnabled()).fetchSemanticsNodes().size==1}
+        ui.onNode(readyPack).assertIsDisplayed().assertIsEnabled()
+        library.performScrollToNode(hasText("$title · video có tiếng"))
+        ui.onNodeWithText("$title · video có tiếng").assertIsDisplayed()
         ui.onNodeWithText("$title · âm thanh").assertDoesNotExist()
-        ui.onAllNodesWithText("Học gói").assertCountEquals(1)
         assertEquals(listOf("video"),rows().map{it.kind});unchanged()
     }
     private fun origin(port:Int)=PartialTlsOrigin(ctx,ctx.assets.open("sample/audio.m4a").use{it.readBytes()},port)
@@ -131,7 +149,7 @@ class PartialTransferUiTest {
             val p=runBlocking{repo.download(remote,"video",true){}}
             assertTrue(complete.done.await(3,TimeUnit.SECONDS));server.healthy()
             assertEquals(sha(media),sha(File(File(root,p.directory),"video").readBytes()))
-            assertNotNull(repo.open(p).vi)
+            assertNotNull(runBlocking(Dispatchers.IO) { repo.open(p).vi })
             assertEquals(saved,snapshot())
             assertEquals(2,server.requests.get())
             log("chunked completeBytes=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2")
@@ -176,7 +194,7 @@ class PartialTransferUiTest {
             val pack=runBlocking{repo.download(remote,"audio",true){}}
             assertTrue(full.done.await(3,TimeUnit.SECONDS));server.healthy()
             assertEquals(sha(media),sha(File(File(root,pack.directory),"audio").readBytes()))
-            assertNotNull(repo.open(pack).vi)
+            assertNotNull(runBlocking(Dispatchers.IO) { repo.open(pack).vi })
             assertEquals(saved,snapshot())
             assertEquals(1,Settings.Global.getInt(ctx.contentResolver,Settings.Global.AIRPLANE_MODE_ON))
             val open=hasTestTag("offline-pack-open-audio-"+source.id)
@@ -214,8 +232,45 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use {s->
             attach(s);val ex=startPartial(s,PartialTlsOrigin.Mode.CANCEL)
+            val attribution="Gói đang tải: $title · âm thanh"
+            val cancel=hasText("Hủy tải") and hasClickAction()
+            nav("Thư viện")
+            val libraryCanCancel=ui.onAllNodes(cancel).fetchSemanticsNodes().size==1
+            log("whileOnLibrary cancelAvailable=$libraryCanCancel stagedBytes=8192")
+            assertTrue("Library must allow cancellation of the existing download",libraryCanCancel)
+            ui.onNodeWithText(attribution).assertIsDisplayed()
+            ui.onNodeWithText("Đang tải: 8 KiB",substring=true).assertIsDisplayed()
+            nav("Hôm nay");click("Về trình phát")
+            ui.runOnIdle {
+                // Change only current playback to a different bundled fixture without captions.
+                val other=Sample.read(ctx).copy(id="g4_other_01",title="Different lesson",en=null,vi=null)
+                Playback.running.value!!.open(other,0)
+            }
+            until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_other_01"}}
+            assertVisibleOrScroll(ui.onNodeWithText(attribution))
+            assertVisibleOrScroll(ui.onNode(cancel))
+            log("whileOnOtherLesson captionless=true cancelAvailable=true originalOwner=true stagedBytes=8192")
+            ui.runOnIdle {
+                // A separate lesson has a long transcript; only local media is played.
+                val sample=Sample.read(ctx)
+                val transcript=checkNotNull(sample.en).copy(lines=List(60){ i->
+                    Line(i*120L,(i+1)*120L,"Transcript fixture cue ${i+1}")
+                })
+                Playback.running.value!!.open(sample.copy(id="g4_long_text",title="Transcript fixture",
+                    en=transcript,vi=null),0)
+            }
+            until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_long_text"}}
+            if(present("Bật chế độ Học"))click("Bật chế độ Học")
+            val transcript=ui.onNode(hasScrollToIndexAction())
+            transcript.performScrollToIndex(50)
+            ui.onNodeWithText("Transcript fixture cue 50").assertIsDisplayed()
+            val shown=ui.onAllNodes(cancel).fetchSemanticsNodes().any { it.boundsInRoot.height>0 }
+            log("deepTranscript cue=50 visible=true cancelVisible=$shown stagedBytes=${parts().single().resolve("audio").length()}")
+            assertTrue("Cancel must stay in reach after scrolling the transcript",shown)
+            ui.onNodeWithText(attribution).assertIsDisplayed()
+            val cancelNode=ui.onNode(cancel).assertIsDisplayed()
             val started=android.os.SystemClock.elapsedRealtime()
-            click("Hủy tải")
+            cancelNode.performTouchInput { click() }
             until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer==null}}
             val result=when {
                 present("Đã hủy tải.")->"cancelled"
@@ -228,9 +283,15 @@ class PartialTransferUiTest {
             assertTrue("server did not observe client disconnect",ex.done.await(3,TimeUnit.SECONDS))
             s.healthy();assertTrue(ex.peerClosed);libraryOnlyVideo()
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
-            nav("Hôm nay");click("Về trình phát")
+            nav("Hôm nay");click("Về trình phát");attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            val retry=hasText("Tải chỉ âm thanh") and hasClickAction()
+            // Watch may have retained the deep transcript scroll position.
+            val viewport=ui.onNode(hasScrollToIndexAction())
+            viewport.performScrollToIndex(0)
+            viewport.performScrollToNode(retry)
+            ui.onNode(retry).assertIsDisplayed().performClick()
+            until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy();assertEquals(2,s.requests.get())
             val p=rows().single{it.kind=="audio"}
             val f=File(File(root,p.directory),"audio")
@@ -376,7 +437,7 @@ class PartialTransferUiTest {
                 val pack=packs.single { it.kind==kind }
                 // Diagnose the selected row after timeout, without steering validation or scrolling.
                 val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-                val validation=runCatching { desk.downloads.open(pack) }
+                val validation=runBlocking(Dispatchers.IO) { runCatching { desk.downloads.open(pack) } }
                 val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
                 throw AssertionError("Offline pack $kind not enabled: matching=$matching enabled=$enabled " +
                     "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")} " +

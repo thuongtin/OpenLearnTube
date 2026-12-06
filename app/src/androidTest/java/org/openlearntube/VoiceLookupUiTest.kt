@@ -36,6 +36,21 @@ class VoiceLookupUiTest {
         val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use{it.readText().trim()}
     }
+    private fun awaitVoiceLabel(mode:String,expected:String){
+        try { until{present(expected)} }
+        catch(e:ComposeTimeoutException){
+            // Static UI labels and allowlisted fixture values only, not semantics dumps.
+            val configured=shell("run-as lab.openlearn.voice cat files/mode")
+                .takeIf{it in listOf("none","network","local")}?:"unavailable"
+            val pending=present("Đang kiểm tra giọng EN cục bộ…")
+            val missing=present("Thiếu giọng EN cục bộ")
+            val local=present("Đọc bằng giọng EN")
+            val panel=present("Đóng bảng tra")
+            val receipt="mode=$mode fixture=$configured panel=$panel pending=$pending missing=$missing local=$local"
+            Log.i("OLT-F3","voiceLabelTimeout $receipt")
+            throw AssertionError("Expected voice label not seen: $receipt",e)
+        }
+    }
     @Test fun lookup(){
         val mode=InstrumentationRegistry.getArguments().getString("f3Voice")!!
         val ctx=ui.activity.applicationContext
@@ -105,10 +120,10 @@ class VoiceLookupUiTest {
             } finally {
                 shell("run-as lab.openlearn.voice rm -f files/initializing")
             }
-            until{present("Đọc bằng giọng EN")};ui.onNodeWithText("Đọc bằng giọng EN").assertIsEnabled()
+            awaitVoiceLabel(mode,"Đọc bằng giọng EN");ui.onNodeWithText("Đọc bằng giọng EN").assertIsEnabled()
             click("Đọc bằng giọng EN")
         }else{
-            until{present("Thiếu giọng EN cục bộ")}
+            awaitVoiceLabel(mode,"Thiếu giọng EN cục bộ")
             val disabled=ui.onNodeWithText("Thiếu giọng EN cục bộ")
             disabled.performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             disabled.performTouchInput{click()}

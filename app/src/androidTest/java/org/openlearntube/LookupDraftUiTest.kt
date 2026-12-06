@@ -1,10 +1,16 @@
 package org.openlearntube
 
 import android.app.Application
+import android.os.Build
 import android.util.Log
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.viewModelScope
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +24,35 @@ import org.junit.Test
 
 class LookupDraftUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    private val phraseTarget=hasText("Thêm từ trước") and hasClickAction()
+    private val lookupViewport=hasScrollAction() and hasAnyAncestor(isDialog())
+
+    private fun phraseViewportReceipt(stage:String,initial:Rect?,fallback:Boolean):String {
+        val target=ui.onAllNodes(phraseTarget).fetchSemanticsNodes()
+        val scroll=ui.onAllNodes(lookupViewport).fetchSemanticsNodes()
+        val dialog=ui.onAllNodes(isDialog(),useUnmergedTree=true).fetchSemanticsNodes()
+        val targetBounds=target.singleOrNull()?.boundsInRoot
+        val scrollBounds=scroll.singleOrNull()?.boundsInRoot
+        val axis=scroll.singleOrNull()?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+        val editorFocused=ui.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+            .fetchSemanticsNodes().singleOrNull()?.config?.getOrNull(SemanticsProperties.Focused)
+        val shown=target.size==1 && ui.onNode(phraseTarget).isDisplayed()
+        val offset=ui.runOnIdle { axis?.value?.invoke() }
+        val maxOffset=ui.runOnIdle { axis?.maxValue?.invoke() }
+        val device=ui.runOnIdle {
+            val activity=ui.activity
+            val cfg=activity.resources.configuration
+            // Insets here belong to the Activity, not to the separate Compose dialog window.
+            val ime=ViewCompat.getRootWindowInsets(activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime())
+            "dp=${cfg.screenWidthDp}x${cfg.screenHeightDp} font=${cfg.fontScale} activityIme=$ime"
+        }
+        return "phraseViewport stage=$stage api=${Build.VERSION.SDK_INT} $device fallback=$fallback " +
+            "initial=$initial targetCount=${target.size} targetBounds=$targetBounds displayed=$shown " +
+            "viewportCount=${scroll.size} viewportBounds=$scrollBounds scroll=$offset/$maxOffset " +
+            "dialogCount=${dialog.size} dialogBounds=${dialog.singleOrNull()?.boundsInRoot} editorFocused=$editorFocused"
+    }
 
     @Test fun dictionaryResultDoesNotReplaceMeaningEditedWhileWaiting() {
         val ticket=CompletableDeferred<List<Entry>>()
@@ -97,24 +132,40 @@ class LookupDraftUiTest {
             ui.waitUntil(5000) { ui.runOnIdle { !desk.lookupBusy && desk.entries.size==1 } }
             assertEquals("An arriving dictionary result must preserve the user's draft","vé của mình",ui.runOnIdle { desk.gloss })
             field.assertTextContains("vé của mình")
-            val extend=ui.onNode(hasText("Thêm từ trước") and hasClickAction())
-            extend.performScrollTo().assertIsEnabled()
-            val initialBounds=extend.fetchSemanticsNode().boundsInRoot
-            if(initialBounds.width<=0f || initialBounds.height<=0f) {
-                // Scroll-to can report success for an empty clipped rectangle. Scroll the
-                // dialog back toward the phrase controls, which precede the meaning editor.
-                Log.i("OLT-LookupDraft","extendEmptyBounds=$initialBounds; swipe toward phrase controls")
-                ui.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
-                    .assertIsDisplayed().performTouchInput { swipeDown() }
-                extend.performScrollTo()
+            val extend=ui.onNode(phraseTarget)
+            var phraseStage="scroll"
+            var initialBounds:Rect?=null
+            var fallback=false
+            try {
+                extend.performScrollTo().assertIsEnabled()
+                val initial=extend.fetchSemanticsNode().boundsInRoot
+                initialBounds=initial
+                if(initial.width<=0f || initial.height<=0f) {
+                    // Scroll-to can report success for an empty clipped rectangle. Scroll the
+                    // dialog back toward the phrase controls, which precede the meaning editor.
+                    phraseStage="fallback-swipe"
+                    fallback=true
+                    Log.i("OLT-LookupDraft","extendEmptyBounds=$initial; swipe toward phrase controls")
+                    ui.onNode(lookupViewport).assertIsDisplayed().performTouchInput { swipeDown() }
+                    extend.performScrollTo()
+                }
+                phraseStage="visibility"
+                extend.assertIsDisplayed().assertIsEnabled()
+                val visibleBounds=extend.fetchSemanticsNode().boundsInRoot
+                assertTrue("Phrase control needs a non-empty touch target, got $visibleBounds",
+                    visibleBounds.width>0f && visibleBounds.height>0f)
+                Log.i("OLT-LookupDraft","extendBounds=$visibleBounds")
+                phraseStage="touch"
+                extend.performTouchInput { click(center) }
+                phraseStage="after-touch"
+                awaitPendingLookup("phrase")
+            } catch(e:AssertionError) {
+                // Record fixture geometry and booleans only. Never dump the editor contents.
+                val receipt=runCatching { phraseViewportReceipt(phraseStage,initialBounds,fallback) }
+                    .getOrElse { "phraseViewport stage=$phraseStage receiptUnavailable=${it.javaClass.simpleName}" }
+                Log.i("OLT-LookupDraft",receipt)
+                throw AssertionError(receipt,e)
             }
-            extend.assertIsDisplayed().assertIsEnabled()
-            val visibleBounds=extend.fetchSemanticsNode().boundsInRoot
-            assertTrue("Phrase control needs a non-empty touch target, got $visibleBounds",
-                visibleBounds.width>0f && visibleBounds.height>0f)
-            Log.i("OLT-LookupDraft","extendBounds=$visibleBounds")
-            extend.performTouchInput { click(center) }
-            awaitPendingLookup("phrase")
             field.performScrollTo().performTextReplacement("temporary")
             field.performTextReplacement("")
             phrase.complete(listOf(Entry("Vé của tôi.","","","")))

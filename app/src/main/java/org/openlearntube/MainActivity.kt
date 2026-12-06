@@ -57,6 +57,10 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                // Keep the running transfer outside every scrollable destination.
+                m.activeDownload?.let { download ->
+                    Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
+                }
                 if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
                     Text(m.message,Modifier.weight(1f)); m.retry?.let { TextButton(onClick=it) {Text("Thử lại")} }
                     TextButton(onClick={m.message=""}){Text("Đóng")}
@@ -88,7 +92,12 @@ class MainActivity:ComponentActivity() {
                     }
                 } }
             }
-            m.resumeAsk?.let { (id,at)-> AlertDialog(onDismissRequest={m.resumeAsk=null},title={Text("Mở nguồn trực tuyến?")},text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},confirmButton={Action("Mở YouTube"){m.confirmResume(id,at)}},dismissButton={Action("Ở lại"){m.resumeAsk=null}}) }
+            m.resumeAsk?.let { request ->
+                AlertDialog(onDismissRequest={m.dismissResume(request)},title={Text("Mở nguồn trực tuyến?")},
+                    text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},
+                    confirmButton={Action("Mở YouTube"){m.confirmResume(request)}},
+                    dismissButton={Action("Ở lại"){m.dismissResume(request)}})
+            }
         }
     }
 }

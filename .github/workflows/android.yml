@@ -12,6 +12,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: python3 tools/test-study-restore.py
       - run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
+      - run: ./gradlew :app:lintDebug
       - run: cd app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -86,4 +87,4 @@ jobs:
           arch: x86_64
           target: google_apis
           avd-name: olt-g4-ci
-          script: OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}
+          script: OLT_G4_READINESS_TRACE=${{ matrix.scenario == 'process-loss' && '1' || '0' }} OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}

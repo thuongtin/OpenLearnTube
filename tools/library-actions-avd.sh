@@ -25,6 +25,23 @@ grep -Fxq 'OK (1 test)' <<<"$viewport"
 a logcat -d -s 'OLT-PackViewport:I' '*:S'
 guard
 a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
+# Separate caption-fixture case. Reset this owned AVD app before the cold-persistence suite.
+guard
+captions=$(a shell am instrument -w -e g4CaptionManifest true -e class org.openlearntube.PackCaptionManifestUiTest   "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$captions"
+a logcat -d -s 'OLT-PackCaptions:I' '*:S'
+grep -Fxq 'OK (3 tests)' <<<"$captions"
+guard
+a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
+# The digest probe owns its one sparse MP4 and removes it before returning.
+guard
+digest=$(a shell am instrument -w -e oltDigest 1 -e class org.openlearntube.PackDigestCancellationTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$digest"
+a logcat -d -s 'OLT-Digest:I' '*:S' | tee digest-evidence.txt
+grep -Fxq 'OK (1 test)' <<<"$digest"
+grep -Eq 'cancelAtBytes=[1-9][0-9]* fileBytes=268478010 settledMs=[0-9]+ openReturned=false' digest-evidence.txt
+grep -Fq 'originalPackStillOpens=true originalBytes=42554' digest-evidence.txt
 for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   guard
   a shell am force-stop --user 0 "$pkg"
@@ -33,3 +50,16 @@ for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   grep -Eq '^OK \(1 test\)' <<<"$result"
 done
 a logcat -d -s OLT-Library:I
+
+# The cold Library suite just verified the notebook is empty. Use the same disposable
+# AVD for a separate study test at 320x480 dp and 200% text scale before teardown.
+guard
+a shell wm size 640x960
+a shell wm density 320
+a shell settings put system font_scale 2.0
+[[ "$(a shell settings get system font_scale | tr -d '\r')" == 2.0 ]]
+study=$(a shell am instrument -w -e studyPromptViewport true -e class org.openlearntube.StudyPromptViewportTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$study"
+a logcat -d -s 'OLT-PromptViewport:I' '*:S'
+grep -Fxq 'OK (3 tests)' <<<"$study"

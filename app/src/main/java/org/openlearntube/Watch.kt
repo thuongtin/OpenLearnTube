@@ -12,11 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,6 +36,25 @@ import java.util.Locale
 @Composable fun Actions(content:@Composable ()->Unit) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),) { content() }
 }
+@Composable internal fun DownloadProgress(download:ActiveDownload,onCancel:()->Unit) {
+    val progress=download.progress
+    val label=if(download.kind=="audio") "âm thanh" else "video có tiếng"
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Gói đang tải: ${download.title} · $label",maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(progress.finalizing) Text("Đang hoàn tất gói đã tải…")
+            else Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
+        }
+        if(!progress.finalizing) Action("Hủy tải",click=onCancel)
+    }
+}
+private fun Player.bufferingMediaId():String? =
+    currentMediaItem?.mediaId?.takeIf {
+        playbackState==Player.STATE_BUFFERING && playWhenReady &&
+            playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            playerError==null
+    }
+
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
     val pl=service?.engine
@@ -40,11 +62,17 @@ import java.util.Locale
     if(pl==null || v==null) {Text("Chưa có video đang mở.");return}
     val ctx=LocalContext.current.applicationContext
     var error by remember(pl){mutableStateOf<PlaybackException?>(pl.playerError)}
+    var waitingMediaId by remember(pl){mutableStateOf(pl.bufferingMediaId())}
     DisposableEffect(pl){
         val listener=object:Player.Listener {
-            override fun onPlayerErrorChanged(playerError:PlaybackException?) { error=playerError }
+            override fun onEvents(player:Player,events:Player.Events) {
+                error=player.playerError
+                waitingMediaId=player.bufferingMediaId()
+            }
         }
-        pl.addListener(listener);error=pl.playerError
+        pl.addListener(listener)
+        error=pl.playerError
+        waitingMediaId=pl.bufferingMediaId()
         onDispose {pl.removeListener(listener)}
     }
     val shownError=error
@@ -70,6 +98,12 @@ import java.util.Locale
         // Reserve space for learning controls in landscape and short split-screen windows.
         val playerHeight=minOf(220.dp,width * (9f/16f),height * .45f)
         AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
+        // Keep buffering feedback next to the player even deep in the transcript.
+        if(problem==null && waitingMediaId==v.id) {
+            Text("Đang đệm video…",Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp)
+                .testTag("playback-buffering-status")
+                .semantics { liveRegion=LiveRegionMode.Polite })
+        }
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 Heading(v.title)
@@ -78,20 +112,33 @@ import java.util.Locale
                 Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
                 if(problem!=null) {
                     Text(problem.message)
-                    if(problem.canRetry) Action("Thử phát lại") {
-                        // Retry the same resolved item at its retained position, never switch to a pack or extractor.
-                        if(shownError!=null && pl.playerError===shownError && service?.source===v) {
-                            pl.prepare();pl.play()
+                    if(!m.refreshDenied(pl.currentMediaItem)) {
+                        if(problem.canRetry) Action("Thử phát lại",!m.busy) {
+                            // Retry only the current MediaSource at its retained position.
+                            if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
+                                !m.refreshDenied(pl.currentMediaItem)) {
+                                pl.prepare();pl.play()
+                            }
+                        }
+                        if(problem.canRefreshLink && shownError!=null) Action("Lấy liên kết phát mới",!m.busy) {
+                            m.refreshFailedLink(v,shownError)
                         }
                     }
                 }
                 Actions {
-                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.toggleLearning();service?.continuous()}
+                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){
+                        m.toggleLearning()
+                        // The quiz owns its cue end independently of the study display mode.
+                        if(service?.quizSample==null) service?.continuous()
+                    }
                     if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(m.learning) {
                     val cue=service?.studied ?: current
-                    if("vi" in v.unloadedCaptions && "en" !in v.rateLimitedCaptions) {
+                    if("en" in v.savedCaptions) Text("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).")
+                    if("vi" in v.savedCaptions) Text("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).")
+                    if("vi" in v.unloadedCaptions && "vi" !in v.savedCaptions &&
+                        ("en" !in v.rateLimitedCaptions || "en" in v.savedCaptions)) {
                         Text(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.")
                     }
                     if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
@@ -118,18 +165,12 @@ import java.util.Locale
                 }
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
-                if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
-                    val progress=m.transfer
-                    if(progress?.finalizing==true) {
-                        Text("Đang hoàn tất gói đã tải…")
-                    } else if(progress!=null) {
-                        Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
-                        Action("Hủy tải"){m.cancelDownload()}
-                    } else {
-                        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
-                        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
-                        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
-                    }
+                if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
+                if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
+                    if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
+                    val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+                    fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
+                    Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
                 }
                 if(m.learning && !m.hidden && lines.isNotEmpty()) Heading("Lời theo thời gian")
             }

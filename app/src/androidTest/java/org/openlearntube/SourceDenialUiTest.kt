@@ -1,0 +1,144 @@
+package org.openlearntube
+
+import android.app.Application
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Uses the real app UI; only the external search and resolve calls are replaced. */
+class SourceDenialUiTest {
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+    private lateinit var desk:Desk
+    private val retry="Thử lại"
+    private val start="Tìm hoặc mở"
+    private val field="Từ khóa hoặc liên kết YouTube"
+    private val limits="Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
+
+    private fun show(search:(String)->List<Hit>,resolve:(String)->Video={error("Unexpected fixture resolve")}) {
+        ui.runOnUiThread {
+            desk=Desk(ui.activity.application as Application,searchSource=search,resolveSource=resolve) { _,_->emptyList() }
+            desk.page="search"
+        }
+        ui.setContent { App(desk) }
+    }
+
+    private fun click(label:String)=ui.onNode(hasText(label) and hasClickAction()).performClick()
+    private fun query(value:String) {
+        ui.onNode(hasText(field) and hasSetTextAction()).performTextReplacement(value)
+        click(start)
+    }
+
+    private fun waitForResponse() {
+        ui.waitUntil(10000) { ui.onAllNodes(hasText("Đóng") and hasClickAction()).fetchSemanticsNodes().size==1 }
+    }
+
+    private fun denial(expected:String,calls:AtomicInteger) {
+        waitForResponse()
+        assertEquals("A denial must not offer immediate retry",0,
+            ui.onAllNodes(hasText(retry) and hasClickAction()).fetchSemanticsNodes().size)
+        ui.onNodeWithText(expected).assertIsDisplayed()
+        assertEquals("Only the user-initiated operation expected",1,calls.get())
+    }
+
+    @After fun close() {
+        if(::desk.isInitialized)ui.runOnUiThread { desk.viewModelScope.cancel() }
+    }
+
+    @Test fun failedReplacementSearchDoesNotDisplayHitsFromPreviousQuery() {
+        val calls=AtomicInteger()
+        show(search={ term ->
+            calls.incrementAndGet()
+            when(term) {
+                "first fixture" -> listOf(Hit("FixtureOL03","Previous query result"))
+                "next fixture" -> throw UnknownHostException("Fixture network unavailable")
+                else -> error("Unexpected fixture search")
+            }
+        })
+        query("first fixture")
+        ui.waitUntil(10_000) { ui.onAllNodesWithText("Previous query result").fetchSemanticsNodes().size==1 }
+        ui.onNodeWithText("Previous query result").assertIsDisplayed()
+        query("next fixture")
+        waitForResponse()
+        ui.onNodeWithText("Không có kết nối hoặc mạng hết thời gian chờ.").assertIsDisplayed()
+        assertEquals("Hits must belong to the latest submission",0,
+            ui.onAllNodesWithText("Previous query result").fetchSemanticsNodes().size)
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        assertEquals(2,calls.get())
+        Log.i("OLT-F1Search","previousHitsRemoved=true networkFailureRetryVisible=true providerCalls=2")
+    }
+
+    @Test fun invalidTypedLinkDoesNotKeepRetryFromPreviousSearch() {
+        val calls=AtomicInteger()
+        show(search={
+            calls.incrementAndGet()
+            throw UnknownHostException("Fixture network unavailable")
+        })
+        query("offline fixture")
+        waitForResponse()
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        query("https://example.invalid/watch?v=FixtureOL03")
+        ui.onNodeWithText("Hãy dùng liên kết video YouTube.").assertIsDisplayed()
+        assertEquals("Invalid typed links must retire the old retry",0,
+            ui.onAllNodesWithText(retry).fetchSemanticsNodes().size)
+        assertEquals(1,calls.get())
+        Log.i("OLT-F1Search","invalidLinkVisible=true previousRetryRemoved=true providerCalls=1")
+    }
+    @Test fun searchRateLimitDoesNotOfferImmediateRetry() {
+        val calls=AtomicInteger()
+        show(search={ calls.incrementAndGet();throw SourceDenied(429) })
+        query("fixture search")
+        denial(limits,calls)
+        Log.i("OLT-F1Source","route=search HTTP=429 calls=1 retry=false")
+    }
+
+    @Test fun resolutionRateLimitLeavesNoHistory() {
+        val calls=AtomicInteger()
+        val id="FixtureOL01"
+        show(search={error("Unexpected fixture search")},resolve={
+            assertEquals(id,it)
+            calls.incrementAndGet()
+            throw SourceDenied(429)
+        })
+        query(id)
+        denial(limits,calls)
+        assertNull(runBlocking { desk.dao.lesson(id) })
+        Log.i("OLT-F1Source","route=resolve HTTP=429 calls=1 retry=false history=false")
+    }
+
+    @Test fun accessDenialIsNotPresentedAsARateLimit() {
+        val calls=AtomicInteger()
+        show(search={ calls.incrementAndGet();throw SourceDenied(403) })
+        query("denied fixture")
+        denial("Nguồn từ chối truy cập. Không yêu cầu đăng nhập.",calls)
+        Log.i("OLT-F1Source","route=search HTTP=403 calls=1 retry=false")
+    }
+
+    @Test fun networkFailureKeepsExplicitRetry() {
+        val calls=AtomicInteger()
+        show(search={
+            assertEquals("retry fixture",it)
+            if(calls.incrementAndGet()==1)throw UnknownHostException("Fixture network unavailable")
+            listOf(Hit("FixtureOL02","Recovered fixture"))
+        })
+        query("retry fixture")
+        waitForResponse()
+        ui.onNodeWithText("Không có kết nối hoặc mạng hết thời gian chờ.").assertIsDisplayed()
+        assertEquals(1,calls.get())
+        click(retry)
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Recovered fixture").fetchSemanticsNodes().size==1 }
+        ui.onNodeWithText("Recovered fixture").assertIsDisplayed()
+        assertEquals(2,calls.get())
+        Log.i("OLT-F1Source","route=search offline then explicit retry calls=2 recovered=true")
+    }
+}

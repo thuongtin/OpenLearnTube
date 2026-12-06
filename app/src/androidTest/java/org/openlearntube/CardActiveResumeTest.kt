@@ -107,10 +107,10 @@ class CardActiveResumeTest {
                             it.currentTracks.groups.any{g->g.isSelected && g.type==t}
                         }}}}
                     activity.onActivity{player.engine.pause();desk.open(id,start,consent=false)}
-                    await{main{!desk.busy && desk.resumeAsk==(id to start)}}
+                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start)}}
                     assertEquals(0,requests.get())
                     val getBefore=origin.requests.get()
-                    activity.onActivity{desk.confirmResume(id,start)}
+                    activity.onActivity{desk.confirmResume(checkNotNull(desk.resumeAsk))}
                     await{main{!desk.busy && (requests.get()>0 || desk.page=="watch")}}
                     Log.i("OLT-CardResume","consent=true extractCalls=${requests.get()} initialGets=$getBefore afterGets=${origin.requests.get()}")
                     assertEquals("A confirmed cue in the current stream should not resolve metadata again",0,requests.get())
@@ -119,6 +119,26 @@ class CardActiveResumeTest {
                     assertNotNull(restored)
                     assertTrue(restored!!.position in start..start+900)
                     assertTrue(main{player.source===v && player.engine.playerError==null && desk.resumeAsk==null})
+                    // The quiz keeps its saved end time through consent for an active HTTPS stream.
+                    val card=checkNotNull(runBlocking{dao.card(saved)})
+                    val sample=Line(card.start,card.end,card.sentence)
+                    activity.onActivity {
+                        player.engine.pause()
+                        desk.page="quiz"
+                        desk.playQuizSample(card)
+                    }
+                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start,sample)}}
+                    assertEquals(0,requests.get())
+                    assertTrue(main{!player.engine.playWhenReady})
+                    activity.onActivity{desk.confirmResume(checkNotNull(desk.resumeAsk))}
+                    await{main{player.engine.isPlaying && player.segment==sample}}
+                    await{main{!player.engine.playWhenReady && player.segment==null}}
+                    val hasStoppedAtCue=main{
+                        player.engine.currentPosition in sample.end..(sample.end+500) && player.source===v
+                    }
+                    Log.i("OLT-CardResume","quizConsent=true sameSource=true stoppedAtCue=$hasStoppedAtCue")
+                    assertTrue(hasStoppedAtCue)
+                    assertEquals(0,requests.get())
                     origin.healthy()
                     val sentinel=restored.copy(opened=1L)
                     activity.onActivity {
@@ -126,10 +146,10 @@ class CardActiveResumeTest {
                         desk.page="library"
                         desk.open(id,start,consent=false)
                     }
-                    await{main{!desk.busy && desk.resumeAsk==(id to start)}}
+                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start)}}
                     runBlocking{dao.visit(sentinel)}
                     endDuringVisit.set(true)
-                    activity.onActivity{desk.confirmResume(id,start)}
+                    activity.onActivity{desk.confirmResume(checkNotNull(desk.resumeAsk))}
                     await{main{!desk.busy && player.engine.playbackState==Player.STATE_ENDED && desk.message.isNotBlank()}}
                     val opened=runBlocking{dao.lesson(id)}?.opened
                     Log.i("OLT-CardResume","endedBeforeSeek=true rejected=true historyUntouched=${opened==sentinel.opened}")
@@ -142,9 +162,9 @@ class CardActiveResumeTest {
                         player.engine.stop() // Models an unusable media item without generating another GET.
                         desk.open(id,start,consent=false)
                     }
-                    await{main{!desk.busy && desk.resumeAsk==(id to start)}}
+                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start)}}
                     assertEquals(0,requests.get())
-                    activity.onActivity{desk.confirmResume(id,start)}
+                    activity.onActivity{desk.confirmResume(checkNotNull(desk.resumeAsk))}
                     await{main{!desk.busy && requests.get()==1 && desk.message.isNotBlank()}}
                     assertEquals(beforeError,origin.requests.get())
                     assertNotNull(runBlocking{dao.card(saved)})

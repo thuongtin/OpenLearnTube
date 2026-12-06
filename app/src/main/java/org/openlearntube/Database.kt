@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,val title:String,val start:Long,val end:Long,val sentence:String,
                 val lo:Int,val hi:Int,val gloss:String,val createdDay:Long) {
     fun word() = sentence.substring(lo,hi)
-    fun cloze() = sentence.replaceRange(lo,hi,"[…]") 
+    fun cloze() = clozePrompt(sentence,lo,hi)
 }
 @Entity(foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
 data class ReviewState(@PrimaryKey val card:Long,val due:Long,val streak:Int=0,val days:Int=0,val ease:Double=2.5,val revision:Int=0)
@@ -35,6 +35,19 @@ data class Due(val id:Long,val revision:Int)
     @Transaction open suspend fun transcript(id:String,t:Track) {
         removeCues(id,t.language); track(CaptionTrack(id,t.language,t.auto))
         putCues(t.lines.mapIndexed { i,l -> Cue(id,t.language,i,l.start,l.end,l.text) })
+    }
+    @Query("SELECT * FROM CaptionTrack WHERE source=:id AND language=:language")
+    abstract suspend fun captionTrack(id:String,language:String):CaptionTrack?
+    @Query("SELECT * FROM Cue WHERE source=:id AND language=:language ORDER BY ordinal")
+    abstract suspend fun captionCues(id:String,language:String):List<Cue>
+    @Transaction open suspend fun savedTranscript(id:String,language:String,auto:Boolean):Track? {
+        val saved=captionTrack(id,language)?.takeIf { it.auto==auto && it.format=="ttml" } ?: return null
+        val cues=captionCues(id,language)
+        if(cues.isEmpty() || cues.withIndex().any { (i,c) ->
+            c.ordinal!=i || c.start<0 || c.end<=c.start || c.text.isBlank() ||
+                (i>0 && c.start<cues[i-1].start)
+        })return null
+        return Track(saved.language,saved.auto,cues.map { Line(it.start,it.end,it.text) })
     }
     @Query("SELECT * FROM Card ORDER BY id DESC") abstract fun cards():Flow<List<Card>>
     @Query("SELECT * FROM Card WHERE id=:id") abstract suspend fun card(id:Long):Card?

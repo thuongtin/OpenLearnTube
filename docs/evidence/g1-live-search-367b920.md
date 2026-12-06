@@ -1,0 +1,7 @@
+# F1–F4: tìm YouTube thật và học đến lúc mở lại câu
+
+- Ngày 06/12/2026, khoảng 12:29–12:30 ICT. APK debug cục bộ commit `367b920c4be7d0b0110694137c0d139f8d3127e3`, SHA-256 `eee31ec62467a8b94c4abb1b6a347ba5aed21559f4bd191aaf7ac528c7661364` khớp file đã build, file dùng để cài và bản đọc lại trên AVD. API 36 arm64, không Play Services, mạng đã xác thực, không proxy cấu hình trong AVD. Probe ở APK test, không sửa app.
+- Nhập đúng một truy vấn “How to Speak So That People Want to Listen Julian Treasure TED” vào ô Tìm. Trang đầu trả 20 kết quả, ID đã chốt `eIho2S0ZahI` đứng đầu; bấm kết quả thật trên UI. Mất khoảng 27 giây từ bấm kết quả đến khi log thấy chọn cả audio và video. Không xác định nguyên nhân từ một lần đo.
+- Bật Học một lần, có 229 cue EN và 247 cue VI, không dùng bản đã lưu và không ghi lỗi giới hạn caption. Bấm Nghe một lần; cue 13.960–16.046 ms dừng tại 16.096 ms theo Media3. Đây không phải phép đo biên âm thanh.
+- Bảng tra EN→VI có 7 mục cục bộ. Qua UI lưu thẻ với đúng ID, mốc, câu và từ đã chọn. Bấm Nhớ, Room ghi đúng một lượt ôn, tăng revision và đặt đến hạn ngày kế tiếp. Từ Thư viện, bấm Nghe nguồn rồi Mở YouTube; giữ media item và về đúng 13.960 ms.
+- JUnit 1/1, runner exit 0, AVD đã dọn. Chỉ kiểm một ID qua tìm kiếm, không thay phép Pad, kiểm 3 video trên thiết bị tham chiếu, phát dài/khóa, đo âm thanh hoặc nghiên cứu 5 người. [Ca Share trên APK cũ](g1-live-study-be28986.md) là biên bản độc lập. APK này chưa có CI và review trên GitHub.

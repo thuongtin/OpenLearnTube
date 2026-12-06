@@ -12,8 +12,12 @@ import androidx.media3.common.C
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -27,7 +31,7 @@ import org.junit.Test
 class CaptionUiTest {
     companion object {
         @JvmStatic @BeforeClass fun guard(){
-            assumeTrue(InstrumentationRegistry.getArguments().getString("f2Case") in setOf("bookmark","cold","failed","limited"))
+            assumeTrue(InstrumentationRegistry.getArguments().getString("f2Case") in setOf("bookmark","cold","failed","limited","concurrent"))
             check(android.os.Build.HARDWARE in setOf("goldfish","ranchu"))
         }
         private val ids=mapOf("auto" to "F2autoEN001","vi" to "F2onlyVI001","none" to "F2noText001","failed" to "F2failed001","limited" to "F2limit0001")
@@ -166,6 +170,61 @@ class CaptionUiTest {
                 click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
                 ui.runOnIdle{assertNull(Playback.running.value?.engine?.playerError)}
             }finally{server.close();pool.shutdownNow();portFile.delete()}
+        }
+    }
+    @Test fun concurrent(){
+        offline()
+        fixtureTlsServer(ctx).use { server ->
+            val firstSeen=CountDownLatch(1)
+            val secondStarted=CountDownLatch(1)
+            val requests=java.util.concurrent.atomic.AtomicInteger()
+            val pool=Executors.newSingleThreadExecutor()
+            fun respond429(sock:java.net.Socket) {
+                sock.getOutputStream().apply {
+                    write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    flush()
+                }
+            }
+            fun readRequest(sock:java.net.Socket) {
+                sock.soTimeout=5000
+                val input=sock.getInputStream().bufferedReader(Charsets.US_ASCII)
+                check(input.readLine()?.matches(Regex("GET /(?:first|second)\\.ttml HTTP/1\\.1"))==true)
+                while(!input.readLine().isNullOrEmpty()){ }
+                requests.incrementAndGet()
+            }
+            val reply=pool.submit {
+                server.soTimeout=8000
+                server.accept().use { first ->
+                    readRequest(first)
+                    firstSeen.countDown()
+                    check(secondStarted.await(8,TimeUnit.SECONDS))
+                    // Hold the first response until the overlapping caller has started.
+                    // Count a second GET before issuing the first 429, if one is admitted.
+                    server.soTimeout=2500
+                    try { server.accept().use { second -> readRequest(second); respond429(second) } }
+                    catch(_:SocketTimeoutException) { }
+                    respond429(first)
+                }
+            }
+            try {
+                val sample=Sample.read(ctx)
+                fun requested(name:String)=sample.copy(en=null,vi=null,pendingCaptions=listOf(
+                    CaptionRef("en",false,true,"https://localhost:${server.localPort}/$name.ttml")
+                ))
+                val denied=runBlocking {
+                    val first=async(Dispatchers.IO) { YoutubeSource.captions(requested("first")) }
+                    check(firstSeen.await(8,TimeUnit.SECONDS))
+                    val second=async(Dispatchers.IO) {
+                        secondStarted.countDown()
+                        YoutubeSource.captions(requested("second"))
+                    }
+                    listOf(first.await(),second.await())
+                }
+                reply.get(8,TimeUnit.SECONDS)
+                Log.i("OLT-F2Parallel","started=2 gets=${requests.get()} bothLimited=${denied.all { "en" in it.rateLimitedCaptions }}")
+                assertTrue(denied.all { "en" in it.rateLimitedCaptions && it.en==null && it.pendingCaptions.isEmpty() })
+                assertEquals("A concurrent caption load must wait for the first denial",1,requests.get())
+            } finally { server.close(); pool.shutdownNow() }
         }
     }
     @Test fun bookmark(){

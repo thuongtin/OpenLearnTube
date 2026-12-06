@@ -3,6 +3,7 @@ package org.openlearntube
 import android.net.ConnectivityManager
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.Player
@@ -52,6 +53,7 @@ class PlayerFailureUiTest {
         val expected=label
         until{present(expected)};ui.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
         assertEquals(canRetry,present(retry))
+        if(!canRetry) assertFalse("A source denial must not offer a fresh link",present("Lấy liên kết phát mới"))
         log("label=$expected retry=$canRetry")
     }
 
@@ -132,7 +134,9 @@ class PlayerFailureUiTest {
                 expect(label,code !in listOf(401,403,429))
                 s.healthy()
                 val diff=s.requests.get()-before
-                assertTrue(diff>=1);if(code in listOf(401,403,429))assertEquals(1,diff)
+                assertTrue(diff>=1)
+                if(code in listOf(401,403,410,429))assertEquals(1,diff)
+                if(code==404)assertTrue("Conservative stop for 410 must not also disable 404 retries",diff>1)
                 log("case=$code requests=$diff")
             }
             val afterError=s.requests.get();s.mode=200
@@ -171,6 +175,175 @@ class PlayerFailureUiTest {
         log("localRetry samePack=true firstPlayingMs=$first positionMs="+ui.runOnIdle{Playback.running.value!!.engine.currentPosition})
 
     }
+    @Test fun refreshExpiredLink(){
+        val id="fixture_dd1"
+        val refresh="Lấy liên kết phát mới"
+        Origin().use { expired ->
+            Origin().use { healthy ->
+                expired.mode=410
+                val resolves=AtomicInteger()
+                val requested=java.util.concurrent.CopyOnWriteArrayList<String>()
+                lateinit var desk:Desk
+                val cardId=runBlocking { dao.save(Card(source=id,title="Fixture lesson",start=start,end=6000,
+                    sentence="A ticket.",lo=2,hi=8,gloss="Vé.",createdDay=today())) }
+                try {
+                    val card=runBlocking{dao.card(cardId)}
+                    val schedule=runBlocking{dao.schedule(cardId)}
+                    ui.runOnUiThread {
+                        desk=Desk(ui.activity.application,resolveSource={ key ->
+                            requested+=key
+                            val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
+                            Sample.read(ctx).copy(id=key,video=url,audio=null)
+                        }){ _,_->emptyList() }
+                        ui.activity.setContent{App(desk)}
+                        desk.open(id,start)
+                    }
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    val initial=expired.requests.get()
+                    assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
+                    log("goneInitialGets=$initial resolves=1")
+                    assertEquals("HTTP 410 must not reload the same URL in the background",1,initial)
+                    click(retry)
+                    until{expired.requests.get()>initial}
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    val afterRetry=expired.requests.get()
+                    assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
+                    log("expired persistent=true staleGets=$afterRetry resolvesBeforeRefresh=1")
+                    assertEquals("Explicit retry may make one more request to the old URL",2,afterRetry)
+                    assertTrue("Persistent 410 must offer an explicit fresh link",present(refresh))
+                    val engine=ui.runOnIdle{Playback.running.value!!.engine}
+                    val first=AtomicLong(-1)
+                    val listener=object:Player.Listener {
+                        override fun onIsPlayingChanged(isPlaying:Boolean) {
+                            if(isPlaying)first.compareAndSet(-1,engine.currentPosition)
+                        }
+                    }
+                    ui.runOnIdle{engine.addListener(listener)}
+                    try {
+                        click(refresh)
+                        until{first.get()>=0}
+                        until{ui.runOnIdle{
+                            engine.isPlaying && engine.currentPosition>first.get() && engine.currentMediaItem?.mediaId==id &&
+                                listOf(C.TRACK_TYPE_AUDIO,C.TRACK_TYPE_VIDEO).all{t->engine.currentTracks.groups.any{it.type==t && it.isSelected}}
+                        }}
+                    } finally { ui.runOnIdle{engine.removeListener(listener)} }
+                    assertTrue("First playing position ${first.get()}",first.get() in start-100..start+500)
+                    assertEquals(listOf(id,id),requested.toList());assertEquals(2,resolves.get())
+                    assertEquals(afterRetry,expired.requests.get());assertTrue(healthy.requests.get()>0)
+                    assertEquals(card,runBlocking{dao.card(cardId)});assertEquals(schedule,runBlocking{dao.schedule(cardId)})
+                    assertEquals(1,runBlocking{dao.history().first().count{it.id==id}})
+                    log("freshLink additionalResolve=1 sameLesson=true oldGetsUnchanged=true firstPlayingMs=${first.get()} tracks=audio,video cardAndScheduleEqual=true")
+                    expired.healthy();healthy.healthy()
+                } finally { runBlocking { dao.delete(cardId) } }
+            }
+        }
+    }
+
+    @Test fun refreshExpiredQuizSampleKeepsTheSavedEnd(){
+        val id="fixture_dd3"
+        val end=6000L
+        Origin().use { expired ->
+            Origin().use { healthy ->
+                expired.mode=410
+                val resolves=AtomicInteger()
+                val cardId=runBlocking{dao.save(Card(source=id,title="Quiz media fixture",start=start,end=end,
+                    sentence="A ticket.",lo=2,hi=8,gloss="Vé.",createdDay=today()))}
+                val saved=checkNotNull(runBlocking{dao.card(cardId)})
+                val schedule=runBlocking{dao.schedule(cardId)}
+                try {
+                    ui.runOnUiThread {
+                        val desk=Desk(ui.activity.application,resolveSource={ key ->
+                            check(key==id)
+                            val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
+                            Sample.read(ctx).copy(id=key,video=url,audio=null)
+                        }){ _,_->emptyList() }
+                        desk.page="quiz"
+                        ui.activity.setContent{App(desk)}
+                    }
+                    // Room's first emission may arrive after the quiz route's first frame.
+                    // Wait for this saved card and its unique actionable control, not any quiz.
+                    val prompt=hasText(saved.cloze())
+                    val listen=hasText("Nghe mẫu") and hasClickAction() and isEnabled()
+                    log("quizSample phase=await-card")
+                    ui.waitUntil(10_000) {
+                        ui.onAllNodes(prompt).fetchSemanticsNodes().size==1 &&
+                            ui.onAllNodes(listen).fetchSemanticsNodes().size==1
+                    }
+                    log("quizSample phase=card-ready")
+                    ui.onNode(listen).performScrollTo().assertIsDisplayed().performClick()
+                    assertEquals(0,resolves.get())
+                    assertEquals(0,expired.requests.get())
+                    ui.onNode(hasText("Ở lại") and hasClickAction()).assertIsDisplayed().performClick()
+                    ui.onNodeWithText("Mở nguồn trực tuyến?").assertDoesNotExist()
+                    assertEquals(0,resolves.get())
+                    assertEquals(0,expired.requests.get())
+                    click("Nghe mẫu")
+                    ui.onNode(hasText("Mở YouTube") and hasClickAction()).assertIsDisplayed().performClick()
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    assertEquals(1,resolves.get()); assertEquals(1,expired.requests.get())
+                    val player=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+                    // The study display can be toggled even while the media URL is expired.
+                    click("Bật chế độ Học")
+                    click("Tắt chế độ Học")
+                    click("Lấy liên kết phát mới")
+                    until{ui.runOnIdle{ player.isPlaying && player.currentPosition in start until end &&
+                        player.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO} }}
+                    until{ui.runOnIdle{ !player.isPlaying && player.currentPosition>=end }}
+                    val stopped=ui.runOnIdle{player.currentPosition}
+                    log("quizFreshLink HTTP410 oldGets=${expired.requests.get()} resolves=${resolves.get()} stoppedMs=$stopped expectedEndMs=$end")
+                    assertTrue("Expected the new source to stop at the same saved cue, was $stopped",stopped in end..end+500)
+                    assertTrue(ui.runOnIdle{player.playbackState==Player.STATE_READY && !player.playWhenReady})
+                    assertEquals(1,expired.requests.get()); assertEquals(2,resolves.get())
+                    assertTrue(healthy.requests.get()>0)
+                    assertEquals(saved,runBlocking{dao.card(cardId)})
+                    assertEquals(schedule,runBlocking{dao.schedule(cardId)})
+                    expired.healthy(); healthy.healthy()
+                } finally { runBlocking { dao.delete(cardId) } }
+            }
+        }
+    }
+
+    @Test fun rejectedRefreshDoesNotOfferTheSameRequestAgain(){
+        val id="fixture_dd2"
+        val refresh="Lấy liên kết phát mới"
+        Origin().use { expired ->
+            expired.mode=410
+            val resolves=AtomicInteger()
+            lateinit var desk:Desk
+            ui.runOnUiThread {
+                desk=Desk(ui.activity.application,resolveSource={ key ->
+                    check(key==id)
+                    if(resolves.incrementAndGet()>1)throw SourceDenied(429)
+                    Sample.read(ctx).copy(id=key,video=expired.url,audio=null)
+                }){ _,_->emptyList() }
+                ui.activity.setContent{App(desk)}
+                desk.open(id,start)
+            }
+            expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+            val player=ui.runOnIdle{Playback.running.value!!.engine}
+            val item=ui.runOnIdle{player.currentMediaItem}
+            val gets=expired.requests.get()
+            assertEquals(1,resolves.get())
+            assertTrue(gets>0)
+            click(refresh)
+            until{resolves.get()==2}
+            until{present("Đóng")}
+            assertFalse("A denied refresh must not offer the same resolution again",present(refresh))
+            assertFalse("Do not prepare the same expired URL after a denied refresh",present(retry))
+            assertFalse("A denied refresh must not become a generic retry",present("Thử lại"))
+            ui.onNodeWithText("Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau.").assertIsDisplayed()
+            ui.onNode(hasText("Đóng") and hasClickAction()).performClick()
+            assertFalse("Dismissing the explanation does not clear the failed-item guard",present(refresh))
+            assertFalse(present(retry))
+            assertEquals(2,resolves.get())
+            assertEquals(gets,expired.requests.get())
+            assertSame(item,ui.runOnIdle{player.currentMediaItem})
+            assertEquals(start,runBlocking{dao.lesson(id)}?.position)
+            log("refreshDenied=429 resolves=2 expiredGetsUnchanged=true actionsAfterDismiss=0 checkpointMs=$start")
+            expired.healthy()
+        }
+    }
+
     @Test fun offline(){
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{cm.activeNetwork==null};sample()
@@ -178,4 +351,101 @@ class PlayerFailureUiTest {
         source("https://olt-player-fixture.invalid/video.mp4")
         expect("Thiết bị không có kết nối mạng để phát media.",true)
     }
+    @Test fun bufferingStatusFollowsPlaybackWithoutMaskingTheSourceError(){
+        val waiting=hasTestTag("playback-buffering-status") and hasText("Đang đệm video…")
+        val live=SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.LiveRegion,
+            androidx.compose.ui.semantics.LiveRegionMode.Polite
+        )
+        fun absent(){ui.onNode(waiting).assertDoesNotExist()}
+        fun visible(){ui.onNode(waiting and live).assertExists().assertIsDisplayed()}
+        sample()
+        val e=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+        until{ui.runOnIdle{e.isPlaying}}
+        absent()
+        val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        PartialTlsOrigin(ctx,media,0,"/buffer-test.mp4").use { origin ->
+            val response=origin.expect(PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            try {
+                ui.runOnIdle {
+                    requireNotNull(Playback.running.value).open(
+                        Sample.read(ctx).copy(video=origin.url,audio=null),0L
+                    )
+                }
+                assertTrue(response.prefixSent.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                until{ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady}}
+                log("bufferingStatus media=BUFFERING playRequested=true originHasWithheldBody=true")
+                visible()
+                ui.runOnIdle{e.pause()}
+                assertTrue(ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && !e.playWhenReady})
+                absent()
+                ui.runOnIdle{e.play()}
+                assertTrue(ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady})
+                visible()
+                response.cut.countDown()
+                until{ui.runOnIdle{e.isPlaying && e.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}
+                absent()
+                assertEquals(1,origin.requests.get())
+                origin.healthy()
+                log("bufferingStatus visible=true polite=true hiddenOnPause=true visibleAfterPlay=true hiddenOnPlaying=true requests=1")
+            } finally { response.cut.countDown() }
+        }
+        Origin().use { denied->
+            denied.mode=403
+            source(denied.url)
+            expect("Nguồn media từ chối truy cập (HTTP 403).",false)
+            absent()
+            assertEquals(1,denied.requests.get())
+            denied.healthy()
+            log("bufferingStatus hiddenOnDenial=true http=403 requests=1")
+        }
+    }
+
+    @Test fun bufferingStatusStaysVisibleWhenTranscriptIsScrolled(){
+        val waiting=hasTestTag("playback-buffering-status") and hasText("Đang đệm video…")
+        val live=SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.LiveRegion,
+            androidx.compose.ui.semantics.LiveRegionMode.Polite
+        )
+        sample()
+        val e=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+        val fixture=Sample.read(ctx).let { lesson ->
+            lesson.copy(id="fixture_f1_long",title="Fixture for a long transcript",
+                en=checkNotNull(lesson.en).copy(lines=List(60){ i ->
+                    Line(i*150L,(i+1)*150L,"Buffering fixture cue ${i+1}")
+                }),vi=null)
+        }
+        ui.runOnIdle{requireNotNull(Playback.running.value).open(fixture,0L)}
+        until{present(fixture.title) && ui.runOnIdle{e.isPlaying && e.currentMediaItem?.mediaId==fixture.id}}
+        click("Bật chế độ Học")
+        val list=ui.onNode(hasScrollToIndexAction())
+        val deep=ui.onNodeWithText("Buffering fixture cue 50")
+        list.performScrollToIndex(50)
+        deep.assertIsDisplayed()
+        ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
+        ui.onNode(waiting).assertDoesNotExist()
+        val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        PartialTlsOrigin(ctx,media,0,"/deep-buffer.mp4").use { origin ->
+            val exchange=origin.expect(PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            try {
+                ui.runOnIdle {
+                    requireNotNull(Playback.running.value).open(fixture.copy(video=origin.url,audio=null),0L)
+                }
+                assertTrue(exchange.prefixSent.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                until{ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady}}
+                deep.assertIsDisplayed()
+                ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
+                log("deepBuffer cue=50 visible=true headerVisible=false media=BUFFERING playRequested=true")
+                ui.onNode(waiting and live).assertExists().assertIsDisplayed()
+                exchange.cut.countDown()
+                until{ui.runOnIdle{e.isPlaying && e.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}
+                ui.onNode(waiting).assertDoesNotExist()
+                deep.assertIsDisplayed()
+                assertEquals(1,origin.requests.get())
+                origin.healthy()
+                log("deepBuffer pinned=true polite=true hiddenOnPlaying=true cueRetained=true requests=1")
+            } finally { exchange.cut.countDown() }
+        }
+    }
+
 }
