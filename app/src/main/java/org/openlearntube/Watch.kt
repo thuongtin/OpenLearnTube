@@ -126,7 +126,11 @@ private fun Player.bufferingMediaId():String? =
                     }
                 }
                 Actions {
-                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.toggleLearning();service?.continuous()}
+                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){
+                        m.toggleLearning()
+                        // The quiz owns its cue end independently of the study display mode.
+                        if(service?.quizSample==null) service?.continuous()
+                    }
                     if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(m.learning) {

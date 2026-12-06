@@ -282,6 +282,9 @@ class PlayerFailureUiTest {
                     expect("Liên kết media không còn khả dụng (HTTP 410).",true)
                     assertEquals(1,resolves.get()); assertEquals(1,expired.requests.get())
                     val player=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+                    // The study display can be toggled even while the media URL is expired.
+                    click("Bật chế độ Học")
+                    click("Tắt chế độ Học")
                     click("Lấy liên kết phát mới")
                     until{ui.runOnIdle{ player.isPlaying && player.currentPosition in start until end &&
                         player.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO} }}

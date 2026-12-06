@@ -16,7 +16,12 @@ class QuizSampleUiTest {
     private fun click(label: String) =
         ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
 
-    @Test fun hearsOnlyTheSavedCueAndReturnsToTheSameQuestion() {
+    @Test fun hearsOnlyTheSavedCueAndReturnsToTheSameQuestion() = hearSavedCue(toggleLearning = false)
+
+    @Test fun togglingStudyModeDoesNotTurnTheQuizSampleIntoContinuousPlay() =
+        hearSavedCue(toggleLearning = true)
+
+    private fun hearSavedCue(toggleLearning: Boolean) {
         val room = StudyDb.get(ui.activity)
         val dao = room.dao()
         val cueStart = 3000L
@@ -46,6 +51,16 @@ class QuizSampleUiTest {
                         engine.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
                 } == true
             } }
+            if (toggleLearning) {
+                click("Bật chế độ Học")
+                click("Tắt chế độ Học")
+                val positionAtToggle = ui.runOnIdle {
+                    requireNotNull(Playback.running.value).engine.currentPosition
+                }
+                assertTrue("The UI toggle must happen before the saved cue ends",
+                    positionAtToggle in cueStart until cueEnd)
+                Log.i("OLT-QuizSample", "studyModeOnThenOff=true beforeCueEndMs=$positionAtToggle")
+            }
             ui.waitUntil(15_000) { ui.runOnIdle {
                 Playback.running.value?.engine?.let { !it.isPlaying && it.currentPosition >= cueEnd } == true
             } }
