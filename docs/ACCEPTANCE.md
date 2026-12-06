@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G5, audio focus trên APK CI #78:** [Ba ca mất focus và hai lần tiếp tục lặp](evidence/g5-rc78-focus.md) đạt trên AOSP API 36 ngoại tuyến. Đây là trạng thái MediaSession, không phải phép đo loa hoặc Pad.
+
 **Cập nhật tại chỗ từ main lên #78:** [Đối chứng chữ ký và hai gói đã có](evidence/rc78-same-signer-upgrade.md). AVD API 36 giữ 8 snapshot bảng và hash gói khi cùng chữ ký; APK CI nguyên gốc khác chữ ký bị Android từ chối. Không áp kết quả này cho Pad.
 
 **YouTube live trên đúng APK #78:** [Một lượt TED xuyên suốt](evidence/rc78-exact-live-ted.md): 229 EN / 247 VI, nghe một lần đến 16.047 ms, tra-lưu-ôn và về đúng 13.960 ms trên AOSP. CI 13/13 sau retry riêng voice-lookup. Không đo âm thanh loa hay thao tác Pad.

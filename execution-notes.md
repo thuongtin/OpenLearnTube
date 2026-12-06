@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G5, audio focus trên APK CI #78:** [Ba ca mất focus và hai lần tiếp tục lặp](docs/evidence/g5-rc78-focus.md) đạt trên AOSP API 36 ngoại tuyến. Đây là trạng thái MediaSession, không phải phép đo loa hoặc Pad.
+
 **Giữ dữ liệu khi cập nhật tại chỗ:** [AVD main ae6ad0c → payload #78](docs/evidence/rc78-same-signer-upgrade.md). Hai gói và lịch của bản cũ qua mở lạnh nguyên trạng. Phép khác chữ ký không đổi dữ liệu. Chưa đụng bản trên Pad.
 
 **YouTube live trên đúng APK CI #78:** [TED qua Share, học và về câu](docs/evidence/rc78-exact-live-ted.md) trên AOSP API 36, gồm song ngữ, lưu, Nhớ và về đúng cue. CI attempt 2 đạt 13/13 đúng SHA; lần đầu voice-lookup vẫn được ghi. Devin chưa review; giữ draft, Pad và nghiên cứu 5 người chưa nghiệm thu.
