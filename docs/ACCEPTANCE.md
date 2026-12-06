@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G4, xác minh song song:** [Hồi quy và đối chứng AVD](evidence/g4-concurrent-pack-verdict.md) xác nhận và sửa lỗi mất kết quả khi hai gói đồng thời hoàn tất; tải gián đoạn, mở lạnh và học lại cả hai gói đạt trong lab ARM64. Không thay kiểm Pad hoặc dùng kết quả ARM64 tính đạt cho CI x86_64.
+
 **Bản ghép cục bộ 367b920:** [Biên bản G4/G5](evidence/rc-stacked-offline-367b920.md): AVD API 36 đạt hai gói học offline qua mở lạnh, quiz không đổi lịch, 0 packet UID app khi học gói dù mạng bật. Đây là APK cục bộ, chưa có CI/review; không thay Pad hoặc 5 người học. [Tìm và học từ YouTube trên cùng APK](evidence/g1-live-search-367b920.md): 20 kết quả, mở đúng ID ở hàng đầu, nghe/tra/lưu/ôn và về đúng 13.960 ms.
 
 **Snapshot 06/12/2026:** [APK CI khớp main af5b8ed](evidence/release-snapshot-af5b8ed.md) đạt 5/5 pha AOSP, gồm tải hai gói fixture qua UI và 30 lượt tra tới frame (p95 230,698 ms). F-Droid build không ký từ đúng main đạt. Không thay nghiệm thu Pad, phụ đề YouTube live hay nghiên cứu 5 người. [Snapshot trước đó: 213495e](evidence/release-snapshot-213495e.md).

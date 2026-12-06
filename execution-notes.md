@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G4, xác minh song song:** [Hồi quy và đối chứng AVD](docs/evidence/g4-concurrent-pack-verdict.md) xác nhận và sửa lỗi mất kết quả khi hai gói đồng thời hoàn tất; tải gián đoạn, mở lạnh và học lại cả hai gói đạt trong lab ARM64. Không thay kiểm Pad hoặc dùng kết quả ARM64 tính đạt cho CI x86_64.
+
 **Bản ghép cục bộ 367b920:** [Biên bản G4/G5](docs/evidence/rc-stacked-offline-367b920.md): AVD API 36 đạt hai gói học offline qua mở lạnh, quiz không đổi lịch, 0 packet UID app khi học gói dù mạng bật. Đây là APK cục bộ, chưa có CI/review; không thay Pad hoặc 5 người học. [Tìm và học từ YouTube trên cùng APK](docs/evidence/g1-live-search-367b920.md): 20 kết quả, mở đúng ID ở hàng đầu, nghe/tra/lưu/ôn và về đúng 13.960 ms.
 
 **F1, tìm video:** khi nộp lượt mới, app dọn kết quả cũ; URL không phải YouTube dừng thao tác trước và không giữ nút Thử lại của lỗi trước. AVD API 36, adapter fixture: trước sửa và rollback cùng tái hiện hai lỗi; bản sửa đạt 11/11 ca, gồm retry lỗi mạng, 403/429, quyền sở hữu request và Android Share. Bản ghép với màn Giấy phép lần đầu 11/12 do test 403 không thấy cây Compose; lượt riêng với cùng hai APK đạt 12/12. SHA-256 APK debug bản ghép: `57c800172a1703225016b102d86222ea71b28e7b1600a6ddbf95c4d9c643b7c4`. Không gọi YouTube; chưa thay CI hoặc nghiệm thu trên Pad/người học.
