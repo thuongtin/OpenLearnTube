@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F2, phụ đề đã lưu khi nguồn trả 429:** trên AVD API 36, test dùng bộ nạp 429 mô phỏng và Room thật. Nếu đã có cue đúng ID, ngôn ngữ và loại phụ đề, app hiển thị bản đã lưu, không đổi MediaItem hoặc vị trí 3.300 ms, tra và lưu được từ trong câu 3.000 ms. Nếu thiếu bản lưu đúng, vẫn báo nguồn giới hạn; lỗi thiếu lời thông thường không lấy bản cũ. Không gọi lại nguồn hay tạo gói mới từ EN cũ. Chưa có bằng chứng YouTube live trả phụ đề ở lần đầu, không thay phép Pad.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.

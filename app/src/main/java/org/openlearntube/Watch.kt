@@ -91,7 +91,10 @@ import java.util.Locale
                 }
                 if(m.learning) {
                     val cue=service?.studied ?: current
-                    if("vi" in v.unloadedCaptions && "en" !in v.rateLimitedCaptions) {
+                    if("en" in v.savedCaptions) Text("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).")
+                    if("vi" in v.savedCaptions) Text("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).")
+                    if("vi" in v.unloadedCaptions && "vi" !in v.savedCaptions &&
+                        ("en" !in v.rateLimitedCaptions || "en" in v.savedCaptions)) {
                         Text(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.")
                     }
                     if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
@@ -118,7 +121,10 @@ import java.util.Locale
                 }
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
-                if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
+                if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
+                if(!v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions &&
+                    (v.video ?: v.audio)?.startsWith("file:")!=true) {
+                    if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
                     val progress=m.transfer
                     if(progress?.finalizing==true) {
                         Text("Đang hoàn tất gói đã tải…")

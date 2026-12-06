@@ -36,6 +36,19 @@ data class Due(val id:Long,val revision:Int)
         removeCues(id,t.language); track(CaptionTrack(id,t.language,t.auto))
         putCues(t.lines.mapIndexed { i,l -> Cue(id,t.language,i,l.start,l.end,l.text) })
     }
+    @Query("SELECT * FROM CaptionTrack WHERE source=:id AND language=:language")
+    abstract suspend fun captionTrack(id:String,language:String):CaptionTrack?
+    @Query("SELECT * FROM Cue WHERE source=:id AND language=:language ORDER BY ordinal")
+    abstract suspend fun captionCues(id:String,language:String):List<Cue>
+    @Transaction open suspend fun savedTranscript(id:String,language:String,auto:Boolean):Track? {
+        val saved=captionTrack(id,language)?.takeIf { it.auto==auto && it.format=="ttml" } ?: return null
+        val cues=captionCues(id,language)
+        if(cues.isEmpty() || cues.withIndex().any { (i,c) ->
+            c.ordinal!=i || c.start<0 || c.end<=c.start || c.text.isBlank() ||
+                (i>0 && c.start<cues[i-1].start)
+        })return null
+        return Track(saved.language,saved.auto,cues.map { Line(it.start,it.end,it.text) })
+    }
     @Query("SELECT * FROM Card ORDER BY id DESC") abstract fun cards():Flow<List<Card>>
     @Query("SELECT * FROM Card WHERE id=:id") abstract suspend fun card(id:Long):Card?
     @Query("SELECT id FROM Card WHERE source=:source AND start=:start AND end=:end AND sentence=:sentence AND lo=:lo AND hi=:hi") abstract suspend fun existing(source:String,start:Long,end:Long,sentence:String,lo:Int,hi:Int):Long
