@@ -285,7 +285,13 @@ class PartialTransferUiTest {
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
             nav("Hôm nay");click("Về trình phát");attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            val retry=hasText("Tải chỉ âm thanh") and hasClickAction()
+            // Watch may have retained the deep transcript scroll position.
+            val viewport=ui.onNode(hasScrollToIndexAction())
+            viewport.performScrollToIndex(0)
+            viewport.performScrollToNode(retry)
+            ui.onNode(retry).assertIsDisplayed().performClick()
+            until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy();assertEquals(2,s.requests.get())
             val p=rows().single{it.kind=="audio"}
             val f=File(File(root,p.directory),"audio")
