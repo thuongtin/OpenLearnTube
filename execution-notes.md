@@ -78,6 +78,8 @@
 
 **F1, liên kết media không còn dùng được:** [Cập nhật biên bản lỗi media](docs/evidence/f1-player-errors.md) về thao tác chủ động lấy link mới sau 404/410. Ca 410 kéo dài trên AVD: Media3 giảm từ 4 GET tự động còn 1 GET mỗi lần mở; thử lại chủ động thêm đúng 1 GET. Lấy link mới đúng ID thực hiện một resolve bổ sung, hình/tiếng trở lại tại 3.204 ms từ mốc 3.200 ms, thẻ và lịch ôn không đổi. Chưa đo YouTube live hoặc Pad.
 
+**F1/F2, đổi URL hết hạn:** [Đối chứng AOSP API 36](docs/evidence/f2-renew-study-cue.md) cho thấy app cũ làm mất biên câu sau HTTP 410. Bản sửa giữ Nghe một lần và Lặp câu, không gọi lại link hết hạn. Phép này dùng fixture và không thay phần kiểm Pad.
+
 **F2, hai lượt nạp chồng nhau:** trên AVD API 36 với HTTPS loopback, hai lượt bắt đầu trước khi phản hồi 429 đầu tiên được trả. Trước sửa máy chủ nhận 2 GET, sau sửa chỉ nhận 1 GET; cả hai lượt đều báo giới hạn và gói tải vẫn không dùng EN chưa lấy được. Sáu ca phụ đề đạt, gồm bản đã lưu đúng nguồn. Ca rollback trên AVD riêng trả lại 2 GET. Không gọi YouTube; chưa thay bằng chứng phụ đề YouTube live hoặc kiểm trên Pad.
 
 **F1, mở lại ngay sau khi hết bài:** [Đối chứng trên AVD](docs/evidence/g1-completed-history-replay.md) cho Media3 kết thúc thật trong khi checkpoint chưa kịp ghi. Bấm Tiếp tục với mốc Room 8.500 ms của bài 9.000 ms: trước sửa và rollback mở 8.500 ms; bản sửa phát từ 0 ms. Giữ mốc chỉ định và checkpoint hiện tại. Không thay các phép Pad hoặc YouTube live.
