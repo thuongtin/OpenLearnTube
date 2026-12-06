@@ -91,7 +91,18 @@ class Desk internal constructor(
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
     var gloss by mutableStateOf(""); private set
     private var glossEdited=false
-    fun editGloss(value:String) { glossEdited=true; gloss=value }
+    internal var selectedEntry by mutableStateOf<Entry?>(null); private set
+    fun editGloss(value:String) {
+        glossEdited=true
+        selectedEntry=null
+        gloss=value
+    }
+    internal fun chooseEntry(entry:Entry) {
+        if(selection==null || entry !in entries)return
+        glossEdited=true
+        selectedEntry=entry
+        gloss=entry.gloss
+    }
     var entries by mutableStateOf(emptyList<Entry>())
     var lookupBusy by mutableStateOf(false); private set
     internal var activeDownload by mutableStateOf<ActiveDownload?>(null); private set
@@ -348,13 +359,16 @@ class Desk internal constructor(
         val term=selection?.term ?:return
         val generation=++lookupGeneration
         lookupJob?.cancel()
-        gloss=""; glossEdited=false; entries=emptyList(); lookupBusy=true
+        gloss=""; glossEdited=false; selectedEntry=null; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
                 val found=lookupSource(dictionary,term)
                 if(generation==lookupGeneration) {
                     entries=found
-                    if(!glossEdited) gloss=found.firstOrNull()?.gloss.orEmpty()
+                    if(!glossEdited) {
+                        selectedEntry=found.firstOrNull()
+                        gloss=selectedEntry?.gloss.orEmpty()
+                    }
                 }
             } catch(e:Exception) {
                 if(e is CancellationException || generation==lookupGeneration) throw e
@@ -367,7 +381,7 @@ class Desk internal constructor(
     fun closeLookup(restore:Boolean=true) {
         val s=selection ?:return
         ++lookupGeneration
-        lookupJob?.cancel(); lookupJob=null; selection=null; lookupBusy=false
+        lookupJob?.cancel(); lookupJob=null; selection=null; selectedEntry=null; lookupBusy=false
         if(restore) player?.engine?.let { if(it.currentPosition!=s.position) it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
     }
     fun save() {

@@ -257,7 +257,7 @@ private fun Player.bufferingMediaId():String? =
         // Keep the first result above secondary controls without putting all senses before them.
         if(m.lookupBusy) Text("Đang mở từ điển…")
         else if(firstMeaning==null) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
-        else OutlinedButton(onClick={m.editGloss(firstMeaning.gloss)},modifier=Modifier.testTag("lookup-primary-meaning")) {
+        else OutlinedButton(onClick={m.chooseEntry(firstMeaning)},modifier=Modifier.testTag("lookup-primary-meaning")) {
             Text(firstMeaning.gloss)
         }
         Actions {
@@ -273,10 +273,13 @@ private fun Player.bufferingMediaId():String? =
             if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
                 engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
         }
-        firstMeaning?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
+        m.selectedEntry?.let { entry ->
+            val details=listOf(entry.ipa,entry.source,entry.note).filter(String::isNotBlank)
+            if(details.isNotEmpty()) Text(details.joinToString("\n"))
+        }
         for(i in 1 until m.entries.size) {
             val e=m.entries[i]
-            Action(e.gloss){m.editGloss(e.gloss)}
+            Action(e.gloss){m.chooseEntry(e)}
         }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         if(inlineActions) {
