@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Tiền kiểm cập nhật QA cùng chữ ký:** [Giữ dữ liệu và mở hai gói sau cập nhật](docs/evidence/qa-same-signer-upgrade-107fd562.md). AVD API 36 giữ nguyên 8 bảng Room và 4 SHA-256 tệp gói; cả gói âm thanh lẫn gói video tiến playhead khi mất mạng. Không cài, cập nhật hoặc thay dữ liệu trên Pad; vẫn cần nghiệm thu máy thật và nghiên cứu 5 người.
+
 **F2, bài kiểm bật Học và đánh dấu bài:** [Đối chứng AVD trước, sau và hoàn tác](docs/evidence/f2-study-toggle-readiness.md). Bài kiểm đợi nút tương tác đã xuất hiện rồi mới quyết định bấm; 6/6 ca phụ đề và mở lạnh đúng ba bookmark. Không thay hành vi trên app hoặc nghiệm thu máy thật.
 
 **F3, kiểm giữ nghĩa khi nút mở rộng cụm bị cuộn khuất:** [Đối chứng AVD trước và sau](docs/evidence/f3-lookup-touch-viewport.md). Bài test tìm lại vùng chạm trước khi dispatch, vẫn chạm thật một lần và kiểm thẻ đã lưu. Không đổi mã app hoặc thay nghiệm thu Pad/người học.
