@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -51,41 +52,63 @@ class StudyTypographyUiTest {
 /** Drives actual Android accessibility actions without replacing the application's frame clock. */
 internal class NativeQuizFixtureUi(private val appPackage:String) {
     private val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
-    private fun nodes():Sequence<AccessibilityNodeInfo> {
+    private fun activeRoot():AccessibilityNodeInfo? {
         if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
-        val root=automation.rootInActiveWindow ?:return emptySequence()
-        if(root.packageName?.toString()!=appPackage)return emptySequence()
-        fun walk(n:AccessibilityNodeInfo,depth:Int):Sequence<AccessibilityNodeInfo> = sequence {
-            yield(n)
-            if(depth<20) for(i in 0 until n.childCount) n.getChild(i)?.let{ yieldAll(walk(it,depth+1)) }
-        }
-        return walk(root,0).filter{it.isVisibleToUser}
+        return automation.rootInActiveWindow
     }
 
-    private fun labelled(label:String)=nodes().filter{node->
+    private fun walk(n:AccessibilityNodeInfo,depth:Int=0):Sequence<AccessibilityNodeInfo> = sequence {
+        yield(n)
+        if(depth<20) for(i in 0 until n.childCount) n.getChild(i)?.let{yieldAll(walk(it,depth+1))}
+    }
+
+    private fun nodes()=activeRoot()?.takeIf { it.packageName?.toString()==appPackage }
+        ?.let { walk(it).filter { node -> node.isVisibleToUser } } ?: emptySequence()
+
+    private fun matches(node:AccessibilityNodeInfo,label:String)=
         listOfNotNull(node.text,node.contentDescription).any{it.toString()==label}
-    }
 
-    private fun <T:Any> await(label:String,read:()->T?):T {
+    private fun <T:Any> await(label:String,evidence:()->String={""},read:()->T?):T {
         val end=SystemClock.elapsedRealtime()+10_000
         do {
             read()?.let { return it }
             SystemClock.sleep(45)
         } while(SystemClock.elapsedRealtime()<end)
-        throw AssertionError("Native quiz condition not met: $label")
+        throw AssertionError("Native quiz condition not met: $label"+evidence())
     }
 
-    fun waitForLabel(label:String)=await(label){labelled(label).singleOrNull()}
+    fun waitForLabel(label:String)=await(label){nodes().singleOrNull { matches(it,label) }}
 
     fun click(label:String) {
-        val node=await("enabled action $label"){
-            labelled(label).mapNotNull{target->
-                generateSequence(target){it.parent}.take(6).firstOrNull{n->
-                    n.isEnabled && n.isClickable && n.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK}
+        var evidence=""
+        val node=await("enabled action $label",{evidence}){
+            val root=activeRoot()
+            when {
+                root==null -> {
+                    evidence=" [root=none]"
+                    null
                 }
-            }.distinct().singleOrNull()
+                root.packageName?.toString()!=appPackage -> {
+                    // Do not log another window's package, text or node labels.
+                    evidence=" [root=other]"
+                    null
+                }
+                else -> {
+                    val scope=Rect().also(root::getBoundsInScreen)
+                    val matching=walk(root).filter { matches(it,label) }.toList()
+                    val visible=matching.filter { it.isVisibleToUser }
+                    val actions=visible.mapNotNull { target ->
+                        generateSequence(target){it.parent}.take(6).firstOrNull { n ->
+                            n.isEnabled && n.isClickable && n.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }
+                        }
+                    }.distinct()
+                    evidence=" [root=target bounds=${scope.width()}x${scope.height()} matching=${matching.size}"+
+                        " visible=${visible.size} enabledActions=${actions.size}]"
+                    actions.singleOrNull()
+                }
+            }
         }
-        assertTrue("Android rejected action $label",node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertTrue("Android rejected action $label"+evidence,node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
     fun type(value:String) {

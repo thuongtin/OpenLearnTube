@@ -11,6 +11,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +51,11 @@ import java.util.Locale
     val problem=remember(v,shownError){shownError?.let{playerProblem(ctx,v,it)}}
     LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
     val lines=v.en?.lines.orEmpty()
+    val enFailure=when {
+        "en" in v.rateLimitedCaptions -> "Nguồn đang giới hạn tải lời EN (HTTP 429). Bạn vẫn có thể xem và đánh dấu bài."
+        "en" in v.unloadedCaptions -> "Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
+        else -> null
+    }
     val trackedLines=if(m.learning) lines else emptyList()
     var current by remember(pl,trackedLines) { mutableStateOf(Transcript.active(trackedLines,pl.currentPosition)) }
     LaunchedEffect(pl,trackedLines) {
@@ -85,11 +91,12 @@ import java.util.Locale
                 }
                 if(m.learning) {
                     val cue=service?.studied ?: current
-                    if("vi" in v.unloadedCaptions) Text("Chưa tải được lời VI.")
+                    if("vi" in v.unloadedCaptions && "en" !in v.rateLimitedCaptions) {
+                        Text(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.")
+                    }
                     if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
                     else if(lines.isEmpty()) Text(
-                        if("en" in v.unloadedCaptions) "Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
-                        else "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
+                        enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
                     )
                     else {
                         Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công")
@@ -104,7 +111,11 @@ import java.util.Locale
                         if(v.vi!=null) Action(if(m.showVi)"Ẩn VI" else "Hiện VI"){m.showVi=!m.showVi}
                     }
                 }
-                if(!m.learning && v.pendingCaptions.any { it.language=="en" }) Action("Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
+                if(!m.learning) {
+                    if(v.pendingCaptions.any { it.language=="en" }) {
+                        Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
+                    } else if(lines.isEmpty() && enFailure!=null) Text(enFailure)
+                }
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
                 if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
@@ -181,6 +192,13 @@ import java.util.Locale
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(s.term,style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() }.padding(vertical=8.dp))
         Text(s.cue.text)
+        val firstMeaning=m.entries.firstOrNull()
+        // Keep the first result above secondary controls without putting all senses before them.
+        if(m.lookupBusy) Text("Đang mở từ điển…")
+        else if(firstMeaning==null) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
+        else OutlinedButton(onClick={m.editGloss(firstMeaning.gloss)},modifier=Modifier.testTag("lookup-primary-meaning")) {
+            Text(firstMeaning.gloss)
+        }
         Actions {
             Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
             Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
@@ -194,10 +212,11 @@ import java.util.Locale
             if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
                 engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
         }
-        if(m.lookupBusy) Text("Đang mở từ điển…")
-        else if(m.entries.isEmpty()) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
-        m.entries.firstOrNull()?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
-        m.entries.forEach { e->Action(e.gloss){m.editGloss(e.gloss)} }
+        firstMeaning?.let { Text(listOf(it.ipa,it.source,it.note).filter(String::isNotBlank).joinToString("\n")) }
+        for(i in 1 until m.entries.size) {
+            val e=m.entries[i]
+            Action(e.gloss){m.editGloss(e.gloss)}
+        }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         Action("Lưu từ và câu",!m.lookupBusy){m.save()}
     }

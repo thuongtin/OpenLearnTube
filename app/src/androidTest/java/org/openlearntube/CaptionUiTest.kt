@@ -27,10 +27,10 @@ import org.junit.Test
 class CaptionUiTest {
     companion object {
         @JvmStatic @BeforeClass fun guard(){
-            assumeTrue(InstrumentationRegistry.getArguments().getString("f2Case") in setOf("bookmark","cold","failed"))
+            assumeTrue(InstrumentationRegistry.getArguments().getString("f2Case") in setOf("bookmark","cold","failed","limited"))
             check(android.os.Build.HARDWARE in setOf("goldfish","ranchu"))
         }
-        private val ids=mapOf("auto" to "F2autoEN001","vi" to "F2onlyVI001","none" to "F2noText001","failed" to "F2failed001")
+        private val ids=mapOf("auto" to "F2autoEN001","vi" to "F2onlyVI001","none" to "F2noText001","failed" to "F2failed001","limited" to "F2limit0001")
     }
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private val instrumentation get()=InstrumentationRegistry.getInstrumentation()
@@ -48,6 +48,7 @@ class CaptionUiTest {
     private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
     private val missing="Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
     private val failed="Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
+    private val limited="Nguồn đang giới hạn tải lời EN (HTTP 429). Bạn vẫn có thể xem và đánh dấu bài."
     private fun offline(){
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         assertEquals(PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
@@ -115,6 +116,56 @@ class CaptionUiTest {
                 ui.onNodeWithText(failed).assertExists();ui.onNodeWithText(missing).assertDoesNotExist()
                 assertAbsentControls();advance("failed")
             }finally{server.close();pool.shutdownNow();File(ctx.cacheDir,"f2-port").delete()}
+        }
+    }
+    @Test fun limited(){
+        offline()
+        fixtureTlsServer(ctx).use{server->
+            val portFile=File(ctx.cacheDir,"f2-port")
+            portFile.writeText(server.localPort.toString())
+            val requests=java.util.concurrent.atomic.AtomicInteger()
+            val pool=Executors.newSingleThreadExecutor()
+            val reply=pool.submit {
+                server.soTimeout=12000
+                server.accept().use{sock->
+                    requests.incrementAndGet()
+                    sock.soTimeout=10000
+                    val input=sock.getInputStream().bufferedReader(Charsets.US_ASCII)
+                    check(input.readLine()=="GET /en.ttml HTTP/1.1")
+                    while(!input.readLine().isNullOrEmpty()){ }
+                    sock.getOutputStream().apply{
+                        write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        flush()
+                    }
+                }
+                server.soTimeout=3500
+                try{server.accept().use{requests.incrementAndGet()}}
+                catch(_:java.net.SocketTimeoutException){ }
+            }
+            try{
+                open("limited")
+                ui.onNodeWithText("Bật chế độ Học").assertExists()
+                click("Nạp lời để tải bài")
+                until{ui.runOnIdle{
+                    Playback.activeSource.value?.let{it.id==ids["limited"] && it.pendingCaptions.isEmpty()}==true
+                }}
+                val inWatch=has(limited)
+                advance("limited")
+                if(has("Bật chế độ Học"))click("Bật chế độ Học")
+                val inStudy=has(limited)
+                reply.get(15,TimeUnit.SECONDS)
+                Log.i("OLT-F2","fixtureHttp=429 requests=${requests.get()} watchLabel=$inWatch studyLabel=$inStudy downloadReady=${has("Tải video có tiếng") || has("Tải chỉ âm thanh")}")
+                assertEquals(1,requests.get())
+                assertTrue("A denied preload must explain why the download choices did not appear",inWatch)
+                assertTrue("Entering study must keep the same clear denial explanation",inStudy)
+                ui.onNodeWithText(failed).assertDoesNotExist()
+                ui.onNodeWithText(missing).assertDoesNotExist()
+                ui.onAllNodesWithText("Tải video có tiếng",substring=true).assertCountEquals(0)
+                ui.onAllNodesWithText("Tải chỉ âm thanh",substring=true).assertCountEquals(0)
+                assertAbsentControls()
+                click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
+                ui.runOnIdle{assertNull(Playback.running.value?.engine?.playerError)}
+            }finally{server.close();pool.shutdownNow();portFile.delete()}
         }
     }
     @Test fun bookmark(){
