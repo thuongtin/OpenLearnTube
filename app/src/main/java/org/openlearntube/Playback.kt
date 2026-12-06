@@ -32,6 +32,9 @@ internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
         if(terminalUrl(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
 }
 
+internal enum class CueMode { ONCE, LOOP, QUIZ }
+internal data class CuePlayback(val line:Line,val mode:CueMode)
+
 class Playback:MediaSessionService() {
     private lateinit var session:MediaSession
     lateinit var engine:ExoPlayer; private set
@@ -39,10 +42,10 @@ class Playback:MediaSessionService() {
     private val dao by lazy { StudyDb.get(this).dao() }
     private val checkpointGate=Mutex()
     val source:Video? get()=activeSource.value
-    var segment by mutableStateOf<Line?>(null); private set
+    internal var cuePlayback by mutableStateOf<CuePlayback?>(null); private set
+    val segment get()=cuePlayback?.line
     var studied by mutableStateOf<Line?>(null); private set
-    internal var quizSample:Line?=null; private set
-    private var loop=false
+    internal val quizSample get()=cuePlayback?.takeIf { it.mode==CueMode.QUIZ }?.line
     private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
     override fun onCreate() {
@@ -119,7 +122,7 @@ class Playback:MediaSessionService() {
     }
 
     @OptIn(UnstableApi::class)
-    fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,sample:Line?=null) {
+    internal fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,cue:CuePlayback?=null) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
         val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
@@ -128,24 +131,23 @@ class Playback:MediaSessionService() {
         historyResume=null
         engine.setMediaSource(src,position.coerceAtLeast(0))
         if(resumeFromHistory && position>0)historyResume=video.id to position
-        if(sample!=null) configureSegment(sample,false,quiz=true)
+        if(cue!=null) configureSegment(cue)
         engine.prepare(); engine.play()
     }
     private fun finishSegment() {
-        val cue=segment ?:return
-        if(loop){ engine.seekTo(cue.start);engine.play() }
-        else { engine.pause();segment=null;studied=cue;quizSample=null }
+        val active=cuePlayback ?:return
+        if(active.mode==CueMode.LOOP){ engine.seekTo(active.line.start);engine.play() }
+        else { engine.pause();cuePlayback=null;studied=active.line }
     }
-    private fun configureSegment(cue:Line,repeat:Boolean,quiz:Boolean) {
-        studied=cue; segment=cue; loop=repeat; quizSample=cue.takeIf { quiz }
+    private fun configureSegment(cue:CuePlayback) {
+        studied=cue.line; cuePlayback=cue
     }
-    private fun startSegment(cue:Line,repeat:Boolean,quiz:Boolean) {
-        configureSegment(cue,repeat,quiz)
-        engine.seekTo(cue.start); engine.play()
+    internal fun listenCue(cue:CuePlayback) {
+        configureSegment(cue)
+        engine.seekTo(cue.line.start); engine.play()
     }
-    internal fun listenQuizSample(cue:Line) = startSegment(cue,false,true)
-    fun listen(cue:Line,repeat:Boolean) = startSegment(cue,repeat,false)
-    fun continuous() { segment=null;studied=null;quizSample=null }
+    fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
+    fun continuous() { cuePlayback=null;studied=null }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
     override fun onDestroy() { running.value=null; activeSource.value=null; scope.cancel(); session.release(); engine.release(); super.onDestroy() }
 }

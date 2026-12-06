@@ -64,6 +64,8 @@
 
 **F7: nghe mẫu từ quiz.** [AVD kiểm dừng theo câu lưu và giữ câu trả lời khi Back](evidence/f7-quiz-sample-cue.md), kể cả ca URL fixture trả 410 rồi lấy liên kết mới. [Ca đối chứng chờ Room phát thẻ](evidence/f7-quiz-hydration.md) vẫn dừng đúng biên sau khi lấy URL mới. Đây không phải nghe loa trên Pad hay thử với người học.
 
+**F1/F2, đổi URL hết hạn:** [Đối chứng AOSP API 36](evidence/f2-renew-study-cue.md) cho thấy app cũ làm mất biên câu sau HTTP 410. Bản sửa giữ Nghe một lần và Lặp câu, không gọi lại link hết hạn. Phép này dùng fixture và không thay phần kiểm Pad.
+
 **G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. [Mở lạnh đúng AVD và APK ngày tiếp theo](evidence/g6-real-calendar-avd.md) cũng đạt: thẻ đến hạn, quiz không đổi lịch, và thẻ ôn mở đúng câu. Chưa thử với người học. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
 
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.

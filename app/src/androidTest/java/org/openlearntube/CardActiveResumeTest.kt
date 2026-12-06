@@ -127,7 +127,7 @@ class CardActiveResumeTest {
                         desk.page="quiz"
                         desk.playQuizSample(card)
                     }
-                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start,sample)}}
+                    await{main{!desk.busy && desk.resumeAsk==ResumeRequest(id,start,CuePlayback(sample,CueMode.QUIZ))}}
                     assertEquals(0,requests.get())
                     assertTrue(main{!player.engine.playWhenReady})
                     activity.onActivity{desk.confirmResume(checkNotNull(desk.resumeAsk))}
