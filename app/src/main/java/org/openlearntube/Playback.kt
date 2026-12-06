@@ -2,6 +2,7 @@ package org.openlearntube
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import androidx.annotation.OptIn
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
@@ -41,6 +42,7 @@ class Playback:MediaSessionService() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val dao by lazy { StudyDb.get(this).dao() }
     private val checkpointGate=Mutex()
+    private var checkpointFailed=false
     val source:Video? get()=activeSource.value
     internal var cuePlayback by mutableStateOf<CuePlayback?>(null); private set
     val segment get()=cuePlayback?.line
@@ -113,8 +115,16 @@ class Playback:MediaSessionService() {
 
     private suspend fun checkpoint() {
         if(!checkpointGate.tryLock())return
-        try { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
-        finally { checkpointGate.unlock() }
+        try {
+            val id=source?.id ?: return
+            dao.position(id,engine.currentPosition.coerceAtLeast(0))
+            checkpointFailed=false
+        } catch(e:SQLiteException) {
+            // A rejected history write must not stop playback or the cue timer.
+            // The next checkpoint uses the then-current source and position.
+            if(!checkpointFailed) android.util.Log.w("OLT-Player","history checkpoint rejected: ${e.javaClass.simpleName}")
+            checkpointFailed=true
+        } finally { checkpointGate.unlock() }
     }
     internal fun canReplayCompleted(id:String):Boolean=engine.run {
         playbackState==Player.STATE_ENDED && currentMediaItem?.mediaId==id &&
