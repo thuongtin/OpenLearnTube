@@ -12,6 +12,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: python3 tools/test-study-restore.py
       - run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
+      - run: ./gradlew :app:lintDebug
       - run: cd app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

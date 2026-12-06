@@ -2,7 +2,9 @@ package org.openlearntube
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.*
+import androidx.media3.common.util.UnstableApi
 import androidx.compose.runtime.*
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
@@ -18,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** A denial from the media server is terminal, unlike an unavailable optional caption. */
+@OptIn(UnstableApi::class)
 internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
     private fun terminalUrl(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
         generateSequence<Throwable>(info.exception){it.cause}.filterIsInstance<InvalidResponseCodeException>()
@@ -115,6 +118,7 @@ class Playback:MediaSessionService() {
             duration>0 && isCurrentMediaItemSeekable && !isCurrentMediaItemLive && !isCurrentMediaItemDynamic
     }
 
+    @OptIn(UnstableApi::class)
     fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,sample:Line?=null) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
