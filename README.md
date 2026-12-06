@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug khớp main `51cf804`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47683442891/artifacts/16002153174) · [checksum và biên bản](docs/evidence/integrated-main-51cf804.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit đã ghim bên dưới; APK build cục bộ có thể có checksum và chữ ký khác. Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật tại chỗ cho Pad. [Snapshot lịch sử 8e07c3b](docs/evidence/integrated-main-8e07c3b.md).
+**Tải để thử:** [APK debug bản tích hợp `a9c9467`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47697037010/artifacts/16007606688) · [checksum và biên bản](docs/evidence/candidate-a9c9467.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot cũ `51cf804`](docs/evidence/integrated-main-51cf804.md).
 
 ## Build và cài từ checkout sạch
 
