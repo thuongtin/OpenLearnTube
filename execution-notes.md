@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F3, phân biệt lỗi trong bài kiểm và lúc đóng Activity:** [job API 36 x86_64](https://github.com/thuongtin/OpenLearnTube/actions/runs/47690333396/job/146211109224) ở PR #111 crash tại `CompositionImpl.dispose`, trước khi có mốc chọn câu của ca `local` trong log; không đủ bằng chứng quy lỗi cho TTS. [Chạy lại đúng job trên cùng commit](https://github.com/thuongtin/OpenLearnTube/actions/runs/47690333396/job/146213450239) đạt. Instrumentation nay ghi pha và kết quả thân test trước khi rule đóng Activity, rồi ném lại đúng lỗi gốc; không đổi mã app hay timeout. Đối chứng trên hai AVD API 36 arm64 đều đạt 5/5, chưa tái hiện hoặc xác định nguyên nhân crash lần đầu.
+
 **Snapshot tích hợp `51cf804`:** [APK, checksum, build sạch và gói offline](docs/evidence/integrated-main-51cf804.md). Đúng APK CI đạt 5/5 pha trên AOSP API 36 không GMS, 0 packet đi từ UID app khi học ngoại tuyến dù mạng bật, p95 AVD 221,373 ms qua 30 lượt tra. TalkBack ở chữ 200% chọn được nghĩa thay thế; chưa thay nghiệm thu Pad và nghiên cứu 5 người.
 
 **G4, đầu ra số từ gói tải thật qua fixture HTTPS trên APK `51cf804`:** [Đối chiếu hai gói](docs/evidence/g4-https-digital-51cf804.md) khớp byte nguồn. Gói video có 96 mốc trình chiếu và tín hiệu tiếng đúng mẫu; gói audio có tín hiệu đúng mẫu và không có frame video. Sau mở lạnh ở chế độ máy bay, học được từ cả hai gói, quiz không đổi lịch ôn. Chưa đo loa hoặc Pad.
