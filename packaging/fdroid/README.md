@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit efdea0e](https://github.com/thuongtin/OpenLearnTube/commit/efdea0e387b9aa821625ea33870d3a45f233c657) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 51cf804](https://github.com/thuongtin/OpenLearnTube/commit/51cf804b52f20566180443eece8fec849d8ea88e) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
 Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
@@ -10,6 +10,8 @@ fdroid rewritemeta -l org.openlearntube.android
 fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
+
+**Lượt kiểm từ `51cf804`.** Cả bốn lệnh thoát 0, gồm quét nguồn và nhị phân. APK cục bộ unsigned: `29a73ad5f3ffb2caa54cd6b2ff17b398967a494ddd7dd44caee3c6e7b53a771e`. Khớp 5 asset với mã nguồn, minSdk 24, targetSdk 35. [Biên bản snapshot](../../docs/evidence/integrated-main-51cf804.md). Không đổi versionCode, không gửi duyệt hay phát hành.
 
 **Lượt kiểm từ `efdea0e`.** Cả bốn lệnh thoát 0; build và quét nhị phân đạt. APK unsigned ở lượt này: `edcfb10489ab25398f13c4dcb33837ff8a4864157080575dd0360eead1fa64fd`. Cùng mã ứng dụng với snapshot kiểm thử `0e68dcb`; PR #103 chỉ thêm kiểm thử và tài liệu. Đủ năm asset, minSdk 24, targetSdk 35, không xin quyền micro, tắt backup. Chưa gửi duyệt.
 
