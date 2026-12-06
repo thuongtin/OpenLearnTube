@@ -200,14 +200,15 @@ class Desk internal constructor(
             }
             service.withCheckpointBarrier {
                 val previous=service.source?.id
-                // A finished player does not supply a resume point; use the saved history instead.
                 val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
                 val saved=if(at==null && !canResumeLive) dao.lesson(id)?.position else null
                 currentCoroutineContext().ensureActive()
                 if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()))
                     throw IOException("Playback changed before open")
                 val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
-                val pos=at ?: livePosition?.takeIf { canResumeLive } ?: saved ?: 0
+                // The active player's EOF is newer than an in-range periodic history write.
+                val completed=at==null && previous==id && service.canReplayCompleted(id)
+                val pos=at ?: if(completed) 0 else livePosition?.takeIf { canResumeLive } ?: saved ?: 0
                 // Accept the switch once. A later share owns the route, but must not leave a
                 // committed resume point for media we did not switch to.
                 withContext(NonCancellable) {
@@ -228,7 +229,7 @@ class Desk internal constructor(
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null)
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }
