@@ -12,9 +12,11 @@ import androidx.media3.common.Player
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -32,12 +34,13 @@ class SavedCaptionUiTest {
     private val ctx get() = ui.activity.applicationContext
     private val dao get() = StudyDb.get(ctx).dao()
     private fun present(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-    private fun tap(text: String, insideLookup: Boolean = false) {
+    private fun tap(text: String, scroll: Boolean = false, touch: Boolean = false) {
         val match = hasText(text) and hasClickAction()
         ui.waitUntil(15_000) { ui.onAllNodes(match).fetchSemanticsNodes().size == 1 }
         val button = ui.onNode(match)
-        if (insideLookup) button.performScrollTo()
-        button.assertIsEnabled().performClick()
+        if (scroll) button.performScrollTo()
+        button.assertIsDisplayed().assertIsEnabled()
+        if (touch) button.performTouchInput { click() } else button.performClick()
     }
 
     @Test fun readsOnlyMatchingSavedTracksWhenCaptionRequestIsRateLimited() {
@@ -66,7 +69,7 @@ class SavedCaptionUiTest {
                     if (video.id == plainId) throw IOException("Fixture: missing optional track")
                     throw SourceDenied(429)
                 }
-            }) { dict, term -> dict.lookup(term) }
+            }) { dict, term -> withContext(Dispatchers.IO) { dict.lookup(term) } }
             ui.activity.setContent { App(desk) }
         }
         lateinit var oldItem: MediaItem
@@ -102,9 +105,17 @@ class SavedCaptionUiTest {
             ui.onNodeWithText("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).").assertExists()
             waitForNode("ticket")
             ui.onNodeWithText("Tải video có tiếng", substring = true).assertDoesNotExist()
-            tap("ticket")
-            ui.waitUntil(15_000) { ui.runOnIdle { desk.gloss.isNotBlank() && desk.selection?.cue?.start == 3000L } }
-            tap("Lưu từ và câu", insideLookup = true)
+            try {
+                tap("ticket", scroll = true, touch = true)
+                ui.waitUntil(15_000) { ui.runOnIdle { desk.selection?.cue?.start == 3000L } }
+                ui.waitUntil(15_000) { ui.runOnIdle { !desk.lookupBusy && desk.gloss.isNotBlank() } }
+            } finally {
+                val observed = ui.runOnIdle {
+                    "selectedCue=${desk.selection?.cue?.start} lookupBusy=${desk.lookupBusy} meaningReady=${desk.gloss.isNotBlank()}"
+                }
+                Log.i("OLT-SavedCaption", "cachedLookup $observed dialog=${present("Đóng bảng tra")}")
+            }
+            tap("Lưu từ và câu", scroll = true)
             ui.waitUntil(15_000) { runBlocking { dao.cards().first().size == 1 } }
             val card = runBlocking { dao.cards().first().single() }
             assertEquals(savedId, card.source)
