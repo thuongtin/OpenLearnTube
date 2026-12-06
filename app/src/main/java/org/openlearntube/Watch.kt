@@ -57,6 +57,10 @@ private fun Player.bufferingMediaId():String? =
             playerError==null
     }
 
+// Read the service-owned player on the Android main looper, not the composition's effect dispatcher.
+internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
+    withContext(Dispatchers.Main.immediate) { Transcript.active(lines,currentPosition) }
+
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
     val pl=service?.engine
@@ -91,7 +95,7 @@ private fun Player.bufferingMediaId():String? =
     LaunchedEffect(pl,trackedLines) {
         if(trackedLines.isEmpty())return@LaunchedEffect
         while(true) {
-            current=Transcript.active(trackedLines,pl.currentPosition)
+            current=pl.activeTranscriptLine(trackedLines)
             delay(100)
         }
     }
