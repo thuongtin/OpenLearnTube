@@ -86,4 +86,4 @@ jobs:
           arch: x86_64
           target: google_apis
           avd-name: olt-g4-ci
-          script: OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}
+          script: OLT_G4_READINESS_TRACE=${{ matrix.scenario == 'process-loss' && '1' || '0' }} OLT_DISPOSABLE_AVD=olt-g4-ci ${{ matrix.runner || 'tools/partial-transfer-avd.sh' }} emulator-5554 ${{ matrix.scenario }}

@@ -22,8 +22,16 @@ tmp=$(mktemp -d)
 run=$(basename "$tmp")
 installed=0; airplane=0; mounted=0
 packdir="/data/user/0/$pkg/no_backup/packs"
+trace_readiness=0
+if [[ "$mode" == process-loss && "${OLT_G4_READINESS_TRACE:-0}" == 1 ]]; then trace_readiness=1; fi
 cleanup(){
+  local code=$?
+  trap - EXIT
   if guard; then
+    if [[ "$trace_readiness" == 1 ]]; then
+      printf 'G4 readiness trace (lab APK, process-loss runner exit %s):\n' "$code"
+      a logcat -d -t 1200 -s 'OLT-PackReady:I' '*:S' || true
+    fi
     if [[ $mounted == 1 ]]; then
       a shell am force-stop --user 0 "$pkg"
       a shell nsenter -t 1 -m -- umount "$packdir"
@@ -33,10 +41,15 @@ cleanup(){
   fi
   # Only our mktemp directory. Never install this lab APK or its key on a personal device.
   python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$tmp"
+  exit "$code"
 }
 trap cleanup EXIT
 mkdir "$tmp/src"
 git -C "$repo" archive HEAD | tar -xf - -C "$tmp/src"
+if [[ "$trace_readiness" == 1 ]]; then
+  # Patch only the disposable lab archive. Normal app builds never see these probes.
+  (cd "$tmp/src"; git apply --unidiff-zero --check tools/g4-readiness-probe/trace.patch; git apply --unidiff-zero tools/g4-readiness-probe/trace.patch)
+fi
 debug="$tmp/src/app/src/debug"
 mkdir -p "$debug/res/raw" "$debug/res/xml"
 openssl req -new -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
