@@ -159,7 +159,7 @@ class SplitStreamJourneyTest {
         list.performScrollToNode(ticket)
         ui.onNode(ticket).performClick()
         waitFor{ui.runOnIdle{desk.gloss=="Vé."}}
-        click("Lưu từ và câu")
+        ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         waitFor{cardRows().size==1}
         nav("Hôm nay");click("Ôn thẻ đến hạn");click("Lật thẻ");click("Nhớ")
         val card=cardRows().single()

@@ -173,7 +173,9 @@ class LookupDraftUiTest {
             assertEquals("An intentionally cleared draft must also survive","",ui.runOnIdle { desk.gloss })
             click("Vé của tôi.")
             field.assertTextContains("Vé của tôi.")
-            click("Lưu từ và câu")
+            val saveControl=ui.onNode(save)
+            if(!saveControl.isDisplayed())saveControl.performScrollTo()
+            saveControl.assertIsDisplayed().performTouchInput { click(center) }
             ui.waitUntil(5000) { ui.runOnIdle { desk.selection==null } }
             val saved=runBlocking { desk.dao.cards().first().single(::ownsFixture) }
             assertEquals("my ticket",saved.word())

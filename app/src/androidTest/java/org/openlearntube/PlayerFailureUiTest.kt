@@ -117,7 +117,7 @@ class PlayerFailureUiTest {
         click("Bật chế độ Học")
         val row=hasText("Can you pick up my ticket?") and hasClickAction()
         ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
-        ui.onNode(row).performClick();until{present("ticket")};click("ticket");until{present("Vé.")};click("Lưu từ và câu")
+        ui.onNode(row).performClick();until{present("ticket")};click("ticket");until{present("Vé.")};ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         until{runBlocking{dao.cards().first().size==1}}
         val c=runBlocking{dao.cards().first().single()};val schedule=runBlocking{dao.schedule(c.id)}
         Origin().use{ s->

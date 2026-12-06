@@ -115,7 +115,7 @@ class SavedCaptionUiTest {
                 }
                 Log.i("OLT-SavedCaption", "cachedLookup $observed dialog=${present("Đóng bảng tra")}")
             }
-            tap("Lưu từ và câu", scroll = true)
+            ui.onNode(hasText("Lưu từ và câu") and hasClickAction()).assertIsDisplayed().performClick()
             ui.waitUntil(15_000) { runBlocking { dao.cards().first().size == 1 } }
             val card = runBlocking { dao.cards().first().single() }
             assertEquals(savedId, card.source)
