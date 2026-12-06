@@ -202,7 +202,8 @@ internal class PackChecks(
 // Only offer manually disjoint meaning families when the learner's saved gloss matches exactly.
 fun quizChoices(c:Card,all:List<Card>):List<String> {
     val catalog=mapOf("train" to setOf("tàu hỏa","xe lửa"),"apple" to setOf("quả táo"),"ticket" to setOf("vé"),"water" to setOf("nước"),"cat" to setOf("con mèo"))
-    fun verified(x:Card)=x.gloss.trim().lowercase(Locale.ROOT) in catalog[x.word().lowercase(Locale.ROOT)].orEmpty()
+    // Bundled glossary entries can end with a sentence period. Keep the saved label verbatim.
+    fun verified(x:Card)=normalizeStudyText(x.gloss).removeSuffix(".") in catalog[x.word().lowercase(Locale.ROOT)].orEmpty()
     if(!verified(c)) return emptyList()
     val others=all.filter {verified(it)&&!it.word().equals(c.word(),true)}.distinctBy {it.word().lowercase(Locale.ROOT)}.take(2)
     return if(others.size!=2) emptyList() else (others.map {it.gloss}+c.gloss).shuffled(kotlin.random.Random(c.id))
