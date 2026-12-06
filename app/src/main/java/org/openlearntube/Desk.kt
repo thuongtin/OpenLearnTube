@@ -111,14 +111,14 @@ class Desk internal constructor(
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
-    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,action:suspend (Long)->Unit) {
+    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,submittedQuery:String?=null,action:suspend (Long)->Unit) {
         val generation=++loadGeneration
-        loadJob?.cancel(); this.retry=retry
+        loadJob?.cancel(); retryRequest=RetryRequest(submittedQuery,retry)
         loadJob=viewModelScope.launch {
             busy=true; message=""
             try {
                 action(generation)
-                if(generation==loadGeneration)this@Desk.retry=null
+                if(generation==loadGeneration)retryRequest=null
             }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
@@ -126,7 +126,7 @@ class Desk internal constructor(
                 // A provider denial ends this attempt, whether it was an initial load or a refresh.
                 if(e is SourceDenied) {
                     if(refreshItem!=null)deniedRefresh=refreshItem
-                    this@Desk.retry=null
+                    retryRequest=null
                 }
                 message=when {
                     e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
@@ -141,11 +141,19 @@ class Desk internal constructor(
             }
         }
     }
-    var retry:(()->Unit)? by mutableStateOf(null); private set
+    private class RetryRequest(val submittedQuery:String?,val run:()->Unit)
+    private var retryRequest by mutableStateOf<RetryRequest?>(null)
+    private fun retryApplies(request:RetryRequest)=retryRequest===request &&
+        (request.submittedQuery==null || request.submittedQuery==query.trim())
+    val retry:(()->Unit)?
+        get()=retryRequest?.takeIf(::retryApplies)?.let { request ->
+            // An old click callback may outlive the TextField edit or the request itself.
+            { if(!busy && retryApplies(request))request.run() }
+        }
     private fun retireLoad() {
         ++loadGeneration
         loadJob?.cancel();loadJob=null
-        busy=false;retry=null
+        busy=false;retryRequest=null
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
@@ -173,7 +181,11 @@ class Desk internal constructor(
             message="Hãy dùng liên kết video YouTube."
             return
         }
-        load(::search) {
+        searchSubmittedQuery(text)
+    }
+    private fun searchSubmittedQuery(text:String) {
+        hits=emptyList()
+        load({searchSubmittedQuery(text)},submittedQuery=text) {
             hits=withContext(Dispatchers.IO) { searchSource(text) }
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
