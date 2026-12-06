@@ -1,6 +1,6 @@
 # Nghiệm thu OpenLearnTube Android
 
-**Bản tích hợp để kiểm thử `f3cc8a1`:** [APK, build sạch, kiểm hai gói ngoại tuyến và các gate còn mở](evidence/integrated-main-f3cc8a1.md). Alpha, chưa phát hành.
+**Bản tích hợp để kiểm thử `f3cc8a1`:** [APK, build sạch, kiểm hai gói ngoại tuyến và các gate còn mở](evidence/integrated-main-f3cc8a1.md). Alpha, chưa phát hành. Bổ sung một lượt tìm và phát YouTube live trên đúng APK của snapshot, cùng ca cập nhật QA tại chỗ với dữ liệu giả; cả hai trên AVD.
 
 **Bản tích hợp để kiểm thử `08ce233`:** [APK, checksum, build sạch và các gate còn mở](evidence/integrated-main-08ce233.md). PR #86 đã merge sau 13/13 job Android và Devin. Bằng chứng live và offline được đối chiếu với APK mới theo nội dung gói; chưa thay các phép Pad hoặc nghiên cứu 5 người.
 
