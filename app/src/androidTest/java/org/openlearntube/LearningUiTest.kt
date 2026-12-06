@@ -1,6 +1,10 @@
 package org.openlearntube
 
+import android.content.Intent
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import android.util.Log
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,10 +15,15 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 
 class LearningUiTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
-    private val room get()=StudyDb.get(ui.activity)
+    private val ui by lazy { createAndroidComposeRule<MainActivity>() }
+    @get:Rule val harness=TestRule { action, test ->
+        if (test.methodName == "emptyQuizTracksCommittedCard") action else ui.apply(action,test)
+    }
+    private val app get()=InstrumentationRegistry.getInstrumentation().targetContext
+    private val room get()=StudyDb.get(app)
     private val db get()=room.dao()
     private val input=hasText("Điền từ hoặc cụm") and hasSetTextAction()
     private val empty=hasText("Lưu ít nhất một câu để tạo bài.")
@@ -103,19 +112,79 @@ class LearningUiTest {
         assertEquals(before,runBlocking{db.schedule(saved.id)});assertEquals(1,eventCount(saved.id))
         mark("correct-schedule-preserved")
     }
-    @Test fun emptyQuizTracksCommittedCard()=observe {
+    @Test fun emptyQuizTracksCommittedCard() {
         assertEquals("Requires an empty disposable study notebook",0,runBlocking{db.cards().first().size})
-        openQuiz();await(empty);ui.onNode(input).assertDoesNotExist()
-        ui.onNodeWithText("Tìm video").assertIsEnabled()
-        mark("empty-before-insert")
-        val card=Card(source=Sample.id,title="Fixture",start=3000,end=6000,sentence="A ticket.",lo=2,hi=8,gloss="vé",createdDay=today())
-        val id=runBlocking{db.save(card)}
-        ownedId=id;expectedCard=card
-        // Hold the route constant: Room invalidation must deliver the added row to this open quiz.
-        mark("row-inserted");ready(card);assertEquals("quiz",route())
-        runBlocking{db.delete(id)};ownedId=null
-        await(empty);ui.onNode(input).assertDoesNotExist();assertEquals("quiz",route())
-        mark("empty-after-delete");ui.onNodeWithText("Tìm video").performClick()
-        await(hasText("Tìm video") and !hasClickAction());assertEquals("search",route())
+        ActivityScenario.launch<MainActivity>(Intent(app,MainActivity::class.java)).use { activity ->
+            val native=RealWindow(app.packageName)
+            fun assertRoute(expected:String) {
+                activity.onActivity { actual ->
+                    assertEquals(expected,ViewModelProvider(actual)[Desk::class.java].page)
+                }
+            }
+            native.click("Quiz từ câu đã lưu")
+            native.requireTransition("quiz empty",present=listOf("Quiz từ sổ từ","Lưu ít nhất một câu để tạo bài."),
+                enabled="Tìm video", forbidden="Điền từ hoặc cụm")
+            assertRoute("quiz")
+            mark("empty-before-insert")
+            val fixture=Card(source=Sample.id,title="Fixture",start=3000,end=6000,sentence="A ticket.",
+                lo=2,hi=8,gloss="vé",createdDay=today())
+            val id=runBlocking{db.save(fixture)}
+            ownedId=id
+            mark("row-inserted")
+            native.requireTransition("committed quiz card",present=listOf("Quiz từ sổ từ",fixture.cloze()),
+                enabled="Điền từ hoặc cụm",forbidden="Lưu ít nhất một câu để tạo bài.",editable=true)
+            assertRoute("quiz")
+            runBlocking{db.delete(id)}; ownedId=null
+            native.requireTransition("quiz empty after delete",present=listOf("Quiz từ sổ từ","Lưu ít nhất một câu để tạo bài."),
+                enabled="Tìm video",forbidden="Điền từ hoặc cụm")
+            assertRoute("quiz")
+            mark("empty-after-delete")
+            native.click("Tìm video")
+            native.requireTransition("search route",present=listOf("Tìm video"),forbidden="Quiz từ sổ từ")
+            assertRoute("search")
+        }
+    }
+
+    // An actual window recomposer must apply changes across Room invalidations. Using the
+    // simulated Compose clock here can instead run recompose inline on Room's executor.
+    private class RealWindow(private val appPackage:String) {
+        private val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        private fun descendants(node:AccessibilityNodeInfo,depth:Int=0):Sequence<AccessibilityNodeInfo> = sequence {
+            if(node.isVisibleToUser)yield(node)
+            if(depth<20) for(i in 0 until node.childCount) node.getChild(i)?.let { yieldAll(descendants(it,depth+1)) }
+        }
+        private fun nodes():List<AccessibilityNodeInfo> {
+            if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
+            val root=automation.rootInActiveWindow ?: return emptyList()
+            return if(root.packageName?.toString()==appPackage) descendants(root).toList() else emptyList()
+        }
+        private fun label(node:AccessibilityNodeInfo,text:String) =
+            node.text?.toString()==text || node.contentDescription?.toString()==text
+        private fun await(stage:String,check:(List<AccessibilityNodeInfo>)->Boolean) {
+            val deadline=SystemClock.elapsedRealtime()+12_000L
+            do {
+                val visible=nodes()
+                if(visible.isNotEmpty() && check(visible))return
+                SystemClock.sleep(50)
+            } while(SystemClock.elapsedRealtime()<deadline)
+            error("Timed out at real quiz window stage: $stage")
+        }
+        fun click(text:String) = await("click $text") { nodes ->
+            nodes.asSequence().filter { label(it,text) }.mapNotNull { target ->
+                generateSequence(target){it.parent}.take(7).firstOrNull { it.isClickable && it.isEnabled }
+            }.distinct().singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true
+        }
+        fun requireTransition(stage:String,present:List<String>,enabled:String?=null,forbidden:String,
+            editable:Boolean=false) = await(stage) { nodes ->
+            present.all { text->nodes.count { label(it,text) }==1 } &&
+                nodes.none { label(it,forbidden) } &&
+                (enabled==null || nodes.any { node->
+                    label(node,enabled) && generateSequence(node){it.parent}.take(5).any {
+                        it.isEnabled && if(editable) {
+                            it.isEditable && it.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_SET_TEXT }
+                        } else it.isClickable
+                    }
+                })
+        }
     }
 }
