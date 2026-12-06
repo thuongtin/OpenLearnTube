@@ -214,8 +214,28 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use {s->
             attach(s);val ex=startPartial(s,PartialTlsOrigin.Mode.CANCEL)
+            val attribution="Gói đang tải: $title · âm thanh"
+            val cancel=hasText("Hủy tải") and hasClickAction()
+            nav("Thư viện")
+            val libraryCanCancel=ui.onAllNodes(cancel).fetchSemanticsNodes().size==1
+            log("whileOnLibrary cancelAvailable=$libraryCanCancel stagedBytes=8192")
+            assertTrue("Library must allow cancellation of the existing download",libraryCanCancel)
+            ui.onNodeWithText(attribution).assertIsDisplayed()
+            ui.onNodeWithText("Đang tải: 8 KiB",substring=true).assertIsDisplayed()
+            nav("Hôm nay");click("Về trình phát")
+            ui.runOnIdle {
+                // Change only current playback to a different bundled fixture without captions.
+                val other=Sample.read(ctx).copy(id="g4_other_01",title="Different lesson",en=null,vi=null)
+                Playback.running.value!!.open(other,0)
+            }
+            until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_other_01"}}
+            ui.onNodeWithText(attribution).performScrollTo().assertIsDisplayed()
+            ui.onNode(cancel).performScrollTo().assertIsDisplayed()
+            log("whileOnOtherLesson captionless=true cancelAvailable=true originalOwner=true stagedBytes=8192")
+            nav("Thư viện")
+            ui.onAllNodes(cancel).assertCountEquals(1)
             val started=android.os.SystemClock.elapsedRealtime()
-            click("Hủy tải")
+            ui.onNode(cancel).performClick()
             until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer==null}}
             val result=when {
                 present("Đã hủy tải.")->"cancelled"
@@ -228,7 +248,7 @@ class PartialTransferUiTest {
             assertTrue("server did not observe client disconnect",ex.done.await(3,TimeUnit.SECONDS))
             s.healthy();assertTrue(ex.peerClosed);libraryOnlyVideo()
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
-            nav("Hôm nay");click("Về trình phát")
+            nav("Hôm nay");click("Về trình phát");attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
             click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy();assertEquals(2,s.requests.get())
