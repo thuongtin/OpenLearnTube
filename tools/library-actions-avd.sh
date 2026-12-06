@@ -25,6 +25,14 @@ grep -Fxq 'OK (1 test)' <<<"$viewport"
 a logcat -d -s 'OLT-PackViewport:I' '*:S'
 guard
 a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
+# Separate caption-fixture case. Reset this owned AVD app before the cold-persistence suite.
+guard
+captions=$(a shell am instrument -w -e g4CaptionManifest true -e class org.openlearntube.PackCaptionManifestUiTest   "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$captions"
+a logcat -d -s 'OLT-PackCaptions:I' '*:S'
+grep -Fxq 'OK (3 tests)' <<<"$captions"
+guard
+a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
 for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   guard
   a shell am force-stop --user 0 "$pkg"
