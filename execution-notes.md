@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G4, không để Học gói kẹt sau khi tệp đã được xác minh:** [Biên bản AVD và giới hạn](docs/evidence/g4-library-owned-verdict.md). Thư viện dùng một trạng thái kết quả cho toàn màn hình, chỉ kiểm gói đang hiện và vẫn xác minh toàn vẹn khi mở. Bản tích hợp trước sửa kẹt sau 30 giây; bản ghép có sửa vượt 12 lần mở lạnh có mạng, học cả hai gói cục bộ và không gửi packet từ UID app. Smoke riêng giữ nguyên giới hạn G2: một lượt 30 từ đo p95 322,417 ms, vượt 300 ms. Chưa thay bằng chứng Pad hoặc nghiên cứu người học.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.
