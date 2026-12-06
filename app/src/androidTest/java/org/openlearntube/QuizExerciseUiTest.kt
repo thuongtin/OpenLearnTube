@@ -35,6 +35,30 @@ class QuizExerciseUiTest {
         runBlocking { owned.forEach { dao.delete(it) } }
     }
 
+    @Test fun savedBundledGlossesAppearVerbatimInMeaningQuiz() {
+        assertEquals(0, runBlocking { dao.cards().first().size })
+        val dictionary = Dictionary(ui.activity.applicationContext)
+        fun bundled(word: String) = checkNotNull(dictionary.lookup(word).firstOrNull()).gloss
+        val water = save("water", bundled("water"), "Please bring water.")
+        val train = save("train", bundled("train"), "Take the train.")
+        val ticket = save("ticket", bundled("ticket"), "Keep your ticket safe.")
+        assertEquals(listOf("Nước.", "Xe lửa.", "Vé."), listOf(water.gloss, train.gloss, ticket.gloss))
+        assertTrue(runBlocking { dao.grade(ticket.id, 0, 5) })
+        val schedule = runBlocking { checkNotNull(dao.schedule(ticket.id)) }
+
+        click("Quiz từ câu đã lưu")
+        ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
+        ui.onNodeWithText("Chọn nghĩa").assertExists()
+        click("Chọn nghĩa")
+        ui.onNodeWithText("Chọn nghĩa của ticket").assertExists()
+        listOf(water, train, ticket).forEach { ui.onNodeWithText(it.gloss).assertExists() }
+        click(water.gloss); ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
+        click(ticket.gloss); ui.onNodeWithText("Đúng!").assertExists()
+        assertEquals(ticket.gloss, runBlocking { dao.card(ticket.id)?.gloss })
+        assertEquals(schedule, runBlocking { dao.schedule(ticket.id) })
+        assertEquals(1, events(ticket.id))
+    }
+
     @Test fun clozeNeverShowsTheAnswerFromTheMeaningPrompt() {
         assertEquals(0, runBlocking { dao.cards().first().size })
         val water = save("water", "Nước", "Please bring water.")
