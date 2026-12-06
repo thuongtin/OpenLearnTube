@@ -167,7 +167,7 @@ class VoiceLookupUiTest {
         }
         if(mode!="local"){
             val meaning=if(mode=="none")"Bông, phiếu." else "Thẻ, biển."
-            showLearningControls();selectTicket();until{present(meaning)};click(meaning);click("Lưu từ và câu")
+            showLearningControls();selectTicket();until{present(meaning)};click(meaning);ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
             until{present("Đã lưu vào sổ từ.") && runBlocking{dao.cards().first().any{
                 it.source==Sample.id && it.start==3000L && it.word()=="ticket" && it.gloss==meaning}}}
             ui.runOnIdle{assertFalse(pl.playWhenReady)}

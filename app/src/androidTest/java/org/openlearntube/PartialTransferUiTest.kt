@@ -83,7 +83,7 @@ class PartialTransferUiTest {
         watch.performScrollToNode(ticket)
         ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
-        click("Lưu từ và câu");until{runBlocking{db.cards().first().size==1}}
+        ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick();until{runBlocking{db.cards().first().size==1}}
     }
     private fun attach(origin:PartialTlsOrigin){
         ui.runOnIdle {

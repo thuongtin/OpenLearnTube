@@ -139,7 +139,7 @@ class ReleaseJourneyTest {
             } }
             click("ticket")
             waitFor { ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank() } }
-            if (offline && kind=="video") click("Lưu từ và câu") else ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick()
+            if (offline && kind=="video") ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick() else ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick()
             Log.i("OLT-JOURNEY","study=$phase kind=$kind local=true selectedAudio=true selectedVideo=${kind=="video"} seekLookup=true progressMs>=200")
         }
         if(offline) {

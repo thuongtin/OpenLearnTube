@@ -78,7 +78,7 @@ class LearningUiTest {
         ui.onNodeWithText("pick up",substring=false).assertExists()
         ui.waitUntil(20000){count(hasText("Đang mở từ điển…"))==0}
         ui.onNodeWithText("Nghĩa đã chọn hoặc ghi riêng").performScrollTo().performTextReplacement("đón ai đó")
-        mark("saving");ui.onNodeWithText("Lưu từ và câu").performScrollTo().performClick()
+        mark("saving");ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         fun fixture()=runBlocking{db.cards().first().singleOrNull()}?.takeIf{
             it.source==Sample.id && it.start==3000L && it.word()=="pick up" && it.gloss=="đón ai đó"
         }

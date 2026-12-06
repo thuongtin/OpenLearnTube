@@ -194,17 +194,37 @@ private fun Player.bufferingMediaId():String? =
             // The dialog decor can report the entire display, including the clipped system-bar area.
             Dialog(onDismissRequest={m.closeLookup()},properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
                 Surface(Modifier.heightIn(max=lessonHeight).fillMaxSize().semantics { paneTitle="Bảng tra từ" }) {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        Box(Modifier.weight(1f)) { Lookup(m,s) }
-                        Divider()
-                        Box(Modifier.padding(horizontal=16.dp)) { Action("Đóng bảng tra"){m.closeLookup()} }
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        // A short keyboard-resized window must still have room to edit and scroll.
+                        val inlineActions=maxHeight<160.dp
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) { Lookup(m,s,inlineActions) }
+                            if(!inlineActions) {
+                                Divider()
+                                LookupActions(m,Modifier.padding(horizontal=16.dp))
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
-@Composable private fun Lookup(m:Desk,s:Selection) {
+@Composable private fun LookupActions(m:Desk,modifier:Modifier=Modifier) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement=Arrangement.spacedBy(8.dp),
+        verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Button(onClick=m::save,enabled=!m.lookupBusy,modifier=Modifier.weight(1f)) {
+            Text("Lưu từ và câu")
+        }
+        OutlinedButton(onClick={m.closeLookup()},modifier=Modifier.weight(1f)) {
+            Text("Đóng bảng tra")
+        }
+    }
+}
+@Composable private fun Lookup(m:Desk,s:Selection,inlineActions:Boolean) {
     val ctx=LocalContext.current.applicationContext
     val voiceIo=remember(ctx){Dispatchers.IO.limitedParallelism(1)}
     var tts by remember {mutableStateOf<TextToSpeech?>(null)}
@@ -259,6 +279,9 @@ private fun Player.bufferingMediaId():String? =
             Action(e.gloss){m.editGloss(e.gloss)}
         }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
-        Action("Lưu từ và câu",!m.lookupBusy){m.save()}
+        if(inlineActions) {
+            Divider()
+            LookupActions(m)
+        }
     }
 }

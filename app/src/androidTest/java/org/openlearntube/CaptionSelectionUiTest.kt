@@ -46,7 +46,7 @@ class CaptionSelectionUiTest {
         ui.waitUntil(20_000) { ui.onAllNodes(meaning).fetchSemanticsNodes().size == 1 }
         ui.onNode(meaning).assertTextEquals(gloss)
         ui.onNode(hasText(word) and !hasClickAction()).assertExists()
-        click("Lưu từ và câu")
+        ui.onNode(hasText("Lưu từ và câu") and hasClickAction()).assertIsDisplayed().performClick()
         ui.waitUntil(10_000) { runBlocking { dao.cards().first().size } == 1 }
         val card = runBlocking { dao.cards().first().single() }
         owned = card.id

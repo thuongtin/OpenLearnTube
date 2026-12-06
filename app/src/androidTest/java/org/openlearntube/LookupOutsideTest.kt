@@ -58,7 +58,7 @@ class LookupOutsideTest {
         panel.assertExists()
         field.assertTextContains("fixture draft")
         ui.runOnIdle {assertEquals("fixture draft",desk.gloss);assertNotNull(desk.selection)}
-        ui.onNodeWithText("Lưu từ và câu").performScrollTo().performClick()
+        ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         ui.waitUntil(5000) {ui.runOnIdle {desk.selection==null}}
         assertTrue(runBlocking {desk.dao.cards().first()}.any {it.source==Sample.id && it.gloss=="fixture draft"})
     }
