@@ -2,6 +2,8 @@
 
 **Snapshot tích hợp `b9b5b3d`:** [bàn giao, checksum và trạng thái hiện hành](evidence/integrated-main-b9b5b3d.md). [CI 13/13](https://github.com/thuongtin/OpenLearnTube/actions/runs/47636412994), build sạch và F-Droid unsigned đã kiểm. Đúng APK CI đạt 5/5 pha tải và học ngoại tuyến trong phạm vi fixture trên AOSP API 36, 30 lượt tra tới frame p95 286,231 ms. Chưa nghiệm thu máy thật trên bản này hoặc nghiên cứu 5 người. Các mốc phía dưới mô tả từng bản tại thời điểm đo.
 
+**G4, đầu ra số ngoại tuyến:** [Đúng APK CI snapshot b9b5b3d](evidence/g4-integrated-digital-output.md) phát tín hiệu âm thanh khớp file nguồn ở cả gói chỉ âm thanh và gói video. Gói video có 91 mốc trình chiếu mới; gói chỉ âm thanh không có khung hình. Thu riêng UID trên AOSP API 36, không thay đo loa, Pad hoặc phép tải HTTPS đã có.
+
 **Release không debuggable:** [ca nâng cấp và quay lại trên AVD](evidence/integrated-nondebug-upgrade-b9b5b3d.md) với hai APK cùng khóa dùng một lần. Mở lạnh giữ thẻ, lượt ôn, lịch sử và hai gói; cả hai gói phát sau cập nhật. Chưa có APK ký khóa ổn định cho Pad; không phát hành.
 
 **G4/G2 trên bản ghép cục bộ 9545e06:** [Cửa sổ 320×480 dp, đúng APK đã cài](evidence/g4-integrated-compact-9545e06.md). Hai gói tải qua UI và học sau mở lạnh; quiz giữ lịch, lỗi mất file không xóa thẻ, 30 nghĩa đầu hiện không cuộn bảng (p95 211,026 ms). Đây không phải kết quả Pad hoặc CI.
