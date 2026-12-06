@@ -98,10 +98,22 @@ class LookupDraftUiTest {
             assertEquals("An arriving dictionary result must preserve the user's draft","vé của mình",ui.runOnIdle { desk.gloss })
             field.assertTextContains("vé của mình")
             val extend=ui.onNode(hasText("Thêm từ trước") and hasClickAction())
-            extend.performScrollTo().assertIsDisplayed().assertIsEnabled()
+            extend.performScrollTo().assertIsEnabled()
+            val initialBounds=extend.fetchSemanticsNode().boundsInRoot
+            if(initialBounds.width<=0f || initialBounds.height<=0f) {
+                // Scroll-to can report success for an empty clipped rectangle. Scroll the
+                // dialog back toward the phrase controls, which precede the meaning editor.
+                Log.i("OLT-LookupDraft","extendEmptyBounds=$initialBounds; swipe toward phrase controls")
+                ui.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
+                    .assertIsDisplayed().performTouchInput { swipeDown() }
+                extend.performScrollTo()
+            }
+            extend.assertIsDisplayed().assertIsEnabled()
             val visibleBounds=extend.fetchSemanticsNode().boundsInRoot
+            assertTrue("Phrase control needs a non-empty touch target, got $visibleBounds",
+                visibleBounds.width>0f && visibleBounds.height>0f)
             Log.i("OLT-LookupDraft","extendBounds=$visibleBounds")
-            extend.performClick()
+            extend.performTouchInput { click(center) }
             awaitPendingLookup("phrase")
             field.performScrollTo().performTextReplacement("temporary")
             field.performTextReplacement("")
