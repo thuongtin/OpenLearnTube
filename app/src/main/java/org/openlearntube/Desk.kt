@@ -116,9 +116,13 @@ class Desk internal constructor(
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 if(generation!=loadGeneration)return@launch
+                // The provider ended this operation. Keep normal search available, but do not
+                // offer an immediate replay of the denied request as a transient network retry.
+                if(e is SourceDenied)this@Desk.retry=null
                 message=when {
-                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
+                    e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
+                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
                     e is ContentNotAvailableException -> "Video không khả dụng."
                     else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
                 }
