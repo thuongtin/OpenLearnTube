@@ -19,13 +19,14 @@ import kotlinx.coroutines.sync.withLock
 
 /** A denial from the media server is terminal, unlike an unavailable optional caption. */
 internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
-    private fun denied(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
+    private fun terminalUrl(info:LoadErrorHandlingPolicy.LoadErrorInfo)=
         generateSequence<Throwable>(info.exception){it.cause}.filterIsInstance<InvalidResponseCodeException>()
-            .any { SourceGate.http(it.responseCode)!=null }
+            // 410 ends attempts at this URL. The user can still retry or resolve a new URL.
+            .any { it.responseCode==410 || SourceGate.http(it.responseCode)!=null }
     override fun getRetryDelayMsFor(loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
-        if(denied(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
+        if(terminalUrl(loadErrorInfo)) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
     override fun getFallbackSelectionFor(fallbackOptions:LoadErrorHandlingPolicy.FallbackOptions,loadErrorInfo:LoadErrorHandlingPolicy.LoadErrorInfo)=
-        if(denied(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
+        if(terminalUrl(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
 }
 
 class Playback:MediaSessionService() {
