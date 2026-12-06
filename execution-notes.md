@@ -4,6 +4,8 @@
 
 **Release không debuggable:** [ca nâng cấp và quay lại trên AVD](docs/evidence/integrated-nondebug-upgrade-b9b5b3d.md) với hai APK cùng khóa dùng một lần. Mở lạnh giữ thẻ, lượt ôn, lịch sử và hai gói; cả hai gói phát sau cập nhật. Chưa có APK ký khóa ổn định cho Pad; không phát hành.
 
+**F7, CI API 24:** [lượt đầu PR #80](https://github.com/thuongtin/OpenLearnTube/actions/runs/47639422633/job/146051360468) dừng trước khi vào quiz khi root trợ năng thuộc cửa sổ ngoài app; chạy lại riêng job trên cùng SHA đạt. Đối chứng AOSP API 36 phân biệt thiếu nút khi Activity đang RESUMED/có focus với trường hợp app bị đưa xuống nền, dùng số mẫu root và trạng thái Activity khi timeout. Chỉ bổ sung chẩn đoán trong test, không đổi hành vi app hoặc kết luận nguyên nhân lần fail cũ.
+
 **F7, nghe mẫu và chế độ Học:** [Đối chứng Devin và AOSP API 36](docs/evidence/f7-quiz-study-toggle.md). Bật/tắt Học trong mẫu quiz không còn chuyển thành phát liên tục: dừng 6.037 ms thay vì 9.007 ms; sau lỗi link HTTP 410 và đổi link, dừng 6.026 ms. Quay lại đúng câu hỏi, lịch ôn không đổi. Phép này dùng fixture, không phải YouTube live hoặc Pad.
 
 **Bản ghép cục bộ 9545e06:** [APK khớp bản đã cài và hành trình compact](docs/evidence/g4-integrated-compact-9545e06.md). AOSP API 36, 320×480 dp, đạt 5/5 pha; khi bật mạng, học gói cục bộ ghi 0 gói tin từ UID app, p95 hiện nghĩa 211,026 ms. Chưa thay CI, Pad hay phép người học.

@@ -2,6 +2,8 @@ package org.openlearntube
 
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class StudyTypographyUiTest {
     @Test fun clozeAcceptsSubtitleApostropheAndLineWrapButNotADifferentWord() {
@@ -27,6 +31,7 @@ class StudyTypographyUiTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 val ui=NativeQuizFixtureUi(ctx.packageName)
+                it.onActivity(ui::observeActivityWindow)
                 ui.click("Quiz từ câu đã lưu")
                 ui.waitForLabel("Please […].")
                 ui.type("dont stop")
@@ -51,7 +56,35 @@ class StudyTypographyUiTest {
 
 /** Drives actual Android accessibility actions without replacing the application's frame clock. */
 internal class NativeQuizFixtureUi(private val appPackage:String) {
-    private val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+    private val instrumentation=InstrumentationRegistry.getInstrumentation()
+    private val automation=instrumentation.uiAutomation
+    private val testPackage=instrumentation.context.packageName
+    private var observedActivity:MainActivity?=null
+
+    fun observeActivityWindow(activity:MainActivity) {
+        observedActivity=activity
+    }
+
+    // Capture at failure only, with a bound even if the main thread is unresponsive.
+    private fun activityEvidence():String {
+        val activity=observedActivity ?: return "activity=unobserved"
+        val ready=CountDownLatch(1)
+        var state="activity=unavailable"
+        val main=Handler(Looper.getMainLooper())
+        if(!main.post {
+            try {
+                state="activity=${activity.lifecycle.currentState} focus=${activity.hasWindowFocus()}"
+            } finally {
+                ready.countDown()
+            }
+        }) return state
+        return try {
+            if(ready.await(350,TimeUnit.MILLISECONDS)) state else "activity=unresponsive"
+        } catch(_:InterruptedException) {
+            Thread.currentThread().interrupt()
+            "activity=interrupted"
+        }
+    }
     private fun activeRoot():AccessibilityNodeInfo? {
         if(android.os.Build.VERSION.SDK_INT>=33) automation.clearCache()
         return automation.rootInActiveWindow
@@ -81,19 +114,29 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
 
     fun click(label:String) {
         var evidence=""
-        val node=await("enabled action $label",{evidence}){
+        var targetPolls=0
+        var testPolls=0
+        var otherPolls=0
+        var missingPolls=0
+        val node=await("enabled action $label",{
+            evidence+" [polls(target=$targetPolls,test=$testPolls,other=$otherPolls,none=$missingPolls) ${activityEvidence()}]"
+        }){
             val root=activeRoot()
+            val rootPackage=root?.packageName?.toString()
             when {
                 root==null -> {
+                    missingPolls++
                     evidence=" [root=none]"
                     null
                 }
-                root.packageName?.toString()!=appPackage -> {
-                    // Do not log another window's package, text or node labels.
+                rootPackage!=appPackage -> {
+                    // Track the test runner separately without exposing any other owner or node.
+                    if(rootPackage==testPackage) testPolls++ else otherPolls++
                     evidence=" [root=other]"
                     null
                 }
                 else -> {
+                    targetPolls++
                     val scope=Rect().also(root::getBoundsInScreen)
                     val matching=walk(root).filter { matches(it,label) }.toList()
                     val visible=matching.filter { it.isVisibleToUser }
