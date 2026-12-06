@@ -134,7 +134,9 @@ class PlayerFailureUiTest {
                 expect(label,code !in listOf(401,403,429))
                 s.healthy()
                 val diff=s.requests.get()-before
-                assertTrue(diff>=1);if(code in listOf(401,403,429))assertEquals(1,diff)
+                assertTrue(diff>=1)
+                if(code in listOf(401,403,410,429))assertEquals(1,diff)
+                if(code==404)assertTrue("Conservative stop for 410 must not also disable 404 retries",diff>1)
                 log("case=$code requests=$diff")
             }
             val afterError=s.requests.get();s.mode=200
@@ -199,13 +201,15 @@ class PlayerFailureUiTest {
                     expect("Liên kết media không còn khả dụng (HTTP 410).",true)
                     val initial=expired.requests.get()
                     assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
-                    assertTrue(initial>0)
+                    log("goneInitialGets=$initial resolves=1")
+                    assertEquals("HTTP 410 must not reload the same URL in the background",1,initial)
                     click(retry)
                     until{expired.requests.get()>initial}
                     expect("Liên kết media không còn khả dụng (HTTP 410).",true)
                     val afterRetry=expired.requests.get()
                     assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
                     log("expired persistent=true staleGets=$afterRetry resolvesBeforeRefresh=1")
+                    assertEquals("Explicit retry may make one more request to the old URL",2,afterRetry)
                     assertTrue("Persistent 410 must offer an explicit fresh link",present(refresh))
                     val engine=ui.runOnIdle{Playback.running.value!!.engine}
                     val first=AtomicLong(-1)
