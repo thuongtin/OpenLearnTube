@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.C
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -92,7 +93,7 @@ class ReleaseJourneyTest {
             click(label)
             waitFor { runBlocking { db.forId(Sample.id).any { it.kind==kind } } }
             val pack = runBlocking { db.forId(Sample.id).single { it.kind == kind } }
-            val v = DownloadRepository(ui.activity,db).open(pack)
+            val v = runBlocking(Dispatchers.IO) { DownloadRepository(ui.activity,db).open(pack) }
             assertEquals(3,v.en?.lines?.size); assertEquals(3,v.vi?.lines?.size)
             assertTrue((v.video ?: v.audio)!!.startsWith("file:"))
         }

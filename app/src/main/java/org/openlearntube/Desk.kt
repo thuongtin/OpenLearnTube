@@ -138,6 +138,11 @@ class Desk internal constructor(
         }
     }
     var retry:(()->Unit)? by mutableStateOf(null); private set
+    private fun retireLoad() {
+        ++loadGeneration
+        loadJob?.cancel();loadJob=null
+        busy=false;retry=null
+    }
     internal fun receiveSharedText(text:String) {
         closeLookup()
         resumeAsk=null
@@ -149,17 +154,21 @@ class Desk internal constructor(
             open(id)
         } else {
             // Invalid input still supersedes the old request and its retry action.
-            ++loadGeneration
-            loadJob?.cancel(); loadJob=null
-            busy=false; retry=null
+            retireLoad()
             message="Liên kết chia sẻ không phải video YouTube."
         }
     }
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
+        // Hits belong to the submitted query, not to this screen across requests.
+        hits=emptyList()
         val id=YoutubeSource.id(text)
         if(id!=null) { open(id); return }
-        if(text.contains("://")) {message="Hãy dùng liên kết video YouTube."; return}
+        if(text.contains("://")) {
+            retireLoad()
+            message="Hãy dùng liên kết video YouTube."
+            return
+        }
         load(::search) {
             hits=withContext(Dispatchers.IO) { searchSource(text) }
             if(hits.isEmpty()) message="Không tìm thấy video."

@@ -33,6 +33,15 @@ a logcat -d -s 'OLT-PackCaptions:I' '*:S'
 grep -Fxq 'OK (3 tests)' <<<"$captions"
 guard
 a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
+# The digest probe owns its one sparse MP4 and removes it before returning.
+guard
+digest=$(a shell am instrument -w -e oltDigest 1 -e class org.openlearntube.PackDigestCancellationTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$digest"
+a logcat -d -s 'OLT-Digest:I' '*:S' | tee digest-evidence.txt
+grep -Fxq 'OK (1 test)' <<<"$digest"
+grep -Eq 'cancelAtBytes=[1-9][0-9]* fileBytes=268478010 settledMs=[0-9]+ openReturned=false' digest-evidence.txt
+grep -Fq 'originalPackStillOpens=true originalBytes=42554' digest-evidence.txt
 for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   guard
   a shell am force-stop --user 0 "$pkg"

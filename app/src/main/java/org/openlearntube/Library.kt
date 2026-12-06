@@ -1,8 +1,12 @@
 package org.openlearntube
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -231,10 +235,36 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
 @Composable fun Notices() {
     val ctx=LocalContext.current
     val notice=remember {ctx.assets.open("dictionary/NOTICE.md").bufferedReader().use{it.readText()}}
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    var unavailableLink by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openSource(url:String) {
+        unavailableLink=null
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
+        } catch (_:ActivityNotFoundException) {
+            unavailableLink=url
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Heading("Quyền riêng tư")
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         Heading("Giấy phép");Text("OpenLearnTube và NewPipeExtractor: GPL-3.0. AndroidX, Media3 và OkHttp: Apache-2.0. Bài mẫu tự tạo với Flite 2.2.")
-        Text("Bộ Anh-Việt giữ nguyên từ Enjoy, commit 7b3ae1d. Chỉ phân phối en-vi.sqlite.gz.");Text(notice)
+        Heading("Từ điển Anh-Việt")
+        Text("Chỉ đóng gói dữ liệu Anh-Việt từ Enjoy (7b3ae1d), theo CC BY-SA 4.0. Tệp en-vi.archive trong APK giữ nguyên nội dung của en-vi.sqlite.gz.")
+        Text("Nguồn văn bản: cộng tác viên Wiktionary tiếng Việt; trích xuất bằng Wiktextract/Kaikki. Enjoy đã lọc dữ liệu, chuẩn hóa và ghi riêng các sửa chữa biên tập. OpenLearnTube không sửa dữ liệu.")
+        Action("Mở nguồn Wiktionary tiếng Việt"){openSource("https://vi.wiktionary.org/")}
+        Action("Mở bộ dữ liệu Enjoy"){openSource("https://github.com/thuongtin/everyone-can-use-english/tree/7b3ae1dd6500ea8adee3f32c79b1d8708b8ace05/enjoy/dictionaries")}
+        unavailableLink?.let { link ->
+            Text("Thiết bị không có ứng dụng mở liên kết này. Bạn có thể sao chép địa chỉ:")
+            SelectionContainer { Text(link) }
+        }
+        Action(if(showLicense)"Ẩn toàn văn giấy phép" else "Đọc toàn văn CC BY-SA 4.0 offline"){showLicense=!showLicense}
+        if(showLicense) {
+            val license=remember {ctx.assets.open("dictionary/LICENSE-CC-BY-SA-4.0.txt").bufferedReader().use{it.readText()}}
+            Text(license)
+        }
+        Heading("Thông báo gốc từ Enjoy")
+        Text("Thông báo dưới đây mô tả cả hai bộ từ điển của Enjoy; OpenLearnTube chỉ kèm bộ Anh-Việt.")
+        Text(notice)
     }
 }

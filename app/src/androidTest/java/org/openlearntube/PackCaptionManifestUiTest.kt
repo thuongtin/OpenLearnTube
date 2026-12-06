@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.C
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -48,9 +49,11 @@ class PackCaptionManifestUiTest {
         owned.forEach { repository.remove(it) }
     }
 
+    private fun readPack(p:OfflinePack)=runBlocking(Dispatchers.IO) { repository.open(p) }
+
     private fun checkDamaged(name:String,kind:String,corrupt:(JSONObject)->Unit){
         val p=seed(Sample.read(ctx).copy(id="caption-$name"),kind)
-        val original=repository.open(p)
+        val original=readPack(p)
         checkNotNull(original.en)
         checkNotNull(original.vi)
         val file=manifest(p)
@@ -59,7 +62,7 @@ class PackCaptionManifestUiTest {
         corrupt(manifest)
         assertEquals(declaredMediaHash,manifest.getString(kind))
         file.writeText(manifest.toString())
-        val reopened=runCatching {repository.open(p)}.isSuccess
+        val reopened=runCatching {readPack(p)}.isSuccess
         enterLibrary()
         val ready=declaredStatus(p)
         Log.i("OLT-PackCaptions","case=$name kind=$kind opened=$reopened ready=$ready")
@@ -104,8 +107,9 @@ class PackCaptionManifestUiTest {
         assertEquals("Invalid source must be rejected before replacing a usable pack",0,accepted)
         assertArrayEquals(original,file.readBytes())
         assertEquals(pack,runBlocking {dao.forId(pack.source).single()})
-        assertEquals(valid.en,repository.open(pack).en)
-        assertEquals(valid.vi,repository.open(pack).vi)
+        val reopened=readPack(pack)
+        assertEquals(valid.en,reopened.en)
+        assertEquals(valid.vi,reopened.vi)
         enterLibrary()
         assertTrue(declaredStatus(pack))
         ui.onNode(action(pack)).assertIsDisplayed().performClick()

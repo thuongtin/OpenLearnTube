@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -131,7 +132,7 @@ class PartialTransferUiTest {
             val p=runBlocking{repo.download(remote,"video",true){}}
             assertTrue(complete.done.await(3,TimeUnit.SECONDS));server.healthy()
             assertEquals(sha(media),sha(File(File(root,p.directory),"video").readBytes()))
-            assertNotNull(repo.open(p).vi)
+            assertNotNull(runBlocking(Dispatchers.IO) { repo.open(p).vi })
             assertEquals(saved,snapshot())
             assertEquals(2,server.requests.get())
             log("chunked completeBytes=${media.size} shaMatch=true oldPackAndCardUnchanged=true requests=2")
@@ -176,7 +177,7 @@ class PartialTransferUiTest {
             val pack=runBlocking{repo.download(remote,"audio",true){}}
             assertTrue(full.done.await(3,TimeUnit.SECONDS));server.healthy()
             assertEquals(sha(media),sha(File(File(root,pack.directory),"audio").readBytes()))
-            assertNotNull(repo.open(pack).vi)
+            assertNotNull(runBlocking(Dispatchers.IO) { repo.open(pack).vi })
             assertEquals(saved,snapshot())
             assertEquals(1,Settings.Global.getInt(ctx.contentResolver,Settings.Global.AIRPLANE_MODE_ON))
             val open=hasTestTag("offline-pack-open-audio-"+source.id)
@@ -376,7 +377,7 @@ class PartialTransferUiTest {
                 val pack=packs.single { it.kind==kind }
                 // Diagnose the selected row after timeout, without steering validation or scrolling.
                 val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-                val validation=runCatching { desk.downloads.open(pack) }
+                val validation=runBlocking(Dispatchers.IO) { runCatching { desk.downloads.open(pack) } }
                 val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
                 throw AssertionError("Offline pack $kind not enabled: matching=$matching enabled=$enabled " +
                     "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")} " +
