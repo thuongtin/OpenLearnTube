@@ -2,6 +2,7 @@ package org.openlearntube
 
 import android.speech.tts.Voice
 import android.speech.tts.TextToSpeech
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -224,6 +226,19 @@ private fun Player.bufferingMediaId():String? =
         }
     }
 }
+@Composable private fun MeaningChoice(
+    gloss:String,
+    chosen:Boolean,
+    onClick:()->Unit,
+    modifier:Modifier=Modifier,
+) {
+    OutlinedButton(
+        onClick=onClick,
+        modifier=modifier.semantics { selected=chosen },
+        border=if(chosen) BorderStroke(2.dp,MaterialTheme.colors.primary) else ButtonDefaults.outlinedBorder,
+    ) { Text(gloss) }
+}
+
 @Composable private fun Lookup(m:Desk,s:Selection,inlineActions:Boolean) {
     val ctx=LocalContext.current.applicationContext
     val voiceIo=remember(ctx){Dispatchers.IO.limitedParallelism(1)}
@@ -257,9 +272,12 @@ private fun Player.bufferingMediaId():String? =
         // Keep the first result above secondary controls without putting all senses before them.
         if(m.lookupBusy) Text("Đang mở từ điển…")
         else if(firstMeaning==null) Text("Chưa có mục từ. Bạn có thể ghi nghĩa riêng hoặc chỉ lưu câu.")
-        else OutlinedButton(onClick={m.chooseEntry(firstMeaning)},modifier=Modifier.testTag("lookup-primary-meaning")) {
-            Text(firstMeaning.gloss)
-        }
+        else MeaningChoice(
+            gloss=firstMeaning.gloss,
+            chosen=m.selectedEntry==firstMeaning,
+            onClick={m.chooseEntry(firstMeaning)},
+            modifier=Modifier.testTag("lookup-primary-meaning"),
+        )
         Actions {
             Action("Thêm từ trước",s.first>0){m.adjust(s.first-1,s.last)}
             Action("Thêm từ sau",s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
@@ -279,7 +297,7 @@ private fun Player.bufferingMediaId():String? =
         }
         for(i in 1 until m.entries.size) {
             val e=m.entries[i]
-            Action(e.gloss){m.chooseEntry(e)}
+            MeaningChoice(gloss=e.gloss,chosen=m.selectedEntry==e,onClick={m.chooseEntry(e)})
         }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         if(inlineActions) {

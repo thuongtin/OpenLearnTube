@@ -18,7 +18,7 @@ class LookupSenseUiTest {
         owned?.let { id -> runBlocking { dao.delete(id) } }
     }
 
-    private fun button(label: String) = hasText(label) and hasClickAction()
+    private fun button(label: String) = hasText(label) and hasClickAction() and !hasSetTextAction()
     private fun click(label: String) = ui.onNode(button(label)).performScrollTo().performClick()
     private fun await(matcher: SemanticsMatcher) =
         ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().size == 1 }
@@ -46,20 +46,27 @@ class LookupSenseUiTest {
         await(button("act"))
         click("act")
         await(hasTestTag("lookup-primary-meaning"))
-        ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first)
+        ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first).assertIsSelected()
+        ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(ipa, substring = true).assertExists()
         ui.onNodeWithText(firstOrigin, substring = true).assertExists()
 
         click(second)
+        ui.onNode(button(first)).assertIsNotSelected()
+        ui.onNode(button(second)).assertIsSelected()
         ui.onNodeWithText(secondOrigin, substring = true).assertExists()
         ui.onNodeWithText(firstOrigin, substring = true).assertDoesNotExist()
         ui.onNodeWithText(ipa, substring = true).assertDoesNotExist()
 
         click(first)
+        ui.onNode(button(first)).assertIsSelected()
+        ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(ipa, substring = true).assertExists()
         ui.onNodeWithText(firstOrigin, substring = true).assertExists()
         val editor = hasText("Nghĩa đã chọn hoặc ghi riêng") and hasSetTextAction()
         ui.onNode(editor).performScrollTo().performTextReplacement("my own gloss")
+        ui.onNode(button(first)).assertIsNotSelected()
+        ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(firstOrigin, substring = true).assertDoesNotExist()
         ui.onNodeWithText(secondOrigin, substring = true).assertDoesNotExist()
         ui.onNodeWithText(ipa, substring = true).assertDoesNotExist()
