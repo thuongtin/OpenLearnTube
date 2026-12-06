@@ -206,3 +206,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **Đóng gói F-Droid, cùng cây mã F1/F7.** Lint, kiểm định dạng, scanner nguồn và build có quét APK unsigned đều đạt ở `83be045`. SHA-256: `60b52656bb1d19313afc65cc0061dbbe2748b98191937a1457fb291c61363176`. Chỉ cập nhật pin bản dựng và tài liệu; không ký, publish, gửi duyệt hoặc cài lên Pad.
 
 **[Bản tích hợp f3cc8a1](docs/evidence/integrated-main-f3cc8a1.md):** build từ Gradle home trống 76/76 tác vụ, 33 unit test đạt; đúng APK CI đạt 14/14 ca nguồn và quiz, 5/5 pha học gói trên AVD API 36. Chưa thay bằng chứng trên Pad, người học hoặc phát hành.
+
+**[F1 live và QA f3cc8a1](docs/evidence/integrated-main-f3cc8a1.md):** một truy vấn và một lần chọn TED trên đúng APK CI, tiến 2.945 → 5.944 ms, có track hình và tiếng. Cập nhật tại chỗ QA cùng chữ ký trên AVD máy bay giữ 8 bảng và hai gói, phát lại cả hai. Không thay phép Pad, không dùng như bằng chứng phụ đề hoặc nghiên cứu người học.
