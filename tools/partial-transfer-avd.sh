@@ -199,15 +199,41 @@ if [[ "$mode" == process-loss ]]; then
     >"$tmp/abrupt.txt" 2>&1 &
   inst=$!
   logged=
+  # The held process prints JUnit to a private file. Preserve fixture diagnostics
+  # before cleanup, even when the handshake fails before force-stop.
+  abort_pre_stop(){
+    local reason=$1 running=false marker=false
+    if kill -0 "$inst" 2>/dev/null; then running=true; fi
+    if [[ "$logged" =~ ^[0-9]+$ ]]; then marker=true; fi
+    printf 'Host pre-stop failed: %s (instrumentRunning=%s readyMarker=%s)\n' \
+      "$reason" "$running" "$marker" >&2
+    if [[ -s "$tmp/abrupt.txt" ]]; then
+      tr -d '\r' <"$tmp/abrupt.txt" | sed -n \
+        -e '/^org\.openlearntube\.PartialTransferUiTest:/p' \
+        -e '/^Error in /p' -e '/^java\.lang\.AssertionError:/p' \
+        -e '/^androidx\.compose\.ui\.test\.ComposeTimeoutException:/p' \
+        -e '/^java\.lang\.IllegalStateException:/p' \
+        -e '/^[[:space:]]*at org\.openlearntube\./p' \
+        -e '/^INSTRUMENTATION_\(ABORTED\|FAILED\|RESULT\)/p' \
+        -e '/^FAILURES!!!/p' -e '/^Tests run:/p' >&2 || true
+    fi
+    if guard; then
+      a logcat -d -s 'OLT-G4:I' '*:S' | grep -F "run=$run " >&2 || true
+    fi
+    exit 1
+  }
   for _ in {1..180}; do
     kill -0 "$inst" 2>/dev/null || break
-    logged=$(a logcat -d -s 'OLT-G4:I' '*:S' | sed -n "s/^.*run=$run hostKillReady=true pid=\([0-9][0-9]*\) stagedBytes=8192 requests=1.*$/\1/p")
+    if ! logged=$(a logcat -d -s 'OLT-G4:I' '*:S' | sed -n "s/^.*run=$run hostKillReady=true pid=\([0-9][0-9]*\) stagedBytes=8192 requests=1.*$/\1/p"); then
+      abort_pre_stop fixture-log-unreadable
+    fi
     if [[ "$logged" =~ ^[0-9]+$ ]]; then break; fi
     sleep 0.5
   done
-  guard
-  [[ "$logged" =~ ^[0-9]+$ && "$(a shell pidof "$pkg" | tr -d '\r')" == "$logged" ]]
-  [[ "$(stage_bytes)" == 8192 ]]
+  guard || abort_pre_stop guest-identity
+  [[ "$logged" =~ ^[0-9]+$ ]] || abort_pre_stop missing-ready-marker
+  [[ "$(a shell pidof "$pkg" | tr -d '\r')" == "$logged" ]] || abort_pre_stop pid-mismatch
+  [[ "$(stage_bytes)" == 8192 ]] || abort_pre_stop staging-size-mismatch
   printf 'Host pre-stop pid=%s stagingBytes=8192\n' "$logged"
   a shell am force-stop --user 0 "$pkg"
   if wait "$inst"; then inst_exit=0; else inst_exit=$?; fi

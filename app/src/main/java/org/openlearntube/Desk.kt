@@ -119,15 +119,15 @@ class Desk internal constructor(
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 if(generation!=loadGeneration)return@launch
-                if(refreshItem!=null && e is SourceDenied) {
-                    deniedRefresh=refreshItem
+                // A provider denial ends this attempt, whether it was an initial load or a refresh.
+                if(e is SourceDenied) {
+                    if(refreshItem!=null)deniedRefresh=refreshItem
                     this@Desk.retry=null
                 }
                 message=when {
-                    refreshItem!=null && e is SourceDenied && e.httpStatus==429 ->
-                        "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
-                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
+                    e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
+                    generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
                     e is ContentNotAvailableException -> "Video không khả dụng."
                     else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
                 }
