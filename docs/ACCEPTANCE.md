@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**F5/G4, gói video ghép hai stream riêng:** [Hai lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
+
 **G5, release c6b0576:** [Phiên log offline trên AOSP](evidence/rc76-release-privacy.md) có 596 bản ghi đúng UID app, 3 đối chứng trình phát và không thấy 7 dấu hiệu nội dung học qua lưu/ôn, quiz và lọc Thư viện. Không tính cho các UID khác, thiết bị thật hay người học.
 
 **YouTube live, đúng APK CI c6b0576:** [Phiên TED trên AOSP API 36](evidence/rc76-exact-live-ted.md) nhận EN/VI, dừng câu +41 ms theo MediaSession, tra/lưu, chấm Nhớ và trở lại đúng 13.960 ms. Không tính nghiệm thu âm thanh trên Pad, YouTube cho ID khác hay với 5 người học.
