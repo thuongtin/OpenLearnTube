@@ -3,7 +3,18 @@ set -euo pipefail
 
 [[ $# == 3 && "$1" =~ ^emulator-[0-9]+$ && -r "$2" && -r "$3" ]]
 serial=$1
-a() { adb -s "$serial" "$@"; }
+aosp=${OLT_EXPECT_AOSP_API24:-}
+adb_until() {
+    local limit=$1
+    shift
+    if [[ "$aosp" == 1 ]]; then
+        # Bound the client even if the transport or Package Manager stops responding.
+        timeout --kill-after=5s "$limit" adb -s "$serial" "$@"
+    else
+        adb -s "$serial" "$@"
+    fi
+}
+a() { adb_until 30s "$@"; }
 [[ "$(a shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 69
 out=device-suite-evidence
 mkdir -p "$out"
@@ -23,9 +34,35 @@ capture_failure() {
 }
 trap capture_failure EXIT
 
-a install --user 0 "$2"
-a install --user 0 "$3"
-a shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner \
-    | tr -d '\r' | tee "$out/junit.txt"
+# Stage updates go to a separate file so a timeout cannot be mistaken for JUnit output.
+stage() {
+    local name=$1 deadline=$2 rc=0
+    shift 2
+    printf '%s %s started\n' "$(date -u +%FT%TZ)" "$name" >> "$out/stages.txt"
+    adb_until "$deadline" "$@" || rc=$?
+    printf '%s %s exit=%s\n' "$(date -u +%FT%TZ)" "$name" "$rc" >> "$out/stages.txt"
+    if (( rc != 0 )); then printf '%s failed (exit %s)\n' "$name" "$rc" >&2; fi
+    return "$rc"
+}
+
+runner=org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner
+if [[ "$aosp" == 1 ]]; then
+    [[ "$(a shell getprop ro.build.version.sdk | tr -d '\r')" == 24 ]] || exit 69
+    known_packages=$(stage package_manager 30s shell pm list packages --user 0 | tr -d '\r')
+    if grep -Eq '^package:com\.google\.android\.(gms|gsf|apps\.messaging)$|^package:com\.android\.vending$' <<<"$known_packages"; then
+        echo 'AOSP control contains a Google package; refusing to count this run as the AOSP control.' >&2
+        exit 69
+    fi
+    echo 'AOSP control: API 24, no Google Play Services, Play Store or Google Messages.' | tee "$out/guest-control.txt"
+    # Use a distinct transport path on the old AOSP guest: push the APK before asking
+    # Package Manager to install it. The Google APIs comparison path is unchanged.
+    stage app_install 120s install --no-streaming --user 0 "$2" 2>&1 | tee "$out/app-install.log"
+    stage test_install 120s install --no-streaming --user 0 "$3" 2>&1 | tee "$out/test-install.log"
+    stage instrumentation 480s shell am instrument -w "$runner" | tr -d '\r' | tee "$out/junit.txt"
+else
+    a install --user 0 "$2"
+    a install --user 0 "$3"
+    a shell am instrument -w "$runner" | tr -d '\r' | tee "$out/junit.txt"
+fi
 grep -Eq '^OK \([1-9][0-9]* tests?\)$' "$out/junit.txt"
 ! grep -Eq '^(FAILURES!!!|INSTRUMENTATION_(ABORTED|FAILED):)|shortMsg=Process crashed' "$out/junit.txt"
