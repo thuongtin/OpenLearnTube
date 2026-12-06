@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug khớp main `b9b5b3d`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47636412994/artifacts/15982610888) · [checksum và biên bản](docs/evidence/integrated-main-b9b5b3d.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit đã ghim bên dưới; APK build cục bộ có thể có checksum và chữ ký khác. Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật tại chỗ cho Pad. [Snapshot lịch sử af5b8ed](docs/evidence/release-snapshot-af5b8ed.md).
+**Tải để thử:** [APK debug khớp main `08ce233`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47649394035/artifacts/15987148683) · [checksum và biên bản](docs/evidence/integrated-main-08ce233.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit đã ghim bên dưới; APK build cục bộ có thể có checksum và chữ ký khác. Chỉ cài trên thiết bị thử được chọn; đây không phải bản cập nhật tại chỗ cho Pad. [Snapshot lịch sử af5b8ed](docs/evidence/release-snapshot-af5b8ed.md).
 
 ## Build và cài từ checkout sạch
 
@@ -13,16 +13,21 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 ```sh
 # In a clean clone, select the source of this snapshot:
 git fetch origin main
-git switch --detach b9b5b3db8f4f844cfa01014e8c66531b65265546
+git switch --detach 08ce233a58f6fcdccf55fc817a273a0a8b2d6494
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
+```
+
+Nếu dùng ZIP từ CI, giải nén và chạy `shasum -a 256 -c SHA256SUMS` trong thư mục chứa APK trước khi cài. Dùng emulator riêng hoặc thiết bị thử đã được đồng ý, luôn kiểm model và serial trước khi cài. Những lệnh sau dành cho **hai APK build cùng một lượt trên máy này**, trong AVD dùng một lần:
+
+```sh
 adb devices -l
 adb -s SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s SERIAL install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s SERIAL shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Chọn SERIAL của emulator riêng hoặc thiết bị đã đồng ý. Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. CI có lane thiết bị API 24, 35 và 36 và xuất APK + SHA256SUMS. Bản CI và local dùng debug key khác nhau; không mặc định cài đè hoặc xóa dữ liệu để đổi chữ ký.
+Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. Nếu lấy cả hai APK từ CI, chọn cặp cùng run và kiểm hash theo biên bản. Không trộn APK CI với APK instrumentation cục bộ; nếu Android từ chối vì khác chữ ký thì dừng, không gỡ hoặc xóa dữ liệu để cài đè. CI kiểm API 24, 35 và 36.
 
 ## Spike online có chủ đích
 
