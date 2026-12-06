@@ -2,6 +2,8 @@
 
 **Snapshot tích hợp để kiểm thử:** [`b9b5b3d`, APK/checksum và các mục mở](docs/evidence/integrated-main-b9b5b3d.md). PR #78 đã merge sau 13/13 Android, lint và Devin; cùng cây mã build sạch từ Gradle home rỗng và qua quét nguồn/nhị phân F-Droid cục bộ. Trên đúng APK CI, AOSP API 36 đạt 5/5 pha; 0 gói đi từ UID app khi học gói với mạng bật (đối chứng tải 324), p95 UI 286,231 ms. Không thay Pad, không phát hành, không suy sang nghiệm thu 5 người. Các đoạn dưới giữ phạm vi của từng lần đo.
 
+**G4, đầu ra số ngoại tuyến:** [Đúng APK CI snapshot b9b5b3d](docs/evidence/g4-integrated-digital-output.md) phát tín hiệu âm thanh khớp file nguồn ở cả gói chỉ âm thanh và gói video. Gói video có 91 mốc trình chiếu mới; gói chỉ âm thanh không có khung hình. Thu riêng UID trên AOSP API 36, không thay đo loa, Pad hoặc phép tải HTTPS đã có.
+
 **Release không debuggable:** [ca nâng cấp và quay lại trên AVD](docs/evidence/integrated-nondebug-upgrade-b9b5b3d.md) với hai APK cùng khóa dùng một lần. Mở lạnh giữ thẻ, lượt ôn, lịch sử và hai gói; cả hai gói phát sau cập nhật. Chưa có APK ký khóa ổn định cho Pad; không phát hành.
 
 **F7, CI API 24:** [lượt đầu PR #80](https://github.com/thuongtin/OpenLearnTube/actions/runs/47639422633/job/146051360468) dừng trước khi vào quiz khi root trợ năng thuộc cửa sổ ngoài app; chạy lại riêng job trên cùng SHA đạt. Đối chứng AOSP API 36 phân biệt thiếu nút khi Activity đang RESUMED/có focus với trường hợp app bị đưa xuống nền, dùng số mẫu root và trạng thái Activity khi timeout. Chỉ bổ sung chẩn đoán trong test, không đổi hành vi app hoặc kết luận nguyên nhân lần fail cũ.
