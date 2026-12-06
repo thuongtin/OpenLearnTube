@@ -99,12 +99,17 @@ class Playback:MediaSessionService() {
         session=MediaSession.Builder(this,engine).setSessionActivity(intent).build()
         running.value=this
         scope.launch {
-            var tick=0
             while(isActive) {
                 delay(50)
                 val pos=engine.currentPosition
                 segment?.let { if(engine.isPlaying && pos>=it.end) { finishSegment() } }
-                if(++tick==15) { tick=0; checkpoint() }
+            }
+        }
+        // A queued Room write must never suspend the playback boundary checks.
+        scope.launch {
+            while(isActive) {
+                delay(750)
+                checkpoint()
             }
         }
     }
