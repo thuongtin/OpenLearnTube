@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G2, đầu vào đo 30 từ:** [Tiền kiểm 30/30 hàng nghĩa trên AVD ngoại tuyến](docs/evidence/g2-field-stimulus-preflight.md). Bản thử chỉ thay nội dung mẫu và đóng gói riêng, chưa đo Pad. Lượt TED riêng phát được nhưng không nạp EN, không thử lại. Không thay ngưỡng p95 hoặc phép nghe loa.
+
 **Tiền kiểm cập nhật QA cùng chữ ký:** [Giữ dữ liệu và mở hai gói sau cập nhật](docs/evidence/qa-same-signer-upgrade-107fd562.md). AVD API 36 giữ nguyên 8 bảng Room và 4 SHA-256 tệp gói; cả gói âm thanh lẫn gói video tiến playhead khi mất mạng. Không cài, cập nhật hoặc thay dữ liệu trên Pad; vẫn cần nghiệm thu máy thật và nghiên cứu 5 người.
 
 **F2, bài kiểm bật Học và đánh dấu bài:** [Đối chứng AVD trước, sau và hoàn tác](docs/evidence/f2-study-toggle-readiness.md). Bài kiểm đợi nút tương tác đã xuất hiện rồi mới quyết định bấm; 6/6 ca phụ đề và mở lạnh đúng ba bookmark. Không thay hành vi trên app hoặc nghiệm thu máy thật.
