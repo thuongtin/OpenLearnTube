@@ -23,6 +23,16 @@ capture_failure() {
 }
 trap capture_failure EXIT
 
+if [[ "${OLT_EXPECT_AOSP_API24:-}" == 1 ]]; then
+    [[ "$(a shell getprop ro.build.version.sdk | tr -d '\r')" == 24 ]] || exit 69
+    known_packages=$(a shell pm list packages --user 0 | tr -d '\r')
+    if grep -Eq '^package:com\.google\.android\.(gms|gsf|apps\.messaging)$|^package:com\.android\.vending$' <<<"$known_packages"; then
+        echo 'AOSP control contains a Google package; refusing to count this run as the AOSP control.' >&2
+        exit 69
+    fi
+    echo 'AOSP control: API 24, no Google Play Services, Play Store or Google Messages.' | tee "$out/guest-control.txt"
+fi
+
 a install --user 0 "$2"
 a install --user 0 "$3"
 a shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner \
