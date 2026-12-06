@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G4, dừng tiến trình trên ứng viên tích hợp:** [Hồi quy patch chẩn đoán có ngữ cảnh](docs/evidence/g4-readiness-context.md). Mốc dừng 8.192 byte; tự dọn khi mở lại, tải đúng hash, ba lần mở lạnh không mạng và dữ liệu học giữ nguyên trên AVD.
+
 **G4, bản ghép cục bộ:** [Cửa sổ thấp 1080 × 830 ở chữ 200% và gói hình/tiếng tách](docs/evidence/g4-integrated-pin-transfer.md). Hủy ở cue 50, tải lại, học ngoại tuyến và từ chối gói mất tệp âm thanh đạt trên AVD. Không phải APK CI của PR #77 hoặc nghiệm thu Pad.
 
 **F5/G4, hủy tải sau khi rời bài:** [Đối chứng và hồi quy trên AOSP API 36](docs/evidence/g4-cancel-across-navigation.md) sửa lỗi nút hủy biến mất ở Thư viện dù đang tải 8 KiB. Bản sửa giữ đúng tên gói ngay cả khi mở bài khác thiếu lời; hủy đóng kết nối, giữ gói/thẻ/lịch cũ, tải lại và học máy bay đạt. Pha hoàn tất không có nút hủy. Chưa thay kiểm Pad hay CI của ứng viên.
