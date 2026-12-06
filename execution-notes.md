@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**YouTube live, đúng APK CI c6b0576:** [Phiên TED trên AOSP API 36](docs/evidence/rc76-exact-live-ted.md) nhận EN/VI, dừng câu +41 ms theo MediaSession, tra/lưu, chấm Nhớ và trở lại đúng 13.960 ms. Không tính nghiệm thu âm thanh trên Pad, YouTube cho ID khác hay với 5 người học.
+
 **Ứng viên PR #76, c6b0576:** [Biên bản APK CI khớp cây và bề mặt kiểm](docs/evidence/rc76-exact-apk.md). CI 13/13; AOSP API 36 đạt 5/5 pha học offline, sau bật mạng vẫn 0 packet từ UID app, p95 AVD 227,624 ms. Build F-Droid unsigned đạt. Devin bỏ qua vì hết credits; chưa merge hoặc thay các gate Pad/người học.
 
 **F7, test Nghe mẫu bắt đầu trước khi Room trả thẻ:** [Đối chứng qua Room và Compose](docs/evidence/f7-quiz-hydration.md) tái hiện lỗi tìm nút của CI. Chờ đúng câu đã lưu và nút đang bật mới chạm; giữ nguyên kiểm xin phép mở nguồn, HTTP 410, dừng ở biên câu và lịch ôn. Mã app không đổi.
