@@ -60,7 +60,8 @@ fun Schedule.answer(q: Int): Schedule {
     return Schedule(n, daysNext, maxOf(1.3, ease + .1 - (5-q)*(.08 + (5-q)*.02)))
 }
 fun today() = LocalDate.now().toEpochDay()
-val tokens = Regex("""[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*""")
+// Keep combining marks in the same token without changing offsets in the original cue.
+val tokens = Regex("""[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’\-][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*""")
 
 private val studyWhitespace=Regex("""[\s\p{Z}]+""")
 
@@ -74,13 +75,9 @@ internal fun normalizeStudyText(text:String):String =
 internal fun clozeAnswerMatches(answer:String,term:String):Boolean =
     normalizeStudyText(answer)==normalizeStudyText(term)
 
-
-// Keep combining marks with their letters so NFC-equivalent repetitions are full words.
-private val clozeTokens = Regex("""[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’\-][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*""")
-
 internal fun clozePrompt(sentence:String,lo:Int,hi:Int):String {
     val selected=lo until hi
-    val words=clozeTokens.findAll(sentence).map { it.range }.toList()
+    val words=tokens.findAll(sentence).map { it.range }.toList()
     val first=words.indexOfFirst { it.first==lo }
     val last=words.indexOfFirst { it.last==selected.last }
     // A historical or imported non-token span still gets the exact saved blank.

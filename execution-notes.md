@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F3/F7, dấu kết hợp trong phụ đề:** [Đối chứng UI trên AOSP API 36](docs/evidence/f3-combining-marks.md) xác nhận bản cũ chọn thiếu dấu và trả nhầm mục từ. Bản sửa tra đúng EN→VI, lưu nguyên cue và mốc, che cả hai cách viết tương đương trong quiz và không đổi lịch ôn. Phép này dùng fixture cục bộ, không thay Pad hoặc nghiên cứu người học.
+
 **Snapshot tích hợp để kiểm thử:** [`b9b5b3d`, APK/checksum và các mục mở](docs/evidence/integrated-main-b9b5b3d.md). PR #78 đã merge sau 13/13 Android, lint và Devin; cùng cây mã build sạch từ Gradle home rỗng và qua quét nguồn/nhị phân F-Droid cục bộ. Trên đúng APK CI, AOSP API 36 đạt 5/5 pha; 0 gói đi từ UID app khi học gói với mạng bật (đối chứng tải 324), p95 UI 286,231 ms. Không thay Pad, không phát hành, không suy sang nghiệm thu 5 người. Các đoạn dưới giữ phạm vi của từng lần đo.
 
 **G4, đầu ra số ngoại tuyến:** [Đúng APK CI snapshot b9b5b3d](docs/evidence/g4-integrated-digital-output.md) phát tín hiệu âm thanh khớp file nguồn ở cả gói chỉ âm thanh và gói video. Gói video có 91 mốc trình chiếu mới; gói chỉ âm thanh không có khung hình. Thu riêng UID trên AOSP API 36, không thay đo loa, Pad hoặc phép tải HTTPS đã có.
