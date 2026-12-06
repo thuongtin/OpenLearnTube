@@ -150,6 +150,8 @@ if [[ "$mode" == player-errors ]]; then
   player_phase rejectedRefreshDoesNotOfferTheSameRequestAgain
   a shell am force-stop --user 0 "$pkg"
   player_phase refreshExpiredQuizSampleKeepsTheSavedEnd
+  a logcat -d -s 'OLT-F1:I' '*:S' |
+    grep -E 'quizFreshLink HTTP410 oldGets=1 resolves=2 stoppedMs=[0-9]+ expectedEndMs=6000'
   a shell am force-stop --user 0 "$pkg"
   player_phase originFailures
   airplane=1; a shell cmd connectivity airplane-mode enable
