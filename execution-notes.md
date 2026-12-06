@@ -2,6 +2,8 @@
 
 **Snapshot tích hợp `0e68dcb`:** [APK, checksum, build sạch và gói offline](docs/evidence/integrated-main-0e68dcb.md). Đúng cặp APK CI đạt 5/5 pha trên AOSP API 36; khi bật mạng nhưng chỉ học offline có 0 packet đi từ UID app. Chưa thay bằng chứng máy thật hoặc nghiên cứu 5 người.
 
+**YouTube live trên đúng APK CI `0e68dcb`:** [Một lượt TED qua Share](docs/evidence/live-ted-0e68dcb.md) đã phát; không tải được lời EN sau một lần bật Học. Chưa xác nhận luồng học live trên APK này; lượt đầy đủ từng đạt trên snapshot `8e07c3b` là bằng chứng riêng.
+
 **F3/G5, nhận biết nghĩa đang chọn:** [Đối chứng trước/sau](docs/evidence/f3-meaning-selection-a11y.md) cho thấy chỉ nút của nghĩa đang dùng mang trạng thái chọn cho trợ năng; nhập nghĩa riêng bỏ trạng thái này. Trên AVD ngoại tuyến, đã xác nhận ở cả Compose và node accessibility Android; chưa thay phiên TalkBack trên Pad.
 
 **F1–F4, sau sửa metadata F3:** [TED trực tiếp trên đúng APK CI PR #99](docs/evidence/f3sense-exact-live.md) có EN/VI, lưu và ôn đúng một thẻ, trở lại đúng đầu câu 13.960 ms trên AOSP API 36. Không thay nghiệm thu Pad, âm thanh hoặc nghiên cứu người học.
