@@ -32,9 +32,18 @@ class LookupSaveFooterUiTest {
             ui.waitUntil(15000) {ui.runOnIdle { !desk.lookupBusy && desk.entries.size>=5 }}
             val meaning=ui.runOnIdle {desk.entries.first().gloss}
             assertTrue(meaning.isNotBlank())
-            ui.onNode(hasTestTag("lookup-primary-meaning") and hasText(meaning)).assertIsDisplayed()
+            val primary=ui.onNode(hasTestTag("lookup-primary-meaning") and hasText(meaning))
             val save=ui.onNode(hasText("Lưu từ và câu") and hasClickAction())
-            val close=ui.onNode(hasText("Đóng bảng tra") and hasClickAction()).assertIsDisplayed()
+            val close=ui.onNode(hasText("Đóng bảng tra") and hasClickAction())
+            // Lookup completion is not proof that the dialog has its first visible frame.
+            // Wait for all three controls to be displayed together without scrolling.
+            try { ui.waitUntil(5000) { primary.isDisplayed() && save.isDisplayed() && close.isDisplayed() } }
+            catch(e:ComposeTimeoutException) {
+                throw AssertionError("Lookup dialog did not show the primary meaning and both footer controls together: "+
+                    "primary=${primary.isDisplayed()} save=${save.isDisplayed()} close=${close.isDisplayed()}",e)
+            }
+            primary.assertIsDisplayed()
+            close.assertIsDisplayed()
             assertTrue("The save control must be visible before the learner scrolls a long definition",
                 save.isDisplayed())
             assertFalse(save.fetchSemanticsNode().boundsInRoot.overlaps(close.fetchSemanticsNode().boundsInRoot))

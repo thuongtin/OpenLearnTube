@@ -24,6 +24,7 @@ repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d)
 run=$(basename "$tmp")
 installed=0; airplane=0; mounted=0
+saved_ime=
 packdir="/data/user/0/$pkg/no_backup/packs"
 trace_readiness=0
 if [[ "$mode" == process-loss && "${OLT_G4_READINESS_TRACE:-0}" == 1 ]]; then trace_readiness=1; fi
@@ -31,6 +32,10 @@ cleanup(){
   local code=$?
   trap - EXIT
   if guard; then
+    if [[ -n "$saved_ime" ]]; then
+      if [[ "$saved_ime" == null ]]; then a shell settings delete secure show_ime_with_hard_keyboard
+      else a shell settings put secure show_ime_with_hard_keyboard "$saved_ime"; fi
+    fi
     if [[ "$trace_readiness" == 1 ]]; then
       printf 'G4 readiness trace (lab APK, process-loss runner exit %s):\n' "$code"
       a logcat -d -s 'OLT-PackReady:I' '*:S' | tail -n 180 || true
@@ -140,6 +145,9 @@ if [[ "$mode" == caption-states ]]; then
     a logcat -d -s 'OLT-F2Parallel:I' '*:S'
     exit 0
   fi
+  saved_ime=$(a shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')
+  [[ "$saved_ime" == 0 || "$saved_ime" == 1 || "$saved_ime" == null ]]
+  a shell settings put secure show_ime_with_hard_keyboard 1
   caption_phase failed
   caption_phase bookmark
   guard
@@ -151,6 +159,7 @@ if [[ "$mode" == caption-states ]]; then
   caption_phase limited
   a logcat -d -s 'OLT-F2:I' '*:S' | tee "$tmp/caption-evidence.txt"
   grep -F 'fixtureHttp=404 missingLabel=false errorLabel=true' "$tmp/caption-evidence.txt"
+  grep -F 'searchIme=true:hiddenWhileResolving' "$tmp/caption-evidence.txt"
   for kind in auto vi none; do
     grep -F "$kind bookmarked=true" "$tmp/caption-evidence.txt"
     grep -F "$kind openedFromPersistedBookmark=true" "$tmp/caption-evidence.txt"
