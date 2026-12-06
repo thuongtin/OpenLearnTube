@@ -4,6 +4,8 @@
 
 **F3, lưu từ trong bảng tra:** Với mục từ nhiều nghĩa, nút **Lưu từ và câu** nằm cạnh **Đóng bảng tra** và không cần cuộn ở chiều cao đủ. Khi bàn phím làm vùng còn lại dưới 160 dp, hai nút vào cuối vùng cuộn để chừa chỗ cho ô nghĩa. Đối chứng offline trên AOSP API 36, không tính thay luồng lưu/ôn/về nguồn YouTube live, máy thật hoặc nghiên cứu người học.
 
+**Vòng học live F1–F4 trên đúng APK CI PR #86:** [YouTube → nghe câu → tra EN→VI → lưu → ôn SM-2 → nghe nguồn](evidence/pr86-live-study.md). TED qua Share mở được, dừng câu sai lệch playhead +21 ms; Room lưu đúng ngữ cảnh, chấm Nhớ lên +1 ngày và trở lại đúng 13.960 ms. Chỉ AVD AOSP API 36, không thay các gate Pad, ngoại tuyến hoặc nghiên cứu.
+
 **F3/F7, dấu kết hợp trong phụ đề:** [Đối chứng UI trên AOSP API 36](evidence/f3-combining-marks.md) xác nhận bản cũ chọn thiếu dấu và trả nhầm mục từ. Bản sửa tra đúng EN→VI, lưu nguyên cue và mốc, che cả hai cách viết tương đương trong quiz và không đổi lịch ôn. Phép này dùng fixture cục bộ, không thay Pad hoặc nghiên cứu người học.
 
 **Snapshot tích hợp `b9b5b3d`:** [bàn giao, checksum và trạng thái hiện hành](evidence/integrated-main-b9b5b3d.md). [CI 13/13](https://github.com/thuongtin/OpenLearnTube/actions/runs/47636412994), build sạch và F-Droid unsigned đã kiểm. Đúng APK CI đạt 5/5 pha tải và học ngoại tuyến trong phạm vi fixture trên AOSP API 36, 30 lượt tra tới frame p95 286,231 ms. Chưa nghiệm thu máy thật trên bản này hoặc nghiên cứu 5 người. Các mốc phía dưới mô tả từng bản tại thời điểm đo.
