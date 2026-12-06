@@ -12,11 +12,15 @@
 
 **Đúng APK CI, AOSP API 36 ARM64 riêng, không GMS:** đã đối chiếu cả hai APK sau cài với byte tải về, đạt **5/5 pha**. Hai nút UI tải gói audio-only và gói video có tiếng từ fixture HTTPS (mỗi gói có 3 cue EN và 3 cue VI). Sau mở lạnh ở chế độ máy bay, phát và tua/tra được trên từng gói, quiz không sửa lịch. Khi mạng bật, gói offline có **0 gói IPv4/IPv6 đi từ UID app** so với **324** trong ca tải đối chứng. Gói hỏng bị chặn đúng nút; xóa gói giữ thẻ và lịch. 30 lần tra tới callback frame có nghĩa, p95 **286,231 ms**, chỉ tính cho lượt AVD này, không phải số đo Pad hay âm thanh qua loa.
 
+**Đúng APK CI, YouTube trực tiếp trên AOSP API 36:** một Android Share TED `eIho2S0ZahI`, tải 229 đoạn EN và 247 đoạn VI. Chọn cue [13.960, 16.046) ms, phát một lần rồi MediaSession dừng tại 16.059 ms. Tra *voice* → chọn nghĩa VI → lưu đúng cue → chấm Nhớ (một sự kiện, lịch sau 1 ngày) → mở lại từ thẻ ở 13.960 ms. Lúc chuyển sang Học, probe UIAutomator không thấy node; hoàn tất bằng thao tác UI trên **cùng** lượt Share, không tính là automation đạt. Không có gói offline trong lượt đo này; không đánh giá tiếng qua loa hoặc độ phù hợp ngữ nghĩa của track VI.
+
+**Release không debuggable:** [nâng cấp và quay lại với fixture và một khóa lab](integrated-nondebug-upgrade-b9b5b3d.md). Thẻ, lượt ôn, lịch sử và hai gói giữ qua mở lạnh; cả hai gói phát sau nâng cấp. Không phải bản ký khóa ổn định cho Pad.
+
 ## Quyết định còn mở
 
 | Gate | Bằng chứng đã có | Cần làm trên bề mặt yêu cầu |
 |---|---|---|
-| G1 | [3/3 video trên QA Pad](turner-playback.md), [60 phút live ở AVD khóa](g1-locked-youtube-avd.md), và [TED live trên bản CI trước](rc78-exact-live-ted.md). Bài TED đi từ phát thật, nghe lại câu, tra/lưu, ôn SM-2 tới đúng mốc nguồn. | Ca video mạng dài, khóa, pause/play hệ thống và mở lại đúng vị trí trên Pad; xác nhận đầu ra nghe thực. Bài TED trên bản trước không phải lần live mới ở snapshot này. |
+| G1 | [3/3 video trên QA Pad](turner-playback.md), [60 phút live ở AVD khóa](g1-locked-youtube-avd.md), và ca TED live trên đúng APK snapshot ở trên, từ phát thật, nghe lại câu, tra/lưu, ôn SM-2 tới đúng mốc nguồn. | Ca video mạng dài, khóa, pause/play hệ thống và mở lại đúng vị trí trên Pad; xác nhận đầu ra nghe thực. |
 | G2 | Parser 20 mốc, kết quả UI AVD ở trên và [đo tín hiệu số](g2-digital-summary.md). | Sai số âm thanh qua thiết bị tham chiếu ≤250 ms và p95 tới bảng nghĩa trên Pad ≤300 ms; không lấy thời gian Room/MediaSession làm phép thế. |
 | G3 | Đã kiểm kỹ thuật: lưu đúng ngữ cảnh, chỉnh/sửa/xóa đúng thẻ, SM-2 và tiến độ qua mở lại. | Không dùng kết quả kỹ thuật để suy ra khả năng nhớ. |
 | G4 | Đúng APK snapshot đạt tải UI từ fixture và học ngoại tuyến trên AVD; có [hồi quy mất kết nối/hủy](g4-partial-transfer.md). | Tải hai gói qua UI trên Pad, mở lạnh không mạng rồi học; probe Pad không thay UI. |
