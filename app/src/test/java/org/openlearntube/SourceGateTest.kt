@@ -26,7 +26,11 @@ class SourceGateTest {
         val v=loadOptionalCaptions(video){calls+=it.language;throw SourceDenied(429)}
         assertEquals(listOf("en"),calls);assertEquals(setOf("en","vi"),v.unloadedCaptions);assertNull(v.en)
         assertEquals(video.video,v.video);assertEquals(video.audio,v.audio);assertTrue(v.pendingCaptions.isEmpty())
+        assertEquals(setOf("en","vi"),v.rateLimitedCaptions)
         assertSame(v,loadOptionalCaptions(v){error("unexpected retry")})
+        val forbidden=loadOptionalCaptions(video){throw SourceDenied(403)}
+        assertEquals(setOf("en","vi"),forbidden.unloadedCaptions)
+        assertTrue(forbidden.rateLimitedCaptions.isEmpty())
     }
     @Test fun absentEnglishIsNotAnEnglishLoadFailure() {
         val viOnly=video.copy(pendingCaptions=refs.filter{it.language=="vi"})
@@ -35,8 +39,9 @@ class SourceGateTest {
     }
     @Test fun missingOrDeniedTranslationKeepsEnglishAndMedia() {
         val en=Track("en",false,listOf(Line(0,1000,"Example")))
-        for(denied in listOf(false,true)){
-            val v=loadOptionalCaptions(video){if(it.language=="en")en else if(denied)throw SourceDenied(403) else null}
+        for(status in listOf(null,403,429)){
+            val v=loadOptionalCaptions(video){if(it.language=="en")en else if(status!=null)throw SourceDenied(status) else null}
+            assertEquals(if(status==429)setOf("vi") else emptySet<String>(),v.rateLimitedCaptions)
             assertEquals(setOf("vi"),v.unloadedCaptions);assertSame(en,v.en);assertNull(v.vi);assertEquals("media",v.video)
         }
         val plain=video.copy(pendingCaptions=emptyList())
