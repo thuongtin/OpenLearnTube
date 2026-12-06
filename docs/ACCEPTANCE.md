@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Snapshot tích hợp `b9b5b3d`:** [bàn giao, checksum và trạng thái hiện hành](evidence/integrated-main-b9b5b3d.md). [CI 13/13](https://github.com/thuongtin/OpenLearnTube/actions/runs/47636412994), build sạch và F-Droid unsigned đã kiểm. Đúng APK CI đạt 5/5 pha tải và học ngoại tuyến trong phạm vi fixture trên AOSP API 36, 30 lượt tra tới frame p95 286,231 ms. Chưa nghiệm thu máy thật trên bản này hoặc nghiên cứu 5 người. Các mốc phía dưới mô tả từng bản tại thời điểm đo.
+
 **G4/G2 trên bản ghép cục bộ 9545e06:** [Cửa sổ 320×480 dp, đúng APK đã cài](evidence/g4-integrated-compact-9545e06.md). Hai gói tải qua UI và học sau mở lạnh; quiz giữ lịch, lỗi mất file không xóa thẻ, 30 nghĩa đầu hiện không cuộn bảng (p95 211,026 ms). Đây không phải kết quả Pad hoặc CI.
 
 **G5, bước Android Lint:** [Đối chứng lỗi và hoàn tác](evidence/g5-android-lint-gate.md). Bản cục bộ `e846491` giảm 16 lỗi opt-in Media3 xuống 0, giữ nguyên 19 cảnh báo; chuẩn bị bắt buộc chạy lint trước khi xuất APK CI. Chưa chạy workflow này trên GitHub hoặc kiểm máy thật.
@@ -131,7 +133,7 @@ Có lần chuyển trang đưa focus về “Hôm nay”. Đường kỹ thuật
 | G3: lưu và ôn | UI QA lưu **ticket** và **pick up** thiếu nghĩa, lật/chấm hai thẻ thành hai lượt; giữ số thẻ và lịch qua mở lại. Probe Room riêng trên Pad kiểm lưu trùng, hai ngữ cảnh, SM-2 1/6 ngày, Quên và chặn chấm trùng. | Không coi probe trong thư mục tạm là toàn bộ tổ hợp qua UI hoặc bằng chứng học viên ghi nhớ. |
 | G4: offline | Probe trên Pad tải fixture HTTPS của dự án: cả gói audio và video có tiếng đều có 3 cue EN và 3 cue VI. Gói dùng để kiểm UI audio ngắn là gói **seed** riêng: [sinh từ PCM](../tools/make-short-fixture.sh), [kiểm cadence](../tools/check-short-cadence.py), 99 s và 0 khoảng PTS thừa. | Chưa nghiệm thu từ UI tải đủ hai gói qua mạng rồi học sau khi mở lại trong chế độ máy bay trên Pad. Không đánh đồng seed và tải thực. |
 | G5: Android và riêng tư | Trên Pad, vùng chọn **pick up** và câu gốc còn nguyên sau xoay dọc/ngang/về dọc trong màn riêng. Luồng học chính đã chạy qua UI. Trên AVD, bài test UI chạy khi TalkBack được bind; mất audio focus tạm thời chuyển PLAYING → PAUSED → PLAYING khi lấy lại focus. | Chưa có phiên TalkBack do người dùng điều hướng, phép đo mất focus trên Pad hoặc trace theo UID trong phiên offline khi mạng còn mở. Xoay màn riêng không thay cho kiểm panel khóa. |
-| G6: quiz và tiến độ | Quiz cụm trả lời sai rồi đúng, câu tiếp trả lời đúng; due, revision và số sự kiện không đổi do quiz. Mở lại cho thấy 0 đến hạn, 2 lượt ôn và 2 thẻ mới. Probe riêng trên Pad kiểm đồng nghĩa/thiếu nghĩa/đủ nhiễu. | Còn buổi hôm sau thực và nghiên cứu với 5 người học; không đổi ngày máy để tính đạt. |
+| G6: quiz và tiến độ | Quiz cụm trả lời sai rồi đúng, câu tiếp trả lời đúng; due, revision và số sự kiện không đổi do quiz. Mở lại cho thấy 0 đến hạn, 2 lượt ôn và 2 thẻ mới. Probe riêng trên Pad kiểm đồng nghĩa/thiếu nghĩa/đủ nhiễu. | Chưa đo ngày kế tiếp trên Pad hay nghiên cứu 5 người. Phép G6 kỹ thuật qua hai ngày lịch đã đạt riêng trên [AVD được giữ từ ngày 1](evidence/g6-real-calendar-avd.md); không đổi đồng hồ. |
 
 ### Baseline lịch sử trước phép thử Pad
 
