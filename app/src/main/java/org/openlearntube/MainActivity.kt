@@ -14,6 +14,8 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
@@ -40,6 +42,13 @@ class MainActivity:ComponentActivity() {
 @Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { Text(label) } }
 @Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
 @Composable fun App(m:Desk) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun finishSearchInput() {
+        // Submitting a search or opening its result must not carry the text input into playback.
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
     val history by remember(m){m.dao.history()}.collectAsState(emptyList())
     val cards by remember(m){m.dao.cards()}.collectAsState(emptyList())
     val packs by remember(m){m.dao.packs()}.collectAsState(emptyList())
@@ -53,7 +62,10 @@ class MainActivity:ComponentActivity() {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                     listOf("home" to "Hôm nay","search" to "Tìm","library" to "Thư viện").forEach { (p,text) ->
-                        TextButton(onClick={m.closeLookup(); m.message="";m.page=p}) { Text(text) }
+                        TextButton(onClick={
+                            if(m.page=="search" && p!="search") finishSearchInput()
+                            m.closeLookup(); m.message="";m.page=p
+                        }) { Text(text) }
                     }
                 }
                 if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -75,9 +87,9 @@ class MainActivity:ComponentActivity() {
                     else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         if(m.page=="search") {
                             Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
-                            Action("Tìm hoặc mở",!m.busy){m.search()}
+                            Action("Tìm hoặc mở",!m.busy){finishSearchInput();m.search()}
                             Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.")
-                            m.hits.forEach { Action(it.title){m.open(it.id)} }
+                            m.hits.forEach { Action(it.title){finishSearchInput();m.open(it.id)} }
                         } else {
                             Heading("Hôm nay")
                             Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
