@@ -398,4 +398,51 @@ class PlayerFailureUiTest {
         }
     }
 
+    @Test fun bufferingStatusStaysVisibleWhenTranscriptIsScrolled(){
+        val waiting=hasTestTag("playback-buffering-status") and hasText("Đang đệm video…")
+        val live=SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.LiveRegion,
+            androidx.compose.ui.semantics.LiveRegionMode.Polite
+        )
+        sample()
+        val e=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+        val fixture=Sample.read(ctx).let { lesson ->
+            lesson.copy(id="fixture_f1_long",title="Fixture for a long transcript",
+                en=checkNotNull(lesson.en).copy(lines=List(60){ i ->
+                    Line(i*150L,(i+1)*150L,"Buffering fixture cue ${i+1}")
+                }),vi=null)
+        }
+        ui.runOnIdle{requireNotNull(Playback.running.value).open(fixture,0L)}
+        until{present(fixture.title) && ui.runOnIdle{e.isPlaying && e.currentMediaItem?.mediaId==fixture.id}}
+        click("Bật chế độ Học")
+        val list=ui.onNode(hasScrollToIndexAction())
+        val deep=ui.onNodeWithText("Buffering fixture cue 50")
+        list.performScrollToIndex(50)
+        deep.assertIsDisplayed()
+        ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
+        ui.onNode(waiting).assertDoesNotExist()
+        val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        PartialTlsOrigin(ctx,media,0,"/deep-buffer.mp4").use { origin ->
+            val exchange=origin.expect(PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            try {
+                ui.runOnIdle {
+                    requireNotNull(Playback.running.value).open(fixture.copy(video=origin.url,audio=null),0L)
+                }
+                assertTrue(exchange.prefixSent.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                until{ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady}}
+                deep.assertIsDisplayed()
+                ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
+                log("deepBuffer cue=50 visible=true headerVisible=false media=BUFFERING playRequested=true")
+                ui.onNode(waiting and live).assertExists().assertIsDisplayed()
+                exchange.cut.countDown()
+                until{ui.runOnIdle{e.isPlaying && e.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}
+                ui.onNode(waiting).assertDoesNotExist()
+                deep.assertIsDisplayed()
+                assertEquals(1,origin.requests.get())
+                origin.healthy()
+                log("deepBuffer pinned=true polite=true hiddenOnPlaying=true cueRetained=true requests=1")
+            } finally { exchange.cut.countDown() }
+        }
+    }
+
 }

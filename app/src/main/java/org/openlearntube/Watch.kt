@@ -98,6 +98,12 @@ private fun Player.bufferingMediaId():String? =
         // Reserve space for learning controls in landscape and short split-screen windows.
         val playerHeight=minOf(220.dp,width * (9f/16f),height * .45f)
         AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
+        // Keep buffering feedback next to the player even deep in the transcript.
+        if(problem==null && waitingMediaId==v.id) {
+            Text("Đang đệm video…",Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp)
+                .testTag("playback-buffering-status")
+                .semantics { liveRegion=LiveRegionMode.Polite })
+        }
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 Heading(v.title)
@@ -118,9 +124,6 @@ private fun Player.bufferingMediaId():String? =
                             m.refreshFailedLink(v,shownError)
                         }
                     }
-                } else if(waitingMediaId==v.id) {
-                    Text("Đang đệm video…",Modifier.testTag("playback-buffering-status")
-                        .semantics { liveRegion=LiveRegionMode.Polite })
                 }
                 Actions {
                     Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.toggleLearning();service?.continuous()}

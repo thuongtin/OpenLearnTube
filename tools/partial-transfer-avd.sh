@@ -190,6 +190,8 @@ if [[ "$mode" == player-errors ]]; then
   fi
   player_phase bufferingStatusFollowsPlaybackWithoutMaskingTheSourceError
   a shell am force-stop --user 0 "$pkg"
+  player_phase bufferingStatusStaysVisibleWhenTranscriptIsScrolled
+  a shell am force-stop --user 0 "$pkg"
   player_phase refreshExpiredLink
   a shell am force-stop --user 0 "$pkg"
   player_phase rejectedRefreshDoesNotOfferTheSameRequestAgain
