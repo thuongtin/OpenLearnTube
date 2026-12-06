@@ -242,3 +242,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 ### F3/G5: đưa các lựa chọn nghĩa lên trước nguồn
 
 Bảng tra đặt các nghĩa thay thế trước phần nguồn và ghi chú có thể xuống nhiều dòng. Đã kiểm bằng TalkBack vuốt ngang tại cỡ chữ 200% trên AVD ngoại tuyến; kiểm trạng thái chọn, Back và vị trí phát. [Biên bản và giới hạn](docs/evidence/g5-talkback-meaning-order.md). Không thay nghiệm thu Pad hay người học.
+
+**G1/G2, ghi vị trí gián đoạn:** Trên AVD API 36 ngoại tuyến, trigger thử nghiệm ép đúng lệnh ghi vị trí ném `SQLITE_CONSTRAINT_TRIGGER`; trước sửa, tiến trình phát bị crash. Bản sửa giữ vị trí từng lưu trong lúc ghi lỗi, player lặp đúng hai lần đoạn 3.000–6.000 ms, rồi ghi lại 7.200 ms sau khi bỏ trigger. Hoàn tác trên bản sao khôi phục APK và crash ban đầu. Không mô phỏng ổ đầy, không phải phép trên Pad hoặc đo loa.
