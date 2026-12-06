@@ -55,6 +55,45 @@ class SourceDenialUiTest {
         if(::desk.isInitialized)ui.runOnUiThread { desk.viewModelScope.cancel() }
     }
 
+    @Test fun failedReplacementSearchDoesNotDisplayHitsFromPreviousQuery() {
+        val calls=AtomicInteger()
+        show(search={ term ->
+            calls.incrementAndGet()
+            when(term) {
+                "first fixture" -> listOf(Hit("FixtureOL03","Previous query result"))
+                "next fixture" -> throw UnknownHostException("Fixture network unavailable")
+                else -> error("Unexpected fixture search")
+            }
+        })
+        query("first fixture")
+        ui.waitUntil(10_000) { ui.onAllNodesWithText("Previous query result").fetchSemanticsNodes().size==1 }
+        ui.onNodeWithText("Previous query result").assertIsDisplayed()
+        query("next fixture")
+        waitForResponse()
+        ui.onNodeWithText("Không có kết nối hoặc mạng hết thời gian chờ.").assertIsDisplayed()
+        assertEquals("Hits must belong to the latest submission",0,
+            ui.onAllNodesWithText("Previous query result").fetchSemanticsNodes().size)
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        assertEquals(2,calls.get())
+        Log.i("OLT-F1Search","previousHitsRemoved=true networkFailureRetryVisible=true providerCalls=2")
+    }
+
+    @Test fun invalidTypedLinkDoesNotKeepRetryFromPreviousSearch() {
+        val calls=AtomicInteger()
+        show(search={
+            calls.incrementAndGet()
+            throw UnknownHostException("Fixture network unavailable")
+        })
+        query("offline fixture")
+        waitForResponse()
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        query("https://example.invalid/watch?v=FixtureOL03")
+        ui.onNodeWithText("Hãy dùng liên kết video YouTube.").assertIsDisplayed()
+        assertEquals("Invalid typed links must retire the old retry",0,
+            ui.onAllNodesWithText(retry).fetchSemanticsNodes().size)
+        assertEquals(1,calls.get())
+        Log.i("OLT-F1Search","invalidLinkVisible=true previousRetryRemoved=true providerCalls=1")
+    }
     @Test fun searchRateLimitDoesNotOfferImmediateRetry() {
         val calls=AtomicInteger()
         show(search={ calls.incrementAndGet();throw SourceDenied(429) })

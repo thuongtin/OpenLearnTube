@@ -4,6 +4,8 @@
 
 **YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429. [Lượt độc lập af5b8ed với eIho2S0ZahI](evidence/g1-live-captions-af5b8ed.md) cũng phát được media, nhưng đúng một request EN trả HTTP 429; không dùng bài mẫu thay kết quả live.
 
+**YouTube live, be28986:** [Lượt TED trên AVD](evidence/g1-live-captions-be28986.md) phát hình/tiếng qua Share, nhận 229 đoạn EN và 247 đoạn VI từ nguồn, không dùng cue lưu sẵn. Probe dừng sau khi chọn hàng lời vì chưa thấy “Nghe một lần”; chưa xác nhận nghe lại câu, tra/lưu, ôn và về đúng đoạn trên YouTube. [Ca xuyên suốt TED trên đúng APK](evidence/g1-live-study-be28986.md): phát một lần và dừng tại 16.070 ms (cue 13.960–16.046 ms), tra EN→VI, lưu đúng ngữ cảnh, chấm Nhớ và mở lại đúng 13.960 ms qua Thư viện. Đạt một ca YouTube live trên AVD, không thay phép khóa/phát dài, đo âm thanh trên Pad hoặc nghiên cứu 5 người.
+
 **G6: ma trận cùng ngày.** [AVD API 36 trên 756369b](evidence/g6-quiz-matrix.md): hai từ đồng nghĩa, cụm, thẻ thiếu nghĩa, không đủ nhiễu và đủ ba lựa chọn; quiz không đổi lịch ôn hoặc thống kê. [Mở lạnh đúng AVD và APK ngày tiếp theo](evidence/g6-real-calendar-avd.md) cũng đạt: thẻ đến hạn, quiz không đổi lịch, và thẻ ôn mở đúng câu. Chưa thử với người học. Cùng biên bản có kết quả cài mới và mở lạnh APK CI khớp cây mã main 756369b.
 
 **Alpha; chưa nghiệm thu toàn bộ MVP.** Các phép đo trên Pad thật bên dưới bổ sung kết quả AVD/CI, không thay thế các ca chưa thực hiện. Chưa có nhóm 5 người học.

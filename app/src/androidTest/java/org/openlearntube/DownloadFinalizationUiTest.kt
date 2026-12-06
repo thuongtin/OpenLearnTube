@@ -51,7 +51,7 @@ class DownloadFinalizationUiTest {
             }
             ui.waitUntil(30_000) { ui.runOnIdle { desk.transfer==null } }
             val pack=runBlocking { dao.forId(id).single { it.kind=="audio" } }
-            val installed=desk.downloads.open(pack)
+            val installed=runBlocking(Dispatchers.IO) { desk.downloads.open(pack) }
             assertTrue(installed.audio?.startsWith("file:")==true && !installed.en?.lines.isNullOrEmpty())
             assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".part") })
             val msg=ui.runOnIdle { desk.message }
