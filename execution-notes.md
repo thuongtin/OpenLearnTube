@@ -1,6 +1,8 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**Ứng viên PR #84:** [APK CI, phép 5/5 trên AOSP và F-Droid unsigned](docs/evidence/pr84-integrated-candidate.md). Đo p95 224,642 ms tới callback frame, không thay đo máy thật. CI 13/13 sau lần chạy lại riêng job phụ đề; giữ kết quả fail lần đầu trong biên bản.
+**Bản tích hợp để kiểm thử `08ce233`:** [APK, checksum, build sạch và các gate còn mở](docs/evidence/integrated-main-08ce233.md). PR #86 đã merge sau 13/13 job Android và Devin. Bằng chứng live và offline được đối chiếu với APK mới theo nội dung gói; chưa thay các phép Pad hoặc nghiên cứu 5 người.
+
+**Snapshot lịch sử PR #84:** [APK CI, phép 5/5 trên AOSP và F-Droid unsigned](docs/evidence/pr84-integrated-candidate.md). Đo p95 224,642 ms tới callback frame, không thay đo máy thật. CI 13/13 sau lần chạy lại riêng job phụ đề; giữ kết quả fail lần đầu trong biên bản.
 
 **F3, lưu từ trong bảng tra:** Với mục từ nhiều nghĩa, nút **Lưu từ và câu** nằm cạnh **Đóng bảng tra** và không cần cuộn ở chiều cao đủ. Khi bàn phím làm vùng còn lại dưới 160 dp, hai nút vào cuối vùng cuộn để chừa chỗ cho ô nghĩa. Đối chứng offline trên AOSP API 36, không tính thay luồng lưu/ôn/về nguồn YouTube live, máy thật hoặc nghiên cứu người học.
 
@@ -8,7 +10,7 @@
 
 **F3/F7, dấu kết hợp trong phụ đề:** [Đối chứng UI trên AOSP API 36](docs/evidence/f3-combining-marks.md) xác nhận bản cũ chọn thiếu dấu và trả nhầm mục từ. Bản sửa tra đúng EN→VI, lưu nguyên cue và mốc, che cả hai cách viết tương đương trong quiz và không đổi lịch ôn. Phép này dùng fixture cục bộ, không thay Pad hoặc nghiên cứu người học.
 
-**Snapshot tích hợp để kiểm thử:** [`b9b5b3d`, APK/checksum và các mục mở](docs/evidence/integrated-main-b9b5b3d.md). PR #78 đã merge sau 13/13 Android, lint và Devin; cùng cây mã build sạch từ Gradle home rỗng và qua quét nguồn/nhị phân F-Droid cục bộ. Trên đúng APK CI, AOSP API 36 đạt 5/5 pha; 0 gói đi từ UID app khi học gói với mạng bật (đối chứng tải 324), p95 UI 286,231 ms. Không thay Pad, không phát hành, không suy sang nghiệm thu 5 người. Các đoạn dưới giữ phạm vi của từng lần đo.
+**Snapshot tích hợp trước đó:** [`b9b5b3d`, APK/checksum và các mục mở](docs/evidence/integrated-main-b9b5b3d.md). PR #78 đã merge sau 13/13 Android, lint và Devin; cùng cây mã build sạch từ Gradle home rỗng và qua quét nguồn/nhị phân F-Droid cục bộ. Trên đúng APK CI, AOSP API 36 đạt 5/5 pha; 0 gói đi từ UID app khi học gói với mạng bật (đối chứng tải 324), p95 UI 286,231 ms. Không thay Pad, không phát hành, không suy sang nghiệm thu 5 người. Các đoạn dưới giữ phạm vi của từng lần đo.
 
 **G4, đầu ra số ngoại tuyến:** [Đúng APK CI snapshot b9b5b3d](docs/evidence/g4-integrated-digital-output.md) phát tín hiệu âm thanh khớp file nguồn ở cả gói chỉ âm thanh và gói video. Gói video có 91 mốc trình chiếu mới; gói chỉ âm thanh không có khung hình. Thu riêng UID trên AOSP API 36, không thay đo loa, Pad hoặc phép tải HTTPS đã có.
 
