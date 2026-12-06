@@ -13,9 +13,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -24,14 +24,38 @@ private fun Card.contextLabel():String {
     val seconds=start/1000
     return "$sentence\n$title · ${seconds/60}:" + "%02d".format(Locale.ROOT,seconds%60)
 }
-private data class PackValidation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
-private class PackChecks {
-    val validations=mutableMapOf<OfflinePack,PackValidation>()
+private class PackValidation(val stamp:List<PackFileStamp>) {
+    private val verdict=mutableStateOf<Boolean?>(null)
+    val ready:State<Boolean?> get()=verdict
+    fun publish(valid:Boolean) { verdict.value=valid }
+}
+internal class PackChecks(private val scope:CoroutineScope) {
+    private val validations=mutableMapOf<OfflinePack,PackValidation>()
     private val revisions=mutableStateMapOf<OfflinePack,Int>()
     fun revision(pack:OfflinePack)=revisions[pack] ?: 0
     fun invalidate(pack:OfflinePack) {
         validations.remove(pack)
         revisions[pack]=revision(pack)+1
+    }
+    fun attach(pack:OfflinePack,stamp:List<PackFileStamp>,observe:(State<Boolean?>)->Unit,read:suspend ()->Boolean) {
+        val cached=validations[pack]?.takeIf { it.stamp==stamp }
+        if(cached!=null) {
+            observe(cached.ready)
+            return
+        }
+        val check=PackValidation(stamp)
+        validations[pack]=check
+        // The row observes this record before I/O. Publication belongs to the Library,
+        // not to a continuation awaiting the result in a recyclable lazy row.
+        observe(check.ready)
+        scope.launch {
+            val valid=withContext(Dispatchers.IO) {
+                try { read() }
+                catch(e:CancellationException){throw e}
+                catch(_:Exception){false}
+            }
+            check.publish(valid)
+        }
     }
 }
 
@@ -52,7 +76,7 @@ private class PackChecks {
     }
     // Rows are disposable; keep the in-flight check and its result for this Library visit.
     val validationScope=rememberCoroutineScope()
-    val checks=remember(m,packs){PackChecks()}
+    val checks=remember(m,packs,validationScope){PackChecks(validationScope)}
     LaunchedEffect(m,checks) {
         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
     }
@@ -63,19 +87,15 @@ private class PackChecks {
         item { Heading("Gói đã tải") }
         items(packs,key={it.directory}){ p->
             val revision=checks.revision(p)
-            var valid by remember(p,checks,revision){mutableStateOf<Boolean?>(null)}
+            var validation by remember(p,checks,revision){mutableStateOf<State<Boolean?>?>(null)}
             LaunchedEffect(p,checks,revision){
                 val stamp=withContext(Dispatchers.IO){m.downloads.stamp(p)}
-                val check=checks.validations[p]?.takeIf{it.stamp==stamp} ?: PackValidation(stamp,
-                    validationScope.async(Dispatchers.IO){
-                        try {
-                            m.downloads.open(p)
-                            m.downloads.stamp(p)==stamp
-                        } catch(e:CancellationException){throw e} catch(_:Exception){false}
-                    }
-                ).also{checks.validations[p]=it}
-                valid=check.result.await()
+                checks.attach(p,stamp,observe={validation=it}) {
+                    m.downloads.open(p)
+                    m.downloads.stamp(p)==stamp
+                }
             }
+            val valid=validation?.value
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
             Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
             Actions {
