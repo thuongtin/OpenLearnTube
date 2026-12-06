@@ -40,60 +40,74 @@ internal class PackChecks(
 ) {
     private class Validation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
     private class Visit(var job:Job?=null)
+    private val lock=Any()
     private val validations=mutableMapOf<OfflinePack,Validation>()
     private val visits=mutableMapOf<OfflinePack,Visit>()
     private val verdict=MutableStateFlow<Map<OfflinePack,Boolean>>(emptyMap())
     val ready=verdict.asStateFlow()
 
-    // This owner and its commands are confined to the Library's main dispatcher.
+    // The Compose scope can resume on different workers. Serialize identity checks
+    // and map updates together; never wait for a stamp or digest while holding the lock.
     fun setVisible(packs:Set<OfflinePack>) {
-        val removed=visits.keys-packs
-        for(pack in removed) visits.remove(pack)?.job?.cancel()
-        if(removed.isNotEmpty()) verdict.value=verdict.value-removed
-        for(pack in packs) if(pack !in visits) start(pack)
+        synchronized(lock) {
+            val removed=visits.keys-packs
+            for(pack in removed) visits.remove(pack)?.job?.cancel()
+            if(removed.isNotEmpty()) verdict.value=verdict.value-removed
+            for(pack in packs) if(pack !in visits) startLocked(pack)
+        }
     }
 
     fun invalidate(pack:OfflinePack) {
-        val visible=visits.remove(pack)
-        visible?.job?.cancel()
-        validations.remove(pack)?.result?.cancel()
-        verdict.value=verdict.value-pack
-        if(visible!=null) start(pack)
+        synchronized(lock) {
+            val visible=visits.remove(pack)
+            visible?.job?.cancel()
+            validations.remove(pack)?.result?.cancel()
+            verdict.value=verdict.value-pack
+            if(visible!=null) startLocked(pack)
+        }
     }
 
     fun close() {
-        visits.values.forEach { it.job?.cancel() }
-        visits.clear()
-        validations.values.forEach { it.result.cancel() }
-        validations.clear()
-        verdict.value=emptyMap()
+        synchronized(lock) {
+            visits.values.forEach { it.job?.cancel() }
+            visits.clear()
+            validations.values.forEach { it.result.cancel() }
+            validations.clear()
+            verdict.value=emptyMap()
+        }
     }
 
-    private fun start(pack:OfflinePack) {
+    private fun startLocked(pack:OfflinePack) {
         val visit=Visit()
         visits[pack]=visit
         visit.job=scope.launch {
             val fingerprint=try { withContext(Dispatchers.IO){stamp(pack)} }
             catch(e:CancellationException){throw e}
             catch(_:Exception){
-                if(visits[pack]===visit) verdict.value=verdict.value+(pack to false)
+                synchronized(lock) {
+                    if(visits[pack]===visit) verdict.value=verdict.value+(pack to false)
+                }
                 return@launch
             }
-            if(visits[pack]!==visit)return@launch
-            val cached=validations[pack]
-            val check=if(cached?.stamp==fingerprint) cached else {
-                cached?.result?.cancel()
-                // Keep the digest job for this stamp even if the row goes offscreen.
-                val result=scope.async(Dispatchers.IO) {
-                    try { read(pack,fingerprint) }
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){false}
+            val check=synchronized(lock) {
+                if(visits[pack]!==visit) return@launch
+                val cached=validations[pack]
+                if(cached?.stamp==fingerprint) cached else {
+                    cached?.result?.cancel()
+                    // Keep the digest job for this stamp even if the row goes offscreen.
+                    val result=scope.async(Dispatchers.IO) {
+                        try { read(pack,fingerprint) }
+                        catch(e:CancellationException){throw e}
+                        catch(_:Exception){false}
+                    }
+                    Validation(fingerprint,result).also { validations[pack]=it }
                 }
-                Validation(fingerprint,result).also { validations[pack]=it }
             }
             val valid=check.result.await()
-            if(visits[pack]===visit && validations[pack]===check)
-                verdict.value=verdict.value+(pack to valid)
+            synchronized(lock) {
+                if(visits[pack]===visit && validations[pack]===check)
+                    verdict.value=verdict.value+(pack to valid)
+            }
         }
     }
 }
