@@ -22,7 +22,7 @@ cleanup(){
     if ((rc != 0)); then
       printf 'Voice fixture failed: stage=%s exit=%s\n' "$stage" "$rc" >&2
       # Owned AVD and controlled tags only: never emit utterances or learner content.
-      a logcat -d -s 'OLT-F3-Voice:I' 'OLT-F3:I' '*:S' >&2 || true
+      a logcat -d -v threadtime -s 'OLT-F3-Voice:I' 'OLT-F3:I' '*:S' >&2 || true
     fi
     if [[ $changed == 1 ]]; then
       if [[ "$old" == null ]]; then a shell settings --user 0 delete secure tts_default_synth
@@ -66,6 +66,8 @@ grep -F 'synthesis=local local=true fixtureMatch=true' "$tmp/receipts"
 grep -E 'wasPlaying=|save=verified|onceEnd' "$tmp/receipts"
 for mode in none network local dismiss; do
   grep -F "mode=$mode firstMeaningVisibleBeforeSelection=true" "$tmp/receipts"
+  grep -F "mode=$mode body=entered" "$tmp/receipts"
+  grep -F "mode=$mode body=passed" "$tmp/receipts"
 done
 grep -F 'mode=dismiss controlWhileCatalogPending=true' "$tmp/receipts"
 stage=outside

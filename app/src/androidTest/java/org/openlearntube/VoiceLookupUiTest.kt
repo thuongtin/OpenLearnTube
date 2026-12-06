@@ -53,17 +53,41 @@ class VoiceLookupUiTest {
     }
     @Test fun lookup(){
         val mode=InstrumentationRegistry.getArguments().getString("f3Voice")!!
+        var phase="setup"
+        Log.i("OLT-F3","mode=$mode body=entered")
+        try {
+            verifyLookup(mode) { next ->
+                phase=next
+                Log.i("OLT-F3","mode=$mode phase=$next")
+            }
+            Log.i("OLT-F3","mode=$mode body=passed")
+        } catch(error:Throwable) {
+            // The Compose rule closes the Activity after this method. Capture the
+            // first body failure before teardown can fail too. Never print messages.
+            Log.i("OLT-F3","mode=$mode body=failed phase=$phase error=${error.javaClass.name}")
+            throw error
+        }
+    }
+
+    private fun verifyLookup(mode:String,phase:(String)->Unit){
         val ctx=ui.activity.applicationContext
         assertEquals("lab.openlearn.voice",Settings.Secure.getString(ctx.contentResolver,"tts_default_synth"))
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         val dao=StudyDb.get(ctx).dao()
-        click("Học thử bài mẫu cục bộ");until{present("Bật chế độ Học")};click("Bật chế độ Học")
+        phase("open-sample")
+        click("Học thử bài mẫu cục bộ")
+        until{present("Bật chế độ Học")}
+        phase("enable-study")
+        click("Bật chế độ Học")
         val row=hasText("Can you pick up my ticket?") and hasClickAction()
         // Anchor on the player's lazy list, not on an off-screen descendant of that list.
         // Only query a single node after the synchronized semantics snapshot has found it.
         val transcriptList=hasScrollToIndexAction()
+        phase("find-transcript")
         until{ui.onAllNodes(transcriptList).fetchSemanticsNodes().size==1}
+        phase("scroll-to-cue")
         ui.onNode(transcriptList).performScrollToNode(row)
+        phase("select-cue")
         ui.onNode(row).assertIsDisplayed().performClick()
         // The cue row can scroll past the lazily composed learning controls in item zero.
         val ticket=hasText("ticket") and hasClickAction() and hasAnyAncestor(transcriptList)
@@ -74,13 +98,16 @@ class VoiceLookupUiTest {
             until{ui.onAllNodes(ticket).fetchSemanticsNodes().size==1}
             ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
         }
+        phase("return-to-controls")
         showLearningControls()
         Log.i("OLT-F3","mode=$mode transcriptCueSelected=true")
+        phase("await-cue-playback")
         val pl=ui.runOnIdle{Playback.running.value!!.engine}
         until{ui.runOnIdle{pl.isPlaying && pl.currentPosition in 3040..4900}}
         val wasPlaying=mode=="network"
         if(!wasPlaying)ui.runOnIdle{pl.pause()} // Establish the input state only.
         val lower=ui.runOnIdle{assertEquals(wasPlaying,pl.isPlaying);pl.currentPosition}
+        phase("open-lookup")
         selectTicket();until{present("Vé.")}
         val panel=SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle,"Bảng tra từ")
         ui.onNode(panel and hasAnyAncestor(isDialog())).assertExists()
@@ -99,6 +126,7 @@ class VoiceLookupUiTest {
             assertEquals(wasPlaying,s.playing);assertEquals(3000L,s.cue.start);assertFalse(pl.isPlaying)
             assertTrue(s.position in lower..lower+750);s.position
         }
+        phase("verify-voice")
         if(mode=="dismiss"){
             // Observe an in-flight framework Binder call, not just the pre-init UI.
             fun busy()=shell("run-as lab.openlearn.voice ls files/catalog-active")=="files/catalog-active"
@@ -128,6 +156,7 @@ class VoiceLookupUiTest {
             disabled.performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             disabled.performTouchInput{click()}
         }
+        phase("change-meaning")
         click("Bông, phiếu.")
         ui.runOnIdle{
             assertFalse(pl.playWhenReady);assertTrue(abs(pl.currentPosition-saved)<=100)
@@ -146,6 +175,7 @@ class VoiceLookupUiTest {
                 if(isPlaying)resumed.compareAndSet(-1,pl.currentPosition)
             }
         }
+        phase("close-lookup")
         ui.runOnIdle{pl.addListener(listener)}
         try{
             ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed().performClick();until{!present("Đóng bảng tra")}
@@ -158,6 +188,7 @@ class VoiceLookupUiTest {
             Log.i("OLT-F3","mode=$mode wasPlaying=$wasPlaying retainedMs=$saved restoredMs=$actual playCallbackMs=${resumed.get()}")
         }finally{ui.runOnIdle{pl.removeListener(listener)}}
         if(wasPlaying){
+            phase("listen-to-source")
             // This is the actual media control, not a TTS/button or player-only seek.
             Log.i("OLT-F3","onceStart elapsedNs="+SystemClock.elapsedRealtimeNanos())
             click("Nghe một lần")
@@ -166,6 +197,7 @@ class VoiceLookupUiTest {
             Log.i("OLT-F3","onceEnd elapsedNs="+SystemClock.elapsedRealtimeNanos()+" sampleLocal=true cue=3000:6000 selectedAudio=true")
         }
         if(mode!="local"){
+            phase("save-card")
             val meaning=if(mode=="none")"Bông, phiếu." else "Thẻ, biển."
             showLearningControls();selectTicket();until{present(meaning)};click(meaning);ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
             until{present("Đã lưu vào sổ từ.") && runBlocking{dao.cards().first().any{
