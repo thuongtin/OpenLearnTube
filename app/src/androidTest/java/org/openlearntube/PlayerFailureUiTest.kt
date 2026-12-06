@@ -239,6 +239,52 @@ class PlayerFailureUiTest {
         }
     }
 
+    @Test fun refreshExpiredQuizSampleKeepsTheSavedEnd(){
+        val id="fixture_dd3"
+        val end=6000L
+        Origin().use { expired ->
+            Origin().use { healthy ->
+                expired.mode=410
+                val resolves=AtomicInteger()
+                val cardId=runBlocking{dao.save(Card(source=id,title="Quiz media fixture",start=start,end=end,
+                    sentence="A ticket.",lo=2,hi=8,gloss="Vé.",createdDay=today()))}
+                val saved=checkNotNull(runBlocking{dao.card(cardId)})
+                val schedule=runBlocking{dao.schedule(cardId)}
+                try {
+                    ui.runOnUiThread {
+                        val desk=Desk(ui.activity.application,resolveSource={ key ->
+                            check(key==id)
+                            val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
+                            Sample.read(ctx).copy(id=key,video=url,audio=null)
+                        }){ _,_->emptyList() }
+                        desk.page="quiz"
+                        ui.activity.setContent{App(desk)}
+                    }
+                    click("Nghe mẫu")
+                    assertEquals(0,resolves.get())
+                    assertEquals(0,expired.requests.get())
+                    click("Mở YouTube")
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    assertEquals(1,resolves.get()); assertEquals(1,expired.requests.get())
+                    val player=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+                    click("Lấy liên kết phát mới")
+                    until{ui.runOnIdle{ player.isPlaying && player.currentPosition in start until end &&
+                        player.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO} }}
+                    until{ui.runOnIdle{ !player.isPlaying && player.currentPosition>=end }}
+                    val stopped=ui.runOnIdle{player.currentPosition}
+                    log("quizFreshLink HTTP410 oldGets=${expired.requests.get()} resolves=${resolves.get()} stoppedMs=$stopped expectedEndMs=$end")
+                    assertTrue("Expected the new source to stop at the same saved cue, was $stopped",stopped in end..end+500)
+                    assertTrue(ui.runOnIdle{player.playbackState==Player.STATE_READY && !player.playWhenReady})
+                    assertEquals(1,expired.requests.get()); assertEquals(2,resolves.get())
+                    assertTrue(healthy.requests.get()>0)
+                    assertEquals(saved,runBlocking{dao.card(cardId)})
+                    assertEquals(schedule,runBlocking{dao.schedule(cardId)})
+                    expired.healthy(); healthy.healthy()
+                } finally { runBlocking { dao.delete(cardId) } }
+            }
+        }
+    }
+
     @Test fun rejectedRefreshDoesNotOfferTheSameRequestAgain(){
         val id="fixture_dd2"
         val refresh="Lấy liên kết phát mới"
