@@ -1,6 +1,6 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**F1, liên kết media không còn dùng được:** [Cập nhật biên bản lỗi media](docs/evidence/f1-player-errors.md) về thao tác chủ động lấy link mới sau 404/410. Ca 410 kéo dài trên AVD: link cũ vẫn lỗi sau thử lại; lấy link mới đúng ID thực hiện một resolve bổ sung, hình/tiếng trở lại tại 3.204 ms từ mốc 3.200 ms, thẻ và lịch ôn không đổi. Chưa đo YouTube live hoặc Pad.
+**F1, liên kết media không còn dùng được:** [Cập nhật biên bản lỗi media](docs/evidence/f1-player-errors.md) về thao tác chủ động lấy link mới sau 404/410. Ca 410 kéo dài trên AVD: Media3 giảm từ 4 GET tự động còn 1 GET mỗi lần mở; thử lại chủ động thêm đúng 1 GET. Lấy link mới đúng ID thực hiện một resolve bổ sung, hình/tiếng trở lại tại 3.204 ms từ mốc 3.200 ms, thẻ và lịch ôn không đổi. Chưa đo YouTube live hoặc Pad.
 
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
