@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Đóng gói sau bổ sung giấy phép phụ thuộc (`954d511`):** [công thức F-Droid](packaging/fdroid/README.md) đã ghim đúng commit; bốn lệnh lint, kiểm định dạng, quét nguồn và build kèm quét APK đều đạt. Đủ 7/7 văn bản giấy phép/thông báo và toàn bộ 18 asset nguồn; Gradle Home trống chạy 137/137 tác vụ, 33 unit test đạt, một ca live opt-in bỏ qua. APK unsigned chỉ kiểm cục bộ. Các mục Pad, YouTube live và nghiên cứu 5 người không thay đổi.
+
 **F3, phân biệt lỗi trong bài kiểm và lúc đóng Activity:** [job API 36 x86_64](https://github.com/thuongtin/OpenLearnTube/actions/runs/47690333396/job/146211109224) ở PR #111 crash tại `CompositionImpl.dispose`, trước khi có mốc chọn câu của ca `local` trong log; không đủ bằng chứng quy lỗi cho TTS. [Chạy lại đúng job trên cùng commit](https://github.com/thuongtin/OpenLearnTube/actions/runs/47690333396/job/146213450239) đạt. Instrumentation nay ghi pha và kết quả thân test trước khi rule đóng Activity, rồi ném lại đúng lỗi gốc; không đổi mã app hay timeout. Đối chứng trên hai AVD API 36 arm64 đều đạt 5/5, chưa tái hiện hoặc xác định nguyên nhân crash lần đầu.
 
 **Snapshot tích hợp `51cf804`:** [APK, checksum, build sạch và gói offline](docs/evidence/integrated-main-51cf804.md). Đúng APK CI đạt 5/5 pha trên AOSP API 36 không GMS, 0 packet đi từ UID app khi học ngoại tuyến dù mạng bật, p95 AVD 221,373 ms qua 30 lượt tra. TalkBack ở chữ 200% chọn được nghĩa thay thế; chưa thay nghiệm thu Pad và nghiên cứu 5 người.
