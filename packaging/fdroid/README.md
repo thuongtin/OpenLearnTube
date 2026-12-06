@@ -1,8 +1,8 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 83be045](https://github.com/thuongtin/OpenLearnTube/commit/83be045a404ef32a7d2c21bfa5aca5dc9ee266a3), đã vào main tại `f3cc8a1` với cùng cây mã, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit efdea0e](https://github.com/thuongtin/OpenLearnTube/commit/efdea0e387b9aa821625ea33870d3a45f233c657) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
-Đã thử lại 06/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
+Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
 ```sh
 fdroid lint org.openlearntube.android
@@ -11,9 +11,13 @@ fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
 
-**Lượt kiểm từ `83be045`.** Bốn lệnh trên đều thoát 0: lint, kiểm định dạng metadata, quét mã nguồn và build có quét APK. APK unsigned có package `org.openlearntube.android`, versionCode 1, minSdk 24, targetSdk 35. Năm asset bài mẫu/từ điển khớp mã nguồn; manifest không có quyền micro và tắt backup. SHA-256 build cục bộ: `60b52656bb1d19313afc65cc0061dbbe2748b98191937a1457fb291c61363176`. Đây không phải bản ký của F-Droid và chưa gửi duyệt.
+**Lượt kiểm từ `efdea0e`.** Cả bốn lệnh thoát 0; build và quét nhị phân đạt. APK unsigned ở lượt này: `edcfb10489ab25398f13c4dcb33837ff8a4864157080575dd0360eead1fa64fd`. Cùng mã ứng dụng với snapshot kiểm thử `0e68dcb`; PR #103 chỉ thêm kiểm thử và tài liệu. Đủ năm asset, minSdk 24, targetSdk 35, không xin quyền micro, tắt backup. Chưa gửi duyệt.
+
+**Lượt kiểm cũ từ `8e07c3b`.** Bốn lệnh trên đều thoát 0: lint, kiểm định dạng metadata, quét mã nguồn và build có quét APK. APK unsigned có package `org.openlearntube.android`, versionCode 1, minSdk 24, targetSdk 35. Năm asset bài mẫu/từ điển khớp mã nguồn; manifest không có quyền micro và tắt backup. SHA-256 build cục bộ: `99f28b5f31e46cc5b5e69cf0d0dfeb03017b43ca27c433e39534d4ebca7ff8ae`. Đây không phải bản ký của F-Droid và chưa gửi duyệt.
 
 ### Kết quả ở công thức trước
+
+Ở `83be045`, bốn lệnh đạt, APK cục bộ unsigned có SHA-256 `60b52656bb1d19313afc65cc0061dbbe2748b98191937a1457fb291c61363176`.
 
 Ở `08ce233`, cả bốn lệnh đều thoát 0. F-Droid checkout đúng SHA; công thức loại đúng một fixture androidTest trong checkout build riêng, không skip-scan, không scanignore và không xóa khỏi repo hoặc CI. Scanner mã nguồn và scan nhị phân (DEX và signing block) đạt. Kết quả **1 APK unsigned** với package `org.openlearntube.android`, versionCode 1, minSdk 24 và targetSdk 35; `apksigner verify` trả thiếu chữ ký như dự kiến. Đối chiếu byte với cây nguồn: đủ audio, video, TTML EN/VI và từ điển ngoại tuyến; không đóng fixture restore của instrumentation. Không cài bản unsigned để nghiệm thu thiết bị.
 
