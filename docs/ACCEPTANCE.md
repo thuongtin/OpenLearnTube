@@ -2,6 +2,8 @@
 
 **Snapshot tích hợp `51cf804`:** [APK, checksum, build sạch và gói offline](evidence/integrated-main-51cf804.md). Đúng APK CI đạt 5/5 pha trên AOSP API 36 không GMS, 0 packet đi từ UID app khi học ngoại tuyến dù mạng bật, p95 AVD 221,373 ms qua 30 lượt tra. TalkBack ở chữ 200% chọn được nghĩa thay thế; chưa thay nghiệm thu Pad và nghiên cứu 5 người.
 
+**G4, đầu ra số từ gói tải thật qua fixture HTTPS trên APK `51cf804`:** [Đối chiếu hai gói](evidence/g4-https-digital-51cf804.md) khớp byte nguồn. Gói video có 96 mốc trình chiếu và tín hiệu tiếng đúng mẫu; gói audio có tín hiệu đúng mẫu và không có frame video. Sau mở lạnh ở chế độ máy bay, học được từ cả hai gói, quiz không đổi lịch ôn. Chưa đo loa hoặc Pad.
+
 **F1–F4, Stanford chỉ có lời EN trên đúng APK CI `51cf804`:** [Phép AOSP API 36](evidence/live-stanford-51cf804.md) phát qua Share, nghe lại đúng biên câu, tra nghĩa VI, lưu và chấm Nhớ lên lịch +1 ngày. ADB mất kết nối trước bước mở lại. [Phép độc lập từ thẻ giả lập sau mở lạnh](evidence/stanford-cold-return-51cf804.md) sau đó phát đúng 35.559 ms thay vì mốc lịch sử 72.000 ms. Đây là hai phép riêng, không phải một lượt học xuyên suốt.
 
 **Snapshot tích hợp `0e68dcb`:** [APK, checksum, build sạch và gói offline](evidence/integrated-main-0e68dcb.md). Đúng cặp APK CI đạt 5/5 pha trên AOSP API 36; khi bật mạng nhưng chỉ học offline có 0 packet đi từ UID app. Chưa thay bằng chứng máy thật hoặc nghiên cứu 5 người.
