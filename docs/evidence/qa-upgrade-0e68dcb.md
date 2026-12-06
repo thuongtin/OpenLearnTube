@@ -9,3 +9,8 @@
 | Phát lại cả hai gói từ Thư viện | Gói audio: MediaSession từ 0 đến 812 ms. Gói video có tiếng: 545 đến 1.428 ms. Vẫn ở chế độ máy bay. Không đo tiếng loa. |
 
 Đã dọn AVD. Không dùng dữ liệu cá nhân, không đọc hoặc cài app trên Pad, không chạm bản chính, không xuất APK hay khóa ký. Nghiệm thu thiết bị thật và nghiên cứu người học vẫn mở.
+
+
+## G2: sẵn sàng chạy bộ đo, chưa có kết quả vật lý
+
+Một APK Field QA riêng, khác APK nâng cấp ở trên, giữ nguyên mã xử lý sản phẩm và chỉ đổi package, nhãn và asset của bài mẫu. Bốn asset khớp bộ đã hiệu chuẩn; cả audio và video có 90/90 ô tone, 30 ô trong cue [3.000, 6.000) ms. Trên AOSP API 36 ngoại tuyến, nút Nghe một lần dừng playhead ở 6.027 ms, nút Lặp câu quay đầu hai lần và cả 30 nghĩa đã chốt xuất hiện. Không thu latency bảng nghĩa hoặc tín hiệu âm từ loa; chưa chấm p95 ≤300 ms hay sai lệch âm ≤250 ms trên Pad. APK, asset và log giữ cục bộ.

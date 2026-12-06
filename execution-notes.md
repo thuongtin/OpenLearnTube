@@ -4,7 +4,7 @@
 
 **YouTube live trên đúng APK CI `0e68dcb`:** [Hai lượt TED qua Share](docs/evidence/live-ted-0e68dcb.md) đều phát. Lượt đầu chưa tải được lời EN; lượt độc lập thứ hai nhận EN/VI, nghe một lần, tra, lưu, ôn và trở về đúng 13.960 ms. Không suy thành độ ổn định của nguồn hoặc nghiệm thu máy thật.
 
-**QA cục bộ `0e68dcb`:** [Nâng cấp cùng chữ ký trên AOSP API 36](docs/evidence/qa-upgrade-0e68dcb.md) giữ đủ 8 bảng Room và hai gói; cả hai mở lại và phát khi mất mạng. Không phải APK CI, không cài Pad.
+**QA cục bộ `0e68dcb`:** [Nâng cấp cùng chữ ký trên AOSP API 36](docs/evidence/qa-upgrade-0e68dcb.md) giữ đủ 8 bảng Room và hai gói; cả hai mở lại và phát khi mất mạng. Không phải APK CI, không cài Pad. Bộ Field QA riêng trên cùng mã xử lý đã tiền kiểm 30/30 nghĩa và thao tác phát câu trên AVD. Chưa đo frame bảng nghĩa hoặc tín hiệu loa trên Pad.
 
 **F3/G5, nhận biết nghĩa đang chọn:** [Đối chứng trước/sau](docs/evidence/f3-meaning-selection-a11y.md) cho thấy chỉ nút của nghĩa đang dùng mang trạng thái chọn cho trợ năng; nhập nghĩa riêng bỏ trạng thái này. Trên AVD ngoại tuyến, đã xác nhận ở cả Compose và node accessibility Android; chưa thay phiên TalkBack trên Pad.
 
