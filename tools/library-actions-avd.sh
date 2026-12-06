@@ -33,3 +33,16 @@ for stage in seed edit clearHistory deleteOne clearNotebook coldFinal; do
   grep -Eq '^OK \(1 test\)' <<<"$result"
 done
 a logcat -d -s OLT-Library:I
+
+# The cold Library suite just verified the notebook is empty. Use the same disposable
+# AVD for a separate study test at 320x480 dp and 200% text scale before teardown.
+guard
+a shell wm size 640x960
+a shell wm density 320
+a shell settings put system font_scale 2.0
+[[ "$(a shell settings get system font_scale | tr -d '\r')" == 2.0 ]]
+study=$(a shell am instrument -w -e studyPromptViewport true -e class org.openlearntube.StudyPromptViewportTest \
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+printf '%s\n' "$study"
+a logcat -d -s 'OLT-PromptViewport:I' '*:S'
+grep -Fxq 'OK (3 tests)' <<<"$study"
