@@ -1,6 +1,6 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**Chuẩn bị nghiên cứu:** [Tiền kiểm Stanford](docs/evidence/learner-stanford-preflight-rc78.md) nhận 244 đoạn EN thủ công, nguồn không quảng bá VI trong lượt đo. Chưa chọn bài song ngữ, chưa đo người học.
+**Chuẩn bị nghiên cứu:** [Tiền kiểm Stanford](docs/evidence/learner-stanford-preflight-rc78.md) nhận 244 đoạn EN thủ công, nguồn không quảng bá VI trong lượt đo. Chưa chọn bài song ngữ, chưa đo người học. [Tiền kiểm trên đúng APK CI](docs/evidence/learner-stanford-en-only-rc78.md) tra được nghĩa VI, lưu đúng cụm và về đúng 35.559 ms sau mở lạnh với lời chỉ EN. Lượt mở ban đầu chờ nhiều; chưa khóa bài hoặc đo người học.
 
 **G2, phân định phụ đề TED:** [DOM kiểm TTML trước parser](docs/evidence/g2-live-ttml-before-parser.md) khớp 476/476 khoảng với parser. VI ở hai mốc đầu đã sớm 8.496 ms trong đầu vào; không suy offset toàn bài hoặc đóng G2.
 
