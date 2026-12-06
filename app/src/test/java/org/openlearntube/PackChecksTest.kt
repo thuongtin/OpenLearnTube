@@ -1,82 +1,136 @@
 package org.openlearntube
 
-import androidx.compose.runtime.State
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
 class PackChecksTest {
     private val pack=OfflinePack(source="fixture",kind="audio",directory="fixture-dir",title="Fixture")
+    private val video=pack.copy(kind="video",directory="video-dir")
     private val stamp=listOf(PackFileStamp(true,100,1))
-    private suspend fun awaitVerdict(state:State<Boolean?>):Boolean=withTimeout(5000) {
-        while(state.value==null) yield()
-        checkNotNull(state.value)
-    }
+    private val changed=listOf(PackFileStamp(true,101,2))
 
-    @Test fun libraryPublishesAfterTheObservingRowIsCancelled()=runBlocking {
-        withTimeout(8000) {
-            val checks=PackChecks(this)
-            val attached=CompletableDeferred<State<Boolean?>>()
+    @Test fun ownerKeepsWorkAcrossViewportExitAndPublishesOnlyVisibleVerdicts()=runBlocking {
+        withTimeout(5000) {
+            val stamps=AtomicInteger()
+            val reads=AtomicInteger()
             val readStarted=CompletableDeferred<Unit>()
             val finishRead=CompletableDeferred<Unit>()
-            val row=launch {
-                checks.attach(pack,stamp,{ attached.complete(it) }) {
-                    readStarted.complete(Unit)
-                    finishRead.await()
-                    true
-                }
-                awaitCancellation()
+            val checks=PackChecks(this,{ stamps.incrementAndGet();stamp }) { p,_->
+                assertEquals(pack,p)
+                reads.incrementAndGet()
+                readStarted.complete(Unit)
+                finishRead.await()
+                true
             }
-            val verdict=attached.await()
+            checks.setVisible(setOf(pack))
             readStarted.await()
-            assertNull(verdict.value)
-            checks.attach(pack,stamp,{ assertSame(verdict,it) }) {
-                fail("Attach during I/O must not start another validation")
-                false
-            }
-            row.cancelAndJoin()
-            assertNull(verdict.value)
+            assertTrue(checks.ready.value.isEmpty())
+            checks.setVisible(emptySet())
+            checks.setVisible(setOf(pack))
+            checks.setVisible(setOf(pack))
             finishRead.complete(Unit)
-            assertTrue(awaitVerdict(verdict))
-            checks.attach(pack,stamp,{ assertSame(verdict,it) }) {
-                fail("Returning row must reuse the completed validation for the same stamp")
-                false
-            }
+            assertEquals(mapOf(pack to true),checks.ready.first { it[pack]==true })
+            assertEquals(1,reads.get())
+            assertEquals(2,stamps.get())
+            checks.setVisible(emptySet())
+            assertTrue(checks.ready.value.isEmpty())
+            checks.setVisible(setOf(pack))
+            assertTrue(checks.ready.first{it[pack]==true}.containsKey(pack))
+            assertEquals(1,reads.get())
+            assertEquals(3,stamps.get())
+            checks.setVisible(emptySet())
         }
     }
 
-    @Test fun rejectedOpenAndChangedStampNeverReuseAnOlderVerdict()=runBlocking {
-        withTimeout(8000) {
-            val checks=PackChecks(this)
-            val first=CompletableDeferred<State<Boolean?>>()
+    @Test fun rejectingOpenAndChangingFilesCannotPublishTheOlderValidity()=runBlocking {
+        withTimeout(5000) {
+            val current=AtomicReference(stamp)
+            val reads=AtomicInteger()
+            val firstStarted=CompletableDeferred<Unit>()
             val finishOld=CompletableDeferred<Unit>()
-            checks.attach(pack,stamp,{first.complete(it)}) { finishOld.await();true }
-            val old=first.await()
-            assertNull(old.value)
-            checks.invalidate(pack)
-            assertEquals(1,checks.revision(pack))
-            val second=CompletableDeferred<State<Boolean?>>()
-            checks.attach(pack,stamp,{second.complete(it)}) { throw IllegalStateException("corrupt fixture") }
-            val invalid=second.await()
-            assertNotSame(old,invalid)
-            assertFalse(awaitVerdict(invalid))
-            finishOld.complete(Unit)
-            assertTrue(awaitVerdict(old))
-            checks.attach(pack,stamp,{assertSame(invalid,it)}) {
-                fail("Older work must not replace the invalid verdict")
-                true
+            val checks=PackChecks(this,{current.get()}) { _,fingerprint->
+                when(reads.incrementAndGet()){
+                    1->{firstStarted.complete(Unit);finishOld.await();true}
+                    2->throw IllegalStateException("Bad fixture")
+                    else->fingerprint==changed
+                }
             }
-            val changed=CompletableDeferred<State<Boolean?>>()
-            checks.attach(pack,listOf(PackFileStamp(true,101,2)),{changed.complete(it)}) { true }
-            val restored=changed.await()
-            assertNotSame(invalid,restored)
-            assertTrue(awaitVerdict(restored))
+            checks.setVisible(setOf(pack))
+            firstStarted.await()
+            checks.invalidate(pack)
+            assertEquals(mapOf(pack to false),checks.ready.first { it[pack]==false })
+            finishOld.complete(Unit)
+            assertEquals(mapOf(pack to false),checks.ready.value)
+            checks.setVisible(emptySet())
+            current.set(changed)
+            checks.setVisible(setOf(pack))
+            assertNull(checks.ready.value[pack])
+            assertEquals(mapOf(pack to true),checks.ready.first { it[pack]==true })
+            assertEquals(3,reads.get())
+            checks.setVisible(emptySet())
+        }
+    }
+
+    @Test fun twoFastResultsReachTheOwnerAndNeverValidateAnUnseenPack()=runBlocking {
+        withTimeout(5000) {
+            val readCount=AtomicInteger()
+            val checks=PackChecks(this,{stamp}) { p,_ ->
+                readCount.incrementAndGet()
+                p==pack
+            }
+            assertTrue(checks.ready.value.isEmpty())
+            assertEquals(0,readCount.get())
+            checks.setVisible(setOf(pack,video))
+            assertEquals(mapOf(pack to true,video to false),checks.ready.first { it.size==2 })
+            assertEquals(2,readCount.get())
+            checks.setVisible(setOf(video))
+            assertEquals(mapOf(video to false), checks.ready.value)
+            checks.setVisible(emptySet())
+        }
+    }
+
+    @Test fun cancellingBeforeStampDoesNotBlockReentry()=runBlocking {
+        withTimeout(5000) {
+            val stamps=AtomicInteger()
+            val first=CompletableDeferred<Unit>()
+            val cancelled=CompletableDeferred<Unit>()
+            val checks=PackChecks(this,{
+                if(stamps.incrementAndGet()==1){
+                    first.complete(Unit)
+                    try { awaitCancellation() } finally { cancelled.complete(Unit) }
+                }
+                stamp
+            }) { _,_-> true }
+            checks.setVisible(setOf(pack))
+            first.await()
+            checks.setVisible(emptySet())
+            cancelled.await()
+            checks.setVisible(setOf(pack))
+            assertEquals(mapOf(pack to true),checks.ready.first { it.size==1 })
+            assertEquals(2,stamps.get())
+            checks.setVisible(emptySet())
+        }
+    }
+    @Test fun droppingTheOwnerCancelsAStillRunningDigest()=runBlocking {
+        withTimeout(5000) {
+            val entered=CompletableDeferred<Unit>()
+            val cancelled=CompletableDeferred<Unit>()
+            val checks=PackChecks(this,{stamp}) { _,_->
+                entered.complete(Unit)
+                try { awaitCancellation() } finally { cancelled.complete(Unit) }
+            }
+            checks.setVisible(setOf(pack))
+            entered.await()
+            checks.close()
+            cancelled.await()
+            assertTrue(checks.ready.value.isEmpty())
         }
     }
 }

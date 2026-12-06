@@ -14,8 +14,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -24,37 +29,67 @@ private fun Card.contextLabel():String {
     val seconds=start/1000
     return "$sentence\n$title · ${seconds/60}:" + "%02d".format(Locale.ROOT,seconds%60)
 }
-private class PackValidation(val stamp:List<PackFileStamp>) {
-    private val verdict=mutableStateOf<Boolean?>(null)
-    val ready:State<Boolean?> get()=verdict
-    fun publish(valid:Boolean) { verdict.value=valid }
-}
-internal class PackChecks(private val scope:CoroutineScope) {
-    private val validations=mutableMapOf<OfflinePack,PackValidation>()
-    private val revisions=mutableStateMapOf<OfflinePack,Int>()
-    fun revision(pack:OfflinePack)=revisions[pack] ?: 0
-    fun invalidate(pack:OfflinePack) {
-        validations.remove(pack)
-        revisions[pack]=revision(pack)+1
+internal class PackChecks(
+    private val scope:CoroutineScope,
+    private val stamp:suspend (OfflinePack)->List<PackFileStamp>,
+    private val read:suspend (OfflinePack,List<PackFileStamp>)->Boolean,
+) {
+    private class Validation(val stamp:List<PackFileStamp>,val result:Deferred<Boolean>)
+    private class Visit(var job:Job?=null)
+    private val validations=mutableMapOf<OfflinePack,Validation>()
+    private val visits=mutableMapOf<OfflinePack,Visit>()
+    private val verdict=MutableStateFlow<Map<OfflinePack,Boolean>>(emptyMap())
+    val ready=verdict.asStateFlow()
+
+    // This owner and its commands are confined to the Library's main dispatcher.
+    fun setVisible(packs:Set<OfflinePack>) {
+        val removed=visits.keys-packs
+        for(pack in removed) visits.remove(pack)?.job?.cancel()
+        if(removed.isNotEmpty()) verdict.value=verdict.value-removed
+        for(pack in packs) if(pack !in visits) start(pack)
     }
-    fun attach(pack:OfflinePack,stamp:List<PackFileStamp>,observe:(State<Boolean?>)->Unit,read:suspend ()->Boolean) {
-        val cached=validations[pack]?.takeIf { it.stamp==stamp }
-        if(cached!=null) {
-            observe(cached.ready)
-            return
-        }
-        val check=PackValidation(stamp)
-        validations[pack]=check
-        // The row observes this record before I/O. Publication belongs to the Library,
-        // not to a continuation awaiting the result in a recyclable lazy row.
-        observe(check.ready)
-        scope.launch {
-            val valid=withContext(Dispatchers.IO) {
-                try { read() }
-                catch(e:CancellationException){throw e}
-                catch(_:Exception){false}
+
+    fun invalidate(pack:OfflinePack) {
+        val visible=visits.remove(pack)
+        visible?.job?.cancel()
+        validations.remove(pack)?.result?.cancel()
+        verdict.value=verdict.value-pack
+        if(visible!=null) start(pack)
+    }
+
+    fun close() {
+        visits.values.forEach { it.job?.cancel() }
+        visits.clear()
+        validations.values.forEach { it.result.cancel() }
+        validations.clear()
+        verdict.value=emptyMap()
+    }
+
+    private fun start(pack:OfflinePack) {
+        val visit=Visit()
+        visits[pack]=visit
+        visit.job=scope.launch {
+            val fingerprint=try { withContext(Dispatchers.IO){stamp(pack)} }
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){
+                if(visits[pack]===visit) verdict.value=verdict.value+(pack to false)
+                return@launch
             }
-            check.publish(valid)
+            if(visits[pack]!==visit)return@launch
+            val cached=validations[pack]
+            val check=if(cached?.stamp==fingerprint) cached else {
+                cached?.result?.cancel()
+                // Keep the digest job for this stamp even if the row goes offscreen.
+                val result=scope.async(Dispatchers.IO) {
+                    try { read(pack,fingerprint) }
+                    catch(e:CancellationException){throw e}
+                    catch(_:Exception){false}
+                }
+                Validation(fingerprint,result).also { validations[pack]=it }
+            }
+            val valid=check.result.await()
+            if(visits[pack]===visit && validations[pack]===check)
+                verdict.value=verdict.value+(pack to valid)
         }
     }
 }
@@ -74,28 +109,33 @@ internal class PackChecks(private val scope:CoroutineScope) {
             card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
         }
     }
-    // Rows are disposable; keep the in-flight check and its result for this Library visit.
+    val list=rememberLazyListState()
     val validationScope=rememberCoroutineScope()
-    val checks=remember(m,packs,validationScope){PackChecks(validationScope)}
+    val checks=remember(m,packs,validationScope){
+        PackChecks(validationScope,m.downloads::stamp) { pack,fingerprint ->
+            m.downloads.open(pack)
+            m.downloads.stamp(pack)==fingerprint
+        }
+    }
+    DisposableEffect(checks){onDispose(checks::close)}
+    val packsByKey=remember(packs){packs.associateBy { it.directory }}
+    // Read the immutable verdict snapshot in Library, outside lazy row composition.
+    val ready=checks.ready.collectAsState().value
+    LaunchedEffect(checks,list,packsByKey) {
+        snapshotFlow {
+            list.layoutInfo.visibleItemsInfo.mapNotNull { packsByKey[it.key] }.toSet()
+        }.collect(checks::setVisible)
+    }
     LaunchedEffect(m,checks) {
         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
     }
-    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    LazyColumn(state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
         item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
         item { Heading("Gói đã tải") }
         items(packs,key={it.directory}){ p->
-            val revision=checks.revision(p)
-            var validation by remember(p,checks,revision){mutableStateOf<State<Boolean?>?>(null)}
-            LaunchedEffect(p,checks,revision){
-                val stamp=withContext(Dispatchers.IO){m.downloads.stamp(p)}
-                checks.attach(p,stamp,observe={validation=it}) {
-                    m.downloads.open(p)
-                    m.downloads.stamp(p)==stamp
-                }
-            }
-            val valid=validation?.value
+            val valid=ready[p]
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
             Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
             Actions {
