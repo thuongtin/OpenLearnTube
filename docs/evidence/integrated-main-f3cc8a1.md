@@ -15,7 +15,11 @@ Hai ZIP khớp digest GitHub; kiểm chữ ký của đúng cặp APK CI. Không
 - **F1/F7, nguồn thử:** 14/14 ca, gồm truy vấn đang soạn không bị gửi qua callback Thử lại cũ, mở link qua Share, chuyển yêu cầu nguồn và quiz. AVD riêng ở chế độ máy bay.
 - **G4/G5, fixture HTTPS do dự án sở hữu:** 5/5 pha. Kiểm thử bấm nút tải cả hai loại gói qua UI, sau mở lạnh trong máy bay cả hai gói vẫn phát đúng track, tua và tra được; quiz không đổi lịch. Đối chứng gói hỏng không hiện sẵn sàng và xóa gói không xóa thẻ. Ở lượt học từ gói với mạng bật: **0 packet** đi từ UID app; đối chứng tải HTTPS: **309 packet**. Cả hai AVD riêng đã dọn.
 - **G2, đo UI trên AVD:** 30 lượt từ thao tác tra tới callback frame hiển thị, p95 **269,796 ms**. Không thay p95 bảng nghĩa và phép nghe từ loa trên Pad.
-- **YouTube live:** giữ [biên bản TED xuyên suốt của PR #86](pr86-live-study.md) theo đúng phiên bản đã chạy; không có lượt YouTube mới trong phép này. Không ngoại suy từ fixture HTTPS.
+- **F1 YouTube live:** trên đúng APK debug CI của snapshot, một truy vấn từ UI và một lần chọn nút TED, lịch sử mở đúng ID `eIho2S0ZahI`. MediaSession tiến **2.945 → 5.944 ms**, track hình và tiếng được chọn. Không bật Học; không tính là phép phụ đề, frame trình chiếu hay nghe bằng tai. Lượt trước dừng trước khi mở vì bộ chọn UI không phân biệt được nút duy nhất; không coi đó là từ chối từ nguồn. Giữ [ca TED xuyên suốt của PR #86](pr86-live-study.md) theo đúng phiên bản đã đo.
+
+## Chuẩn bị cập nhật QA, vẫn giữ nguyên Pad
+
+Bản QA cục bộ từ cùng source chỉ thêm suffix package và nhãn, giữ đúng chữ ký QA trước. Cập nhật tại chỗ từ APK QA cũ đã lưu trên AOSP API 36 trong chế độ máy bay, dữ liệu hoàn toàn giả. Giữ UID và lần cài đầu, đủ 8 bảng Room và hash tệp hai gói; gói audio tiến 0 → 801 ms, gói video tiến 543 → 1459 ms sau mở lại. Không dùng APK CI thay bản QA, không kiểm cập nhật máy thật. Dọn cả hai AVD; không sao lưu dữ liệu Pad, không phát hành.
 
 ## Hạng mục còn mở
 
