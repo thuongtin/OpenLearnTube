@@ -92,6 +92,11 @@ if [[ "$mode" == caption-states ]]; then
     grep -Eq '^OK \(1 test\)' "$tmp/caption-$1.txt"
   }
   airplane=1; a shell cmd connectivity airplane-mode enable
+  if [[ "${OLT_F2_CONCURRENT_ONLY:-0}" == 1 ]]; then
+    caption_phase concurrent
+    a logcat -d -s 'OLT-F2Parallel:I' '*:S'
+    exit 0
+  fi
   caption_phase failed
   caption_phase bookmark
   guard
@@ -109,6 +114,10 @@ if [[ "$mode" == caption-states ]]; then
   done
   [[ "$(grep -Fc 'recognitionActivityStarts=0' "$tmp/caption-evidence.txt")" == 4 ]]
   grep -F 'fixtureHttp=429 requests=1 watchLabel=true studyLabel=true downloadReady=false' "$tmp/caption-evidence.txt"
+  guard
+  a shell am force-stop --user 0 "$pkg"
+  caption_phase concurrent
+  a logcat -d -s 'OLT-F2Parallel:I' '*:S' | grep -F 'started=2 gets=1 bothLimited=true'
   guard
   a shell am force-stop --user 0 "$pkg"
   a shell am instrument -w -e savedCaptions 1 -e class org.openlearntube.SavedCaptionUiTest \

@@ -24,7 +24,7 @@ class Desk internal constructor(
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val resolveSource:((String)->Video)? = null,
     private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
-    private val loadCaptions:(Video)->Video = YoutubeSource::captions,
+    private val loadCaptions:suspend (Video)->Video = YoutubeSource::captions,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->

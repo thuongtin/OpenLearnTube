@@ -1,5 +1,7 @@
 package org.openlearntube
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -30,6 +32,7 @@ private class SourceOp(val name:String) {
 object YoutubeSource : VideoSource {
     val http = OkHttpClient.Builder().retryOnConnectionFailure(false).callTimeout(45, TimeUnit.SECONDS).build()
     @Volatile private var captionsRateLimited=false
+    private val captionAdmission=Mutex()
     private val operationState = ThreadLocal<SourceOp>()
     init {
         NewPipe.init(object: Downloader() {
@@ -107,13 +110,19 @@ object YoutubeSource : VideoSource {
         Video(id, info.name, v.content, a?.content, mux==null, null,null,
             videoBytes=v.itagItem?.contentLength?.takeIf {it>0},audioBytes=a?.itagItem?.contentLength?.takeIf {it>0},pendingCaptions=refs)
     }
-    fun captions(v:Video):Video = loadOptionalCaptions(v) { ref ->
-        if(ref.isUrl && captionsRateLimited) throw SourceDenied(429)
-        val xml=if(ref.isUrl) operation("CAPTIONS") {
-            operationState.get()?.stage=if(ref.language=="en") "CAPTION_EN" else "CAPTION_VI"
-            NewPipe.getDownloader().get(ref.content).ensureSuccessResponseCode().responseBody()
-        } else ref.content
-        Transcript.parse(xml).takeIf { it.isNotEmpty() }?.let { Track(ref.language,ref.auto,it) }
+    // Only one optional-caption job can reach the provider before the first denial is known.
+    suspend fun captions(v:Video):Video {
+        if(v.pendingCaptions.isEmpty()) return v
+        return captionAdmission.withLock {
+            loadOptionalCaptions(v) { ref ->
+                if(ref.isUrl && captionsRateLimited) throw SourceDenied(429)
+                val xml=if(ref.isUrl) operation("CAPTIONS") {
+                    operationState.get()?.stage=if(ref.language=="en") "CAPTION_EN" else "CAPTION_VI"
+                    NewPipe.getDownloader().get(ref.content).ensureSuccessResponseCode().responseBody()
+                } else ref.content
+                Transcript.parse(xml).takeIf { it.isNotEmpty() }?.let { Track(ref.language,ref.auto,it) }
+            }
+        }
     }
 }
 
