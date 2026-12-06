@@ -260,7 +260,17 @@ class PlayerFailureUiTest {
                         desk.page="quiz"
                         ui.activity.setContent{App(desk)}
                     }
-                    click("Nghe mẫu")
+                    // Room's first emission may arrive after the quiz route's first frame.
+                    // Wait for this saved card and its unique actionable control, not any quiz.
+                    val prompt=hasText(saved.cloze())
+                    val listen=hasText("Nghe mẫu") and hasClickAction() and isEnabled()
+                    log("quizSample phase=await-card")
+                    ui.waitUntil(10_000) {
+                        ui.onAllNodes(prompt).fetchSemanticsNodes().size==1 &&
+                            ui.onAllNodes(listen).fetchSemanticsNodes().size==1
+                    }
+                    log("quizSample phase=card-ready")
+                    ui.onNode(listen).performScrollTo().assertIsDisplayed().performClick()
                     assertEquals(0,resolves.get())
                     assertEquals(0,expired.requests.get())
                     ui.onNode(hasText("Ở lại") and hasClickAction()).assertIsDisplayed().performClick()
