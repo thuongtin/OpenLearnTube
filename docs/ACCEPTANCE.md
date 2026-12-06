@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Snapshot tích hợp `51cf804`:** [APK, checksum, build sạch và gói offline](evidence/integrated-main-51cf804.md). Đúng APK CI đạt 5/5 pha trên AOSP API 36 không GMS, 0 packet đi từ UID app khi học ngoại tuyến dù mạng bật, p95 AVD 221,373 ms qua 30 lượt tra. TalkBack ở chữ 200% chọn được nghĩa thay thế; chưa thay nghiệm thu Pad và nghiên cứu 5 người.
+
 **Snapshot tích hợp `0e68dcb`:** [APK, checksum, build sạch và gói offline](evidence/integrated-main-0e68dcb.md). Đúng cặp APK CI đạt 5/5 pha trên AOSP API 36; khi bật mạng nhưng chỉ học offline có 0 packet đi từ UID app. Chưa thay bằng chứng máy thật hoặc nghiên cứu 5 người.
 
 **YouTube live trên đúng APK CI `0e68dcb`:** [Hai lượt TED qua Share](evidence/live-ted-0e68dcb.md) đều phát. Lượt đầu chưa tải được lời EN; lượt độc lập thứ hai nhận EN/VI, nghe một lần, tra, lưu, ôn và trở về đúng 13.960 ms. Không suy thành độ ổn định của nguồn hoặc nghiệm thu máy thật.
