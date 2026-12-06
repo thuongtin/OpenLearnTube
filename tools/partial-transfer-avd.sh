@@ -51,7 +51,8 @@ mkdir "$tmp/src"
 git -C "$repo" archive HEAD | tar -xf - -C "$tmp/src"
 if [[ "$trace_readiness" == 1 ]]; then
   # Patch only the disposable lab archive. Normal app builds never see these probes.
-  (cd "$tmp/src"; git apply --unidiff-zero --check tools/g4-readiness-probe/trace.patch; git apply --unidiff-zero tools/g4-readiness-probe/trace.patch)
+  # Context must anchor the diagnostics to the intended functions after source edits.
+  (cd "$tmp/src"; git apply --check tools/g4-readiness-probe/trace.patch; git apply tools/g4-readiness-probe/trace.patch)
 fi
 debug="$tmp/src/app/src/debug"
 mkdir -p "$debug/res/raw" "$debug/res/xml"
