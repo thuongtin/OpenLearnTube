@@ -21,7 +21,7 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
     val term get()=cue.text.substring(lo,hi)
 }
 internal data class ActiveDownload(val title:String,val kind:String,val progress:Transfer)
-internal data class ResumeRequest(val id:String,val position:Long?,val sample:Line?=null)
+internal data class ResumeRequest(val id:String,val position:Long?,val cue:CuePlayback?=null)
 
 class Desk internal constructor(
     private val app:Application,
@@ -184,11 +184,11 @@ class Desk internal constructor(
     internal fun confirmResume(request:ResumeRequest) {
         if(resumeAsk!=request)return
         dismissResume(request)
-        openRequest(request.id,request.position,null,true,true,request.position!=null,null,request.sample)
+        openRequest(request.id,request.position,null,true,true,request.position!=null,null,request.cue)
     }
     fun playQuizSample(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
-        openRequest(card.source,sample.start,null,false,false,false,null,sample)
+        openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.QUIZ))
     }
     // An explicit denial belongs to this expired item, not to subsequent independent opens.
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
@@ -200,18 +200,15 @@ class Desk internal constructor(
         val item=engine.currentMediaItem ?: return
         if(busy || service.source!==expected || engine.playerError!==error || refreshDenied(item) ||
             !playerProblem(app,expected,error).canRefreshLink)return
-        val sample=service.quizSample
-        val position=engine.currentPosition.coerceAtLeast(0)
-        val resume=if(sample!=null && position !in sample.start until sample.end) sample.start else position
-        openRequest(expected.id,resume,null,true,true,false,item,sample)
+        openRequest(expected.id,null,null,true,true,false,item)
     }
 
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) =
         openRequest(id,at,p,consent,fresh,retainActiveCue,null)
 
     private fun openRequest(id:String,at:Long?,p:OfflinePack?,consent:Boolean,fresh:Boolean,
-        retainActiveCue:Boolean,refreshItem:MediaItem?,sample:Line?=null) {
-        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,sample)},refreshItem) { generation ->
+        retainActiveCue:Boolean,refreshItem:MediaItem?,cue:CuePlayback?=null) {
+        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,cue)},refreshItem) { generation ->
             if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
                 return@load
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
@@ -221,9 +218,9 @@ class Desk internal constructor(
                     try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
                 }
             }
-            if(local==null && id!=Sample.id && !consent) { resumeAsk=ResumeRequest(id,at,sample); return@load }
+            if(local==null && id!=Sample.id && !consent) { resumeAsk=ResumeRequest(id,at,cue); return@load }
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
-                resumeAsk=ResumeRequest(id,at,sample);return@load
+                resumeAsk=ResumeRequest(id,at,cue);return@load
             }
             // An explicit online confirmation may reuse this exact healthy stream. Keep the
             // confirmation itself: seeking can still cause Media3 to request a media range.
@@ -253,14 +250,21 @@ class Desk internal constructor(
             service.withCheckpointBarrier {
                 val previous=service.source?.id
                 val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
-                val saved=if(at==null && !canResumeLive) dao.lesson(id)?.position else null
+                val saved=if(refreshItem==null && at==null && !canResumeLive) dao.lesson(id)?.position else null
                 currentCoroutineContext().ensureActive()
-                if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()))
+                if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()) ||
+                    (refreshItem!=null && (previous!=id || service.engine.currentMediaItem!==refreshItem)))
                     throw IOException("Playback changed before open")
                 val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
+                val activeCue=if(refreshItem!=null) service.cuePlayback else cue
+                // Resolve-time mode changes belong to the failed item until its replacement is committed.
+                val refreshStart=if(refreshItem!=null) {
+                    val position=checkNotNull(livePosition)
+                    activeCue?.line?.takeUnless { position in it.start until it.end }?.start ?: position
+                } else null
                 // The active player's EOF is newer than an in-range periodic history write.
                 val completed=at==null && previous==id && service.canReplayCompleted(id)
-                val pos=at ?: if(completed) 0 else livePosition?.takeIf { canResumeLive } ?: saved ?: 0
+                val pos=refreshStart ?: at ?: if(completed) 0 else livePosition?.takeIf { canResumeLive } ?: saved ?: 0
                 // Accept the switch once. A later share owns the route, but must not leave a
                 // committed resume point for media we did not switch to.
                 withContext(NonCancellable) {
@@ -275,7 +279,7 @@ class Desk internal constructor(
                             withContext(Dispatchers.Main.immediate) {
                                 if(Playback.running.value!==service || !retainedStillUsable())
                                     throw IOException("Playback changed before seek")
-                                if(sample!=null) service.listenQuizSample(sample)
+                                if(activeCue!=null) service.listenCue(activeCue)
                                 else {
                                     service.continuous()
                                     service.engine.seekTo(pos.coerceAtLeast(0))
@@ -284,7 +288,7 @@ class Desk internal constructor(
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,sample=sample)
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }
