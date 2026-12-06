@@ -204,3 +204,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **F1, Thử lại giữ đúng truy vấn:** trên AVD API 36 ngoại tuyến, provider kiểm thử ghi nhận bản cũ gửi bản nháp chưa được xác nhận khi gọi callback Thử lại giữ từ lỗi trước. Bản sửa chỉ giữ Thử lại khi truy vấn đã gửi còn là truy vấn trong ô; callback cũ không gửi gì sau khi sửa bản nháp. Bấm Tìm hoặc mở mới gửi nội dung mới. Suite nguồn/Share đạt 12/12; bản ghép với F7 đạt 14/14, gồm retry trên truy vấn cũ và không thử lại tự động sau 403/429. Không gọi YouTube và không thay nghiệm thu G1 trên Pad.
 
 **Đóng gói F-Droid, cùng cây mã F1/F7.** Lint, kiểm định dạng, scanner nguồn và build có quét APK unsigned đều đạt ở `83be045`. SHA-256: `60b52656bb1d19313afc65cc0061dbbe2748b98191937a1457fb291c61363176`. Chỉ cập nhật pin bản dựng và tài liệu; không ký, publish, gửi duyệt hoặc cài lên Pad.
+
+**[Bản tích hợp f3cc8a1](docs/evidence/integrated-main-f3cc8a1.md):** build từ Gradle home trống 76/76 tác vụ, 33 unit test đạt; đúng APK CI đạt 14/14 ca nguồn và quiz, 5/5 pha học gói trên AVD API 36. Chưa thay bằng chứng trên Pad, người học hoặc phát hành.
