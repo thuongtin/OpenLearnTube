@@ -263,7 +263,12 @@ class PlayerFailureUiTest {
                     click("Nghe mẫu")
                     assertEquals(0,resolves.get())
                     assertEquals(0,expired.requests.get())
-                    click("Mở YouTube")
+                    ui.onNode(hasText("Ở lại") and hasClickAction()).assertIsDisplayed().performClick()
+                    ui.onNodeWithText("Mở nguồn trực tuyến?").assertDoesNotExist()
+                    assertEquals(0,resolves.get())
+                    assertEquals(0,expired.requests.get())
+                    click("Nghe mẫu")
+                    ui.onNode(hasText("Mở YouTube") and hasClickAction()).assertIsDisplayed().performClick()
                     expect("Liên kết media không còn khả dụng (HTTP 410).",true)
                     assertEquals(1,resolves.get()); assertEquals(1,expired.requests.get())
                     val player=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
