@@ -232,10 +232,27 @@ class PartialTransferUiTest {
             ui.onNodeWithText(attribution).performScrollTo().assertIsDisplayed()
             ui.onNode(cancel).performScrollTo().assertIsDisplayed()
             log("whileOnOtherLesson captionless=true cancelAvailable=true originalOwner=true stagedBytes=8192")
-            nav("Thư viện")
-            ui.onAllNodes(cancel).assertCountEquals(1)
+            ui.runOnIdle {
+                // A separate lesson has a long transcript; only local media is played.
+                val sample=Sample.read(ctx)
+                val transcript=checkNotNull(sample.en).copy(lines=List(60){ i->
+                    Line(i*120L,(i+1)*120L,"Transcript fixture cue ${i+1}")
+                })
+                Playback.running.value!!.open(sample.copy(id="g4_long_text",title="Transcript fixture",
+                    en=transcript,vi=null),0)
+            }
+            until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_long_text"}}
+            if(present("Bật chế độ Học"))click("Bật chế độ Học")
+            val transcript=ui.onNode(hasScrollToIndexAction())
+            transcript.performScrollToIndex(50)
+            ui.onNodeWithText("Transcript fixture cue 50").assertIsDisplayed()
+            val shown=ui.onAllNodes(cancel).fetchSemanticsNodes().any { it.boundsInRoot.height>0 }
+            log("deepTranscript cue=50 visible=true cancelVisible=$shown stagedBytes=${parts().single().resolve("audio").length()}")
+            assertTrue("Cancel must stay in reach after scrolling the transcript",shown)
+            ui.onNodeWithText(attribution).assertIsDisplayed()
+            val cancelNode=ui.onNode(cancel).assertIsDisplayed()
             val started=android.os.SystemClock.elapsedRealtime()
-            ui.onNode(cancel).performClick()
+            cancelNode.performTouchInput { click() }
             until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer==null}}
             val result=when {
                 present("Đã hủy tải.")->"cancelled"
