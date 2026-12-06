@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.net.ConnectivityManager
+import android.os.FileObserver
 import android.os.Process
 import android.provider.Settings
 import android.util.Log
@@ -12,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicIntegerArray
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -353,16 +355,31 @@ class PartialTransferUiTest {
         }
     }
 
+    /** Counts fixture validation reads without opening the files or reporting their paths. */
+    @Suppress("DEPRECATION") // String-based constructor is available on minSdk 24 as well.
+    private class PackReadTrace(dir:File,private val media:String) {
+        private val counts=AtomicIntegerArray(4)
+        val observer=object:FileObserver(dir.absolutePath,FileObserver.OPEN or FileObserver.CLOSE_NOWRITE) {
+            override fun onEvent(event:Int,path:String?) {
+                val offset=when(path) { "lesson.json" -> 0; media -> 2; else -> return }
+                if(event and FileObserver.OPEN != 0) counts.incrementAndGet(offset)
+                if(event and FileObserver.CLOSE_NOWRITE != 0) counts.incrementAndGet(offset+1)
+            }
+        }
+        fun summary()="manifestOpen/Close=${counts[0]}/${counts[1]} mediaOpen/Close=${counts[2]}/${counts[3]}"
+    }
+
     @Test fun recoveredAudioOffline(){
         assumeTrue(phase=="offline")
         assertNotEquals(receipt.readLines()[3].toInt(),Process.myPid())
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
-        unchanged();nav("Thư viện")
+        unchanged()
         val packs=rows()
         assertEquals(setOf("audio","video"),packs.map{it.kind}.toSet())
         assertEquals(2,packs.size)
         assertTrue(packs.all{it.source==Sample.id})
+        val traces=packs.associate { it.kind to PackReadTrace(File(root,it.directory),it.kind) }
         val list=ui.onNode(hasScrollAction())
         fun readyPack(kind:String):SemanticsNodeInteraction {
             val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
@@ -371,21 +388,34 @@ class PartialTransferUiTest {
             try {
                 until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
             } catch (timeout: ComposeTimeoutException) {
-                val matching=ui.onAllNodes(open).fetchSemanticsNodes().size
+                val matches=ui.onAllNodes(open).fetchSemanticsNodes()
                 val enabled=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
+                val bounds=matches.singleOrNull()?.boundsInRoot
+                val displayed=matches.size==1 && ui.onNode(open).isDisplayed()
+                val checking=present("Đang kiểm tra…")
+                val invalid=present("Gói hỏng hoặc thiếu file")
+                val reads=traces.getValue(kind).summary()
                 val pack=packs.single { it.kind==kind }
-                // Diagnose the selected row after timeout, without steering validation or scrolling.
+                // Snapshot reads before validating the pack directly, which also opens those files.
                 val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
                 val validation=runCatching { desk.downloads.open(pack) }
                 val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
-                throw AssertionError("Offline pack $kind not enabled: matching=$matching enabled=$enabled " +
-                    "checking=${present("Đang kiểm tra…")} invalid=${present("Gói hỏng hoặc thiếu file")} " +
-                    "onDisk=$reason",timeout)
+                throw AssertionError("Offline pack $kind not enabled: matching=${matches.size} enabled=$enabled " +
+                    "displayed=$displayed y=${bounds?.top} height=${bounds?.height} " +
+                    "checking=$checking invalid=$invalid $reads onDisk=$reason",timeout)
             }
-            return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {log("offlinePack=$kind readyAction=true")}
+            return ui.onNode(open).assertIsDisplayed().assertIsEnabled().also {
+                log("offlinePack=$kind readyAction=true ${traces.getValue(kind).summary()}")
+            }
         }
-        readyPack("video")
-        readyPack("audio").performClick()
+        try {
+            traces.values.forEach { it.observer.startWatching() }
+            nav("Thư viện")
+            readyPack("video")
+            readyPack("audio").performClick()
+        } finally {
+            traces.values.forEach { it.observer.stopWatching() }
+        }
         until{ui.runOnIdle{
             val p=Playback.running.value
             p?.source?.audio?.startsWith("file:")==true && p.source?.video==null &&
