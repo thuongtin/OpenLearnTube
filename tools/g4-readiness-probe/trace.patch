@@ -1,0 +1,82 @@
+diff --git a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
+index e844d89..2673f36 100644
+--- a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
++++ b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
+@@ -370,0 +371,7 @@ class PartialTransferUiTest {
++            fun traceRow(stage:String) {
++                val nodes=ui.onAllNodes(open).fetchSemanticsNodes()
++                val enabled=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
++                val bounds=nodes.joinToString(","){it.boundsInRoot.toString()}.ifEmpty{"none"}
++                val displayed=nodes.size==1 && ui.onNode(open).isDisplayed()
++                Log.i("OLT-PackReady","stage=$stage kind=$kind matches=${nodes.size} enabled=$enabled displayed=$displayed bounds=$bounds")
++            }
+@@ -371,0 +379 @@ class PartialTransferUiTest {
++            traceRow("after-scroll")
+@@ -377,0 +386 @@ class PartialTransferUiTest {
++                traceRow("timeout")
+@@ -385,0 +395 @@ class PartialTransferUiTest {
++            traceRow("ready")
+diff --git a/app/src/main/java/org/openlearntube/Library.kt b/app/src/main/java/org/openlearntube/Library.kt
+index 8155661..84084db 100644
+--- a/app/src/main/java/org/openlearntube/Library.kt
++++ b/app/src/main/java/org/openlearntube/Library.kt
+@@ -3,0 +4 @@ import android.content.ActivityNotFoundException
++import android.util.Log
+@@ -45,0 +47,3 @@ internal class PackChecks(
++    private fun trace(state:String) {
++        Log.i("OLT-PackReady","owner=${System.identityHashCode(this)} $state")
++    }
+@@ -51 +55,5 @@ internal class PackChecks(
+-        for(pack in removed) visits.remove(pack)?.job?.cancel()
++        trace("visible=${packs.map{it.kind}.sorted().joinToString(",").ifEmpty{"none"}}")
++        for(pack in removed) {
++            trace("kind=${pack.kind} event=viewport-exit")
++            visits.remove(pack)?.job?.cancel()
++        }
+@@ -56,0 +65 @@ internal class PackChecks(
++        trace("kind=${pack.kind} event=invalidate")
+@@ -64,0 +74 @@ internal class PackChecks(
++        trace("event=owner-close")
+@@ -75,0 +86 @@ internal class PackChecks(
++            trace("kind=${pack.kind} event=stamp-start")
+@@ -78 +89,2 @@ internal class PackChecks(
+-            catch(_:Exception){
++            catch(e:Exception){
++                trace("kind=${pack.kind} event=stamp-error type=${e.javaClass.simpleName}")
+@@ -82 +94,3 @@ internal class PackChecks(
+-            if(visits[pack]!==visit)return@launch
++            val current=visits[pack]===visit
++            trace("kind=${pack.kind} event=stamp-end current=$current")
++            if(!current)return@launch
+@@ -83,0 +98 @@ internal class PackChecks(
++            trace("kind=${pack.kind} event=await-check cached=${cached?.stamp==fingerprint}")
+@@ -88,3 +103,10 @@ internal class PackChecks(
+-                    try { read(pack,fingerprint) }
+-                    catch(e:CancellationException){throw e}
+-                    catch(_:Exception){false}
++                    trace("kind=${pack.kind} event=read-start")
++                    try {
++                        read(pack,fingerprint).also { trace("kind=${pack.kind} event=read-end valid=$it") }
++                    } catch(e:CancellationException){
++                        trace("kind=${pack.kind} event=read-cancel")
++                        throw e
++                    } catch(e:Exception){
++                        trace("kind=${pack.kind} event=read-error type=${e.javaClass.simpleName}")
++                        false
++                    }
+@@ -95,2 +117,3 @@ internal class PackChecks(
+-            if(visits[pack]===visit && validations[pack]===check)
+-                verdict.value=verdict.value+(pack to valid)
++            val publish=visits[pack]===visit && validations[pack]===check
++            if(publish) verdict.value=verdict.value+(pack to valid)
++            trace("kind=${pack.kind} event=verdict valid=$valid published=$publish")
+@@ -131 +154,8 @@ internal class PackChecks(
+-        }.collect(checks::setVisible)
++        }.collect { visible ->
++            val layout=list.layoutInfo
++            val spans=layout.visibleItemsInfo.mapNotNull { item ->
++                packsByKey[item.key]?.let { pack -> "${pack.kind}:${item.offset}+${item.size}" }
++            }.joinToString(",").ifEmpty { "none" }
++            Log.i("OLT-PackReady","stage=layout owner=${System.identityHashCode(checks)} start=${layout.viewportStartOffset} end=${layout.viewportEndOffset} spans=$spans")
++            checks.setVisible(visible)
++        }
