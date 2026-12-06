@@ -78,16 +78,16 @@ import java.util.Locale
                 Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
                 if(problem!=null) {
                     Text(problem.message)
-                    if(problem.canRetry) Action("Thử phát lại",!m.busy) {
-                        // Retry only the current MediaSource at its retained position.
-                        if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v) {
-                            pl.prepare();pl.play()
+                    if(!m.refreshDenied(pl.currentMediaItem)) {
+                        if(problem.canRetry) Action("Thử phát lại",!m.busy) {
+                            // Retry only the current MediaSource at its retained position.
+                            if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
+                                !m.refreshDenied(pl.currentMediaItem)) {
+                                pl.prepare();pl.play()
+                            }
                         }
-                    }
-                    if(problem.canRefreshLink) Action("Lấy liên kết phát mới",!m.busy) {
-                        // Refresh only after an explicit tap and only for the same failed online item.
-                        if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v) {
-                            m.open(v.id,pl.currentPosition.coerceAtLeast(0),fresh=true)
+                        if(problem.canRefreshLink && shownError!=null) Action("Lấy liên kết phát mới",!m.busy) {
+                            m.refreshFailedLink(v,shownError)
                         }
                     }
                 }

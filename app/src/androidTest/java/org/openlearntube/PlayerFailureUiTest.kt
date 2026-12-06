@@ -235,6 +235,47 @@ class PlayerFailureUiTest {
         }
     }
 
+    @Test fun rejectedRefreshDoesNotOfferTheSameRequestAgain(){
+        val id="fixture_dd2"
+        val refresh="Lấy liên kết phát mới"
+        Origin().use { expired ->
+            expired.mode=410
+            val resolves=AtomicInteger()
+            lateinit var desk:Desk
+            ui.runOnUiThread {
+                desk=Desk(ui.activity.application,resolveSource={ key ->
+                    check(key==id)
+                    if(resolves.incrementAndGet()>1)throw SourceDenied(429)
+                    Sample.read(ctx).copy(id=key,video=expired.url,audio=null)
+                }){ _,_->emptyList() }
+                ui.activity.setContent{App(desk)}
+                desk.open(id,start)
+            }
+            expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+            val player=ui.runOnIdle{Playback.running.value!!.engine}
+            val item=ui.runOnIdle{player.currentMediaItem}
+            val gets=expired.requests.get()
+            assertEquals(1,resolves.get())
+            assertTrue(gets>0)
+            click(refresh)
+            until{resolves.get()==2}
+            until{present("Đóng")}
+            assertFalse("A denied refresh must not offer the same resolution again",present(refresh))
+            assertFalse("Do not prepare the same expired URL after a denied refresh",present(retry))
+            assertFalse("A denied refresh must not become a generic retry",present("Thử lại"))
+            ui.onNodeWithText("Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau.").assertIsDisplayed()
+            ui.onNode(hasText("Đóng") and hasClickAction()).performClick()
+            assertFalse("Dismissing the explanation does not clear the failed-item guard",present(refresh))
+            assertFalse(present(retry))
+            assertEquals(2,resolves.get())
+            assertEquals(gets,expired.requests.get())
+            assertSame(item,ui.runOnIdle{player.currentMediaItem})
+            assertEquals(start,runBlocking{dao.lesson(id)}?.position)
+            log("refreshDenied=429 resolves=2 expiredGetsUnchanged=true actionsAfterDismiss=0 checkpointMs=$start")
+            expired.healthy()
+        }
+    }
+
     @Test fun offline(){
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{cm.activeNetwork==null};sample()

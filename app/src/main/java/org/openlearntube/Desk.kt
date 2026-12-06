@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.room.withTransaction
 import kotlinx.coroutines.*
@@ -104,7 +106,7 @@ class Desk internal constructor(
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
-    private fun load(retry:()->Unit,action:suspend (Long)->Unit) {
+    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,action:suspend (Long)->Unit) {
         val generation=++loadGeneration
         loadJob?.cancel(); this.retry=retry
         loadJob=viewModelScope.launch {
@@ -116,7 +118,13 @@ class Desk internal constructor(
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
                 if(generation!=loadGeneration)return@launch
+                if(refreshItem!=null && e is SourceDenied) {
+                    deniedRefresh=refreshItem
+                    this@Desk.retry=null
+                }
                 message=when {
+                    refreshItem!=null && e is SourceDenied && e.httpStatus==429 ->
+                        "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     generateSequence<Throwable>(e){it.cause}.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
                     e is ContentNotAvailableException -> "Video không khả dụng."
@@ -160,8 +168,27 @@ class Desk internal constructor(
         resumeAsk=null
         open(id,at,fresh=true,retainActiveCue=at!=null)
     }
-    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) {
-        load({open(id,at,p,consent,fresh,retainActiveCue)}) { generation ->
+    // An explicit denial belongs to this expired item, not to subsequent independent opens.
+    private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
+    internal fun refreshDenied(item:MediaItem?)=item!=null && deniedRefresh===item
+
+    internal fun refreshFailedLink(expected:Video,error:PlaybackException) {
+        val service=player ?: return
+        val engine=service.engine
+        val item=engine.currentMediaItem ?: return
+        if(busy || service.source!==expected || engine.playerError!==error || refreshDenied(item) ||
+            !playerProblem(app,expected,error).canRefreshLink)return
+        openRequest(expected.id,engine.currentPosition.coerceAtLeast(0),null,true,true,false,item)
+    }
+
+    fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) =
+        openRequest(id,at,p,consent,fresh,retainActiveCue,null)
+
+    private fun openRequest(id:String,at:Long?,p:OfflinePack?,consent:Boolean,fresh:Boolean,
+        retainActiveCue:Boolean,refreshItem:MediaItem?) {
+        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem)},refreshItem) { generation ->
+            if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
+                return@load
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
                 if(p!=null) openExplicitPack(p)
