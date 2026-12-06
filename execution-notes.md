@@ -2,6 +2,8 @@
 
 **Snapshot PR #58, khớp main `e11a34b`:** [APK CI và biên bản](docs/evidence/release-snapshot-e11a34b.md). 13/13 job Android, Devin không finding. Đúng APK CI trên AVD AOSP API 36, 320 × 480 dp: 5/5 pha, 30 lượt tra p95 194,859 ms, 0 gói tin đi khi học ngoại tuyến với mạng bật. Chưa kết luận nguyên nhân hai lỗi mở gói cũ và chưa thay bằng chứng Pad, phụ đề live hay nghiên cứu người học.
 
+**G4 đang điều tra:** [Draft CI #61](docs/evidence/release-snapshot-e11a34b.md#hồi-quy-sau-snapshot) xác nhận nút gói hiện rõ nhưng chưa bật dù đã có lượt đọc manifest và media, kiểm độc lập báo hợp lệ. Không coi lỗi mở gói là đã sửa. Cùng biên bản ghi build F-Droid unsigned hiện tại và kết quả hồi quy tra cụm ở PR #60.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.
