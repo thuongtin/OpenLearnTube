@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G5, log release từ payload F-Droid #78:** [Phiên ngoại tuyến qua mở lạnh](evidence/g5-rc78-fdroid-privacy.md) có 673 bản ghi đúng UID, đối chứng ở cả hai tiến trình và 0/7 dấu hiệu nội dung học. Chỉ tính cho AOSP API 36 ngoại tuyến.
+
 **G5, audio focus trên APK CI #78:** [Ba ca mất focus và hai lần tiếp tục lặp](evidence/g5-rc78-focus.md) đạt trên AOSP API 36 ngoại tuyến. Đây là trạng thái MediaSession, không phải phép đo loa hoặc Pad.
 
 **Cập nhật tại chỗ từ main lên #78:** [Đối chứng chữ ký và hai gói đã có](evidence/rc78-same-signer-upgrade.md). AVD API 36 giữ 8 snapshot bảng và hash gói khi cùng chữ ký; APK CI nguyên gốc khác chữ ký bị Android từ chối. Không áp kết quả này cho Pad.
