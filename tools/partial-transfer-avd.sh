@@ -5,7 +5,7 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss || "$mode" == chunked || "$mode" == chunked-webm || "$mode" == chunked-webm-stream ]]
+[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss || "$mode" == chunked || "$mode" == chunked-webm || "$mode" == chunked-webm-stream || "$mode" == split-streams ]]
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
@@ -81,6 +81,13 @@ assert s.count(key)==1
 p.write_text(s.replace(key,'else CaptionCatalog.resolve(app,id)'))
 PYF
 fi
+if [[ "$mode" == split-streams ]]; then
+  # Generate a video-only track from the app-owned sample; no extra binary is shipped.
+  command -v ffmpeg >/dev/null || { echo "split-streams requires ffmpeg" >&2; exit 69; }
+  mkdir -p "$debug/assets/sample"
+  ffmpeg -nostdin -v error -i "$tmp/src/app/src/main/assets/sample/video.mp4" \
+    -map 0:v:0 -an -c:v copy -movflags +faststart "$debug/assets/sample/split-video.mp4"
+fi
 (cd "$tmp/src"; ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
 guard
 a install --user 0 "$tmp/src/app/build/outputs/apk/debug/app-debug.apk"; installed=1
@@ -96,6 +103,25 @@ phase(){
   cat "$file"
   grep -Eq '^OK \(1 test\)' "$file"
 }
+if [[ "$mode" == split-streams ]]; then
+  split_phase(){
+    guard
+    a shell am instrument -w -e class "org.openlearntube.SplitStreamJourneyTest#$1" \
+      -e splitPhase "$2" -e splitRun "$run" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/$2.junit"
+    grep -Fxq "OK (1 test)" "$tmp/$2.junit"
+  }
+  split_phase downloadBothStreams download
+  guard
+  a shell am force-stop --user 0 "$pkg"
+  [[ -z "$(a shell pidof "$pkg" 2>/dev/null || true)" ]]
+  airplane=1; a shell cmd connectivity airplane-mode enable
+  split_phase studyOfflineAndRejectMissingHalf offline
+  a logcat -d -s 'OLT-Split:I' '*:S' | grep -F "run=$run " | tee "$tmp/split-streams.txt"
+  grep -Fq 'downloadVideoGets=1 downloadAudioGets=2 exactFileBytes=true' "$tmp/split-streams.txt"
+  grep -Fq 'coldOffline=true bothPacksPlayable=true splitBothSelected=true' "$tmp/split-streams.txt"
+  grep -Fq 'missingSplitAudioRejected=true separateAudioRemainsReady=true cardAndScheduleUnchanged=true' "$tmp/split-streams.txt"
+  exit 0
+fi
 if [[ "$mode" == caption-states ]]; then
   caption_phase(){
     guard
