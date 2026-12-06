@@ -348,4 +348,54 @@ class PlayerFailureUiTest {
         source("https://olt-player-fixture.invalid/video.mp4")
         expect("Thiết bị không có kết nối mạng để phát media.",true)
     }
+    @Test fun bufferingStatusFollowsPlaybackWithoutMaskingTheSourceError(){
+        val waiting=hasTestTag("playback-buffering-status") and hasText("Đang đệm video…")
+        val live=SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.LiveRegion,
+            androidx.compose.ui.semantics.LiveRegionMode.Polite
+        )
+        fun absent(){ui.onNode(waiting).assertDoesNotExist()}
+        fun visible(){ui.onNode(waiting and live).assertExists().assertIsDisplayed()}
+        sample()
+        val e=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
+        until{ui.runOnIdle{e.isPlaying}}
+        absent()
+        val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
+        PartialTlsOrigin(ctx,media,0,"/buffer-test.mp4").use { origin ->
+            val response=origin.expect(PartialTlsOrigin.Mode.HOLD_THEN_FULL)
+            try {
+                ui.runOnIdle {
+                    requireNotNull(Playback.running.value).open(
+                        Sample.read(ctx).copy(video=origin.url,audio=null),0L
+                    )
+                }
+                assertTrue(response.prefixSent.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                until{ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady}}
+                log("bufferingStatus media=BUFFERING playRequested=true originHasWithheldBody=true")
+                visible()
+                ui.runOnIdle{e.pause()}
+                assertTrue(ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && !e.playWhenReady})
+                absent()
+                ui.runOnIdle{e.play()}
+                assertTrue(ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady})
+                visible()
+                response.cut.countDown()
+                until{ui.runOnIdle{e.isPlaying && e.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}
+                absent()
+                assertEquals(1,origin.requests.get())
+                origin.healthy()
+                log("bufferingStatus visible=true polite=true hiddenOnPause=true visibleAfterPlay=true hiddenOnPlaying=true requests=1")
+            } finally { response.cut.countDown() }
+        }
+        Origin().use { denied->
+            denied.mode=403
+            source(denied.url)
+            expect("Nguồn media từ chối truy cập (HTTP 403).",false)
+            absent()
+            assertEquals(1,denied.requests.get())
+            denied.healthy()
+            log("bufferingStatus hiddenOnDenial=true http=403 requests=1")
+        }
+    }
+
 }

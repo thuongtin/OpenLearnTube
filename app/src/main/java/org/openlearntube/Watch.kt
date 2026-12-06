@@ -12,7 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
@@ -46,6 +48,13 @@ import java.util.Locale
         if(!progress.finalizing) Action("Hủy tải",click=onCancel)
     }
 }
+private fun Player.bufferingMediaId():String? =
+    currentMediaItem?.mediaId?.takeIf {
+        playbackState==Player.STATE_BUFFERING && playWhenReady &&
+            playbackSuppressionReason==Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            playerError==null
+    }
+
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
     val pl=service?.engine
@@ -53,11 +62,17 @@ import java.util.Locale
     if(pl==null || v==null) {Text("Chưa có video đang mở.");return}
     val ctx=LocalContext.current.applicationContext
     var error by remember(pl){mutableStateOf<PlaybackException?>(pl.playerError)}
+    var waitingMediaId by remember(pl){mutableStateOf(pl.bufferingMediaId())}
     DisposableEffect(pl){
         val listener=object:Player.Listener {
-            override fun onPlayerErrorChanged(playerError:PlaybackException?) { error=playerError }
+            override fun onEvents(player:Player,events:Player.Events) {
+                error=player.playerError
+                waitingMediaId=player.bufferingMediaId()
+            }
         }
-        pl.addListener(listener);error=pl.playerError
+        pl.addListener(listener)
+        error=pl.playerError
+        waitingMediaId=pl.bufferingMediaId()
         onDispose {pl.removeListener(listener)}
     }
     val shownError=error
@@ -103,6 +118,9 @@ import java.util.Locale
                             m.refreshFailedLink(v,shownError)
                         }
                     }
+                } else if(waitingMediaId==v.id) {
+                    Text("Đang đệm video…",Modifier.testTag("playback-buffering-status")
+                        .semantics { liveRegion=LiveRegionMode.Polite })
                 }
                 Actions {
                     Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){m.toggleLearning();service?.continuous()}

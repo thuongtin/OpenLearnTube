@@ -188,6 +188,8 @@ if [[ "$mode" == player-errors ]]; then
     a logcat -d -s 'OLT-F1:I' '*:S'
     exit 0
   fi
+  player_phase bufferingStatusFollowsPlaybackWithoutMaskingTheSourceError
+  a shell am force-stop --user 0 "$pkg"
   player_phase refreshExpiredLink
   a shell am force-stop --user 0 "$pkg"
   player_phase rejectedRefreshDoesNotOfferTheSameRequestAgain
