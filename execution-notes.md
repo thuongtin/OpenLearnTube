@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G4, không để Học gói kẹt sau khi tệp đã được xác minh:** [Biên bản AVD và giới hạn](docs/evidence/g4-library-owned-verdict.md). Thư viện dùng một trạng thái kết quả cho toàn màn hình, chỉ kiểm gói đang hiện và vẫn xác minh toàn vẹn khi mở. Bản tích hợp trước sửa kẹt sau 30 giây; bản ghép có sửa vượt 12 lần mở lạnh có mạng, học cả hai gói cục bộ và không gửi packet từ UID app. Smoke riêng giữ nguyên giới hạn G2: một lượt 30 từ đo p95 322,417 ms, vượt 300 ms. Chưa thay bằng chứng Pad hoặc nghiên cứu người học.
+
 **F2, phụ đề đã lưu khi nguồn trả 429:** trên AVD API 36, test dùng bộ nạp 429 mô phỏng và Room thật. Nếu đã có cue đúng ID, ngôn ngữ và loại phụ đề, app hiển thị bản đã lưu, không đổi MediaItem hoặc vị trí 3.300 ms, tra và lưu được từ trong câu 3.000 ms. Nếu thiếu bản lưu đúng, vẫn báo nguồn giới hạn; lỗi thiếu lời thông thường không lấy bản cũ. Không gọi lại nguồn hay tạo gói mới từ EN cũ. Chưa có bằng chứng YouTube live trả phụ đề ở lần đầu, không thay phép Pad.
 
 **F1, liên kết media không còn dùng được:** [Cập nhật biên bản lỗi media](docs/evidence/f1-player-errors.md) về thao tác chủ động lấy link mới sau 404/410. Ca 410 kéo dài trên AVD: link cũ vẫn lỗi sau thử lại; lấy link mới đúng ID thực hiện một resolve bổ sung, hình/tiếng trở lại tại 3.204 ms từ mốc 3.200 ms, thẻ và lịch ôn không đổi. Chưa đo YouTube live hoặc Pad.
