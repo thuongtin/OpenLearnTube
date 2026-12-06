@@ -228,7 +228,7 @@ class Desk internal constructor(
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos)
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }
