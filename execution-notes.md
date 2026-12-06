@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F4/F7, đáp án lặp lại:** [Đối chứng trước, sau và hoàn tác](docs/evidence/f4-f7-repeated-cloze.md). Bản cục bộ `1affa13` không làm lộ từ/cụm lặp trước khi trả lời; câu gốc và lịch ôn giữ nguyên trên hai ca UI AOSP API 36. Chưa tích hợp hoặc kiểm trên Pad.
+
 **G5, bước Android Lint:** [Đối chứng lỗi và hoàn tác](docs/evidence/g5-android-lint-gate.md). Bản cục bộ `e846491` giảm 16 lỗi opt-in Media3 xuống 0, giữ nguyên 19 cảnh báo; chuẩn bị bắt buộc chạy lint trước khi xuất APK CI. Chưa chạy workflow này trên GitHub hoặc kiểm máy thật.
 
 **F1/G1, cuộn lời ở cỡ chữ 200%:** [Đối chứng giữ nhãn đệm cạnh trình phát](docs/evidence/g1-buffering-transcript.md). Bản cục bộ `6242fa6` vẫn hiện trạng thái khi câu 50 đang ở vùng nhìn thấy; tiếp tục phát không kéo danh sách về đầu. Bộ `player-errors` đạt 8/8 trên AOSP API 36; không thay CI, Pad hay bài người học.
