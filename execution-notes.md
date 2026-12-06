@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F3, chẩn đoán timeout giọng EN trong CI:** [job x86_64 của PR #67](https://github.com/thuongtin/OpenLearnTube/actions/runs/47605505896/job/145943063973) đạt lượt `none` nhưng chờ 20 giây không thấy nhãn thiếu giọng EN ở lượt `network`. Log cũ không cho biết danh mục hoặc trạng thái UI, nên chưa kết luận nguyên nhân. Runner và fixture mới ghi giai đoạn, danh mục đã nạp và trạng thái nhãn khi timeout, không in nội dung học. Trên AVD API 36 arm64, 4/4 chế độ TTS và ca chạm ngoài bảng tra đạt, giữ nguyên thời gian chờ. Đối chứng riêng cố tình nạp `local` trong lượt `network`: test vẫn fail và log xác nhận danh mục thực có một giọng EN offline, UI hiện nút giọng cục bộ. Đây là kiểm khả năng chẩn đoán, không phải tái hiện nguyên nhân của job cũ hoặc bằng chứng G2 trên Pad.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.
