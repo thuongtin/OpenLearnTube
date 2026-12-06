@@ -239,6 +239,74 @@ class PlayerFailureUiTest {
         }
     }
 
+    @Test fun refreshExpiredStudyOnceKeepsCue() = refreshExpiredStudyCue(repeat=false)
+
+    @Test fun refreshExpiredStudyLoopKeepsCue() = refreshExpiredStudyCue(repeat=true)
+
+    private fun refreshExpiredStudyCue(repeat:Boolean) {
+        val id="fixture_dd5"
+        val cue=Line(3000,6000,"Can you pick up my ticket?")
+        Origin().use { expired ->
+            Origin().use { healthy ->
+                expired.mode=410
+                val resolves=AtomicInteger()
+                ui.runOnUiThread {
+                    val desk=Desk(ui.activity.application,resolveSource={ key ->
+                        check(key==id)
+                        val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
+                        Sample.read(ctx).copy(id=key,video=url,audio=null)
+                    }){ _,_->emptyList() }
+                    ui.activity.setContent{App(desk)}
+                    desk.open(id,start)
+                }
+                expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                click("Bật chế độ Học")
+                val action=if(repeat) "Lặp câu" else "Nghe một lần"
+                ui.waitUntil(10_000){present(action)}
+                click(action)
+                val player=ui.runOnIdle{requireNotNull(Playback.running.value)}
+                assertEquals(cue,ui.runOnIdle{player.segment})
+                assertNull(ui.runOnIdle{player.quizSample})
+                val engine=player.engine
+                val returned=AtomicInteger()
+                val listener=object:Player.Listener {
+                    override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
+                        if(reason==Player.DISCONTINUITY_REASON_SEEK &&
+                            old.positionMs in cue.end..(cue.end+750) && new.positionMs in cue.start..(cue.start+100)) {
+                            returned.incrementAndGet()
+                        }
+                    }
+                }
+                val priorGets=expired.requests.get()
+                ui.runOnIdle{engine.addListener(listener)}
+                try {
+                    click("Lấy liên kết phát mới")
+                    until{ui.runOnIdle{engine.isPlaying && engine.currentPosition in cue.start until cue.end &&
+                        engine.currentMediaItem?.mediaId==id &&
+                        engine.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO}}}
+                    assertEquals("Fresh media must retain the active learning cue",cue,ui.runOnIdle{player.segment})
+                    assertNull(ui.runOnIdle{player.quizSample})
+                    if(repeat){
+                        ui.waitUntil(14_000){returned.get()>=2}
+                        assertTrue(ui.runOnIdle{engine.playWhenReady && player.segment==cue})
+                    }else{
+                        ui.waitUntil(8_000){ui.runOnIdle{!engine.playWhenReady && engine.currentPosition>=cue.end}}
+                        val stopped=ui.runOnIdle{engine.currentPosition}
+                        assertTrue("Expected the same cue boundary; stopped=$stopped",stopped in cue.end..(cue.end+500))
+                        assertNull(ui.runOnIdle{player.segment})
+                        assertEquals(cue,ui.runOnIdle{player.studied})
+                    }
+                    assertEquals(1,priorGets)
+                    assertEquals(priorGets,expired.requests.get())
+                    assertEquals(2,resolves.get())
+                    assertTrue(healthy.requests.get()>0)
+                    log("studyFreshLink repeat=$repeat passes=true oldGets=$priorGets resolves=${resolves.get()} loops=${returned.get()}")
+                } finally { ui.runOnIdle{engine.removeListener(listener);engine.pause()} }
+                expired.healthy();healthy.healthy()
+            }
+        }
+    }
+
     @Test fun refreshExpiredQuizSampleKeepsTheSavedEnd(){
         val id="fixture_dd3"
         val end=6000L

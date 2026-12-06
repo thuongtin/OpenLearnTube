@@ -188,6 +188,13 @@ if [[ "$mode" == player-errors ]]; then
     a logcat -d -s 'OLT-F1:I' '*:S'
     exit 0
   fi
+  if [[ "${OLT_F1_REFRESH_ONLY:-0}" == 2 ]]; then
+    player_phase refreshExpiredStudyOnceKeepsCue
+    a shell am force-stop --user 0 "$pkg"
+    player_phase refreshExpiredStudyLoopKeepsCue
+    a logcat -d -s 'OLT-F1:I' '*:S'
+    exit 0
+  fi
   player_phase bufferingStatusFollowsPlaybackWithoutMaskingTheSourceError
   a shell am force-stop --user 0 "$pkg"
   player_phase bufferingStatusStaysVisibleWhenTranscriptIsScrolled
@@ -199,6 +206,12 @@ if [[ "$mode" == player-errors ]]; then
   player_phase refreshExpiredQuizSampleKeepsTheSavedEnd
   a logcat -d -s 'OLT-F1:I' '*:S' |
     grep -E 'quizFreshLink HTTP410 oldGets=1 resolves=2 stoppedMs=[0-9]+ expectedEndMs=6000'
+  a shell am force-stop --user 0 "$pkg"
+  player_phase refreshExpiredStudyOnceKeepsCue
+  a shell am force-stop --user 0 "$pkg"
+  player_phase refreshExpiredStudyLoopKeepsCue
+  a logcat -d -s 'OLT-F1:I' '*:S' |
+    grep -E 'studyFreshLink repeat=(true|false) passes=true oldGets=1 resolves=2 loops=[0-9]+'
   a shell am force-stop --user 0 "$pkg"
   player_phase originFailures
   airplane=1; a shell cmd connectivity airplane-mode enable
