@@ -8,12 +8,14 @@ import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.C
+import androidx.media3.ui.PlayerView
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -70,9 +72,11 @@ class CaptionUiTest {
                 val visibleFrame=Rect().also(decor::getWindowVisibleDisplayFrame)
                 val insets=ViewCompat.getRootWindowInsets(decor)
                 val ime=WindowInsetsCompat.Type.ime()
-                val playerViews=arrayListOf<View>()
-                decor.findViewsWithText(playerViews,"Trình phát video",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-                val players=playerViews.joinToString(","){ view ->
+                fun viewTree(view:View):Sequence<View> = sequence {
+                    yield(view)
+                    if(view is ViewGroup) for(i in 0 until view.childCount) yieldAll(viewTree(view.getChildAt(i)))
+                }
+                val players=viewTree(decor).filterIsInstance<PlayerView>().joinToString(","){ view ->
                     val visible=Rect()
                     "${view.width}x${view.height}/shown=${view.isShown}/visible=${view.getGlobalVisibleRect(visible)}"
                 }
@@ -101,7 +105,7 @@ class CaptionUiTest {
                     val source=Playback.activeSource.value
                     val engine=Playback.running.value?.engine
                     "route=${desk.page} busy=${desk.busy} learning=${desk.learning} loading=${desk.captionLoading} "+
-                        "hasExpectedSource=${source?.id==ids[k]} expectedMedia=${engine?.currentMediaItem?.mediaId==ids[k]} "+
+                        "hasExpectedSource=${source?.id==ids[k]} deskVideo=${desk.video?.id==ids[k]} expectedMedia=${engine?.currentMediaItem?.mediaId==ids[k]} "+
                         "en=${source?.en!=null} vi=${source?.vi!=null} pending=${source?.pendingCaptions?.size} "+
                         "playerState=${engine?.playbackState} playerError=${engine?.playerError?.errorCode}"
                 }
