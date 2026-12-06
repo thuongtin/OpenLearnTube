@@ -88,7 +88,12 @@ class MainActivity:ComponentActivity() {
                     }
                 } }
             }
-            m.resumeAsk?.let { (id,at)-> AlertDialog(onDismissRequest={m.resumeAsk=null},title={Text("Mở nguồn trực tuyến?")},text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},confirmButton={Action("Mở YouTube"){m.confirmResume(id,at)}},dismissButton={Action("Ở lại"){m.resumeAsk=null}}) }
+            m.resumeAsk?.let { request ->
+                AlertDialog(onDismissRequest={m.dismissResume(request)},title={Text("Mở nguồn trực tuyến?")},
+                    text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},
+                    confirmButton={Action("Mở YouTube"){m.confirmResume(request)}},
+                    dismissButton={Action("Ở lại"){m.dismissResume(request)}})
+            }
         }
     }
 }

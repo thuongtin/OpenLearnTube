@@ -20,6 +20,8 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
     val hi get()=spans[last].range.last+1
     val term get()=cue.text.substring(lo,hi)
 }
+internal data class ResumeRequest(val id:String,val position:Long?,val sample:Line?=null)
+
 class Desk internal constructor(
     private val app:Application,
     private val searchSource:(String)->List<Hit> = YoutubeSource::search,
@@ -85,7 +87,7 @@ class Desk internal constructor(
     var showVi by mutableStateOf(true)
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
-    var resumeAsk by mutableStateOf<Pair<String,Long?>?>(null)
+    internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
     var gloss by mutableStateOf(""); private set
     private var glossEdited=false
     fun editGloss(value:String) { glossEdited=true; gloss=value }
@@ -174,9 +176,17 @@ class Desk internal constructor(
             if(hits.isEmpty()) message="Không tìm thấy video."
         }
     }
-    fun confirmResume(id:String,at:Long?) {
-        resumeAsk=null
-        open(id,at,fresh=true,retainActiveCue=at!=null)
+    internal fun dismissResume(request:ResumeRequest) {
+        if(resumeAsk==request) resumeAsk=null
+    }
+    internal fun confirmResume(request:ResumeRequest) {
+        if(resumeAsk!=request)return
+        dismissResume(request)
+        openRequest(request.id,request.position,null,true,true,request.position!=null,null,request.sample)
+    }
+    fun playQuizSample(card:Card) {
+        val sample=Line(card.start,card.end,card.sentence)
+        openRequest(card.source,sample.start,null,false,false,false,null,sample)
     }
     // An explicit denial belongs to this expired item, not to subsequent independent opens.
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
@@ -188,15 +198,18 @@ class Desk internal constructor(
         val item=engine.currentMediaItem ?: return
         if(busy || service.source!==expected || engine.playerError!==error || refreshDenied(item) ||
             !playerProblem(app,expected,error).canRefreshLink)return
-        openRequest(expected.id,engine.currentPosition.coerceAtLeast(0),null,true,true,false,item)
+        val sample=service.quizSample
+        val position=engine.currentPosition.coerceAtLeast(0)
+        val resume=if(sample!=null && position !in sample.start until sample.end) sample.start else position
+        openRequest(expected.id,resume,null,true,true,false,item,sample)
     }
 
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) =
         openRequest(id,at,p,consent,fresh,retainActiveCue,null)
 
     private fun openRequest(id:String,at:Long?,p:OfflinePack?,consent:Boolean,fresh:Boolean,
-        retainActiveCue:Boolean,refreshItem:MediaItem?) {
-        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem)},refreshItem) { generation ->
+        retainActiveCue:Boolean,refreshItem:MediaItem?,sample:Line?=null) {
+        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,sample)},refreshItem) { generation ->
             if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
                 return@load
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
@@ -206,9 +219,9 @@ class Desk internal constructor(
                     try { downloads.open(candidate) } catch(e:CancellationException){throw e} catch(_:Exception){null}
                 }
             }
-            if(local==null && id!=Sample.id && !consent) { resumeAsk=id to at; return@load }
+            if(local==null && id!=Sample.id && !consent) { resumeAsk=ResumeRequest(id,at,sample); return@load }
             if(local==null && candidates.isNotEmpty() && id!=Sample.id) {
-                resumeAsk=id to at;return@load
+                resumeAsk=ResumeRequest(id,at,sample);return@load
             }
             // An explicit online confirmation may reuse this exact healthy stream. Keep the
             // confirmation itself: seeking can still cause Media3 to request a media range.
@@ -260,13 +273,16 @@ class Desk internal constructor(
                             withContext(Dispatchers.Main.immediate) {
                                 if(Playback.running.value!==service || !retainedStillUsable())
                                     throw IOException("Playback changed before seek")
-                                service.continuous()
-                                service.engine.seekTo(pos.coerceAtLeast(0))
-                                service.engine.play()
+                                if(sample!=null) service.listenQuizSample(sample)
+                                else {
+                                    service.continuous()
+                                    service.engine.seekTo(pos.coerceAtLeast(0))
+                                    service.engine.play()
+                                }
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed)
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,sample=sample)
                     hidden=false
                     if(generation==loadGeneration) { closeLookup(false); watch() }
                 }

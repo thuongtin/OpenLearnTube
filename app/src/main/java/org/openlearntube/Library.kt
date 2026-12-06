@@ -227,7 +227,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                     Action("Kiểm tra"){check(clozeAnswerMatches(typed,c.word()))}
                 }
                 Text(result);if(reveal){Text(c.sentence);Text(c.gloss)}
-                Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.open(c.source,c.start,consent=false)};Action("Câu tiếp"){i++} }
+                Actions {Action("Hiện đáp án"){reveal=true};Action("Nghe mẫu"){m.playQuizSample(c)};Action("Câu tiếp"){i++} }
             }
         }
     }

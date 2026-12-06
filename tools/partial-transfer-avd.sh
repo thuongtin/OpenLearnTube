@@ -149,6 +149,10 @@ if [[ "$mode" == player-errors ]]; then
   a shell am force-stop --user 0 "$pkg"
   player_phase rejectedRefreshDoesNotOfferTheSameRequestAgain
   a shell am force-stop --user 0 "$pkg"
+  player_phase refreshExpiredQuizSampleKeepsTheSavedEnd
+  a logcat -d -s 'OLT-F1:I' '*:S' |
+    grep -E 'quizFreshLink HTTP410 oldGets=1 resolves=2 stoppedMs=[0-9]+ expectedEndMs=6000'
+  a shell am force-stop --user 0 "$pkg"
   player_phase originFailures
   airplane=1; a shell cmd connectivity airplane-mode enable
   a shell am force-stop --user 0 "$pkg"
@@ -159,6 +163,7 @@ if [[ "$mode" == player-errors ]]; then
   grep -Eq '^OK \(1 test\)' "$tmp/card-active.junit"
   a logcat -d -s OLT-CardResume:I > "$tmp/card-active.log"
   grep -F 'extractCalls=0 ' "$tmp/card-active.log"
+  grep -F 'quizConsent=true sameSource=true stoppedAtCue=true' "$tmp/card-active.log"
   grep -F 'endedBeforeSeek=true rejected=true historyUntouched=true' "$tmp/card-active.log"
   grep -F 'unusable=true explicitResolve=1 ' "$tmp/card-active.log"
   exit 0

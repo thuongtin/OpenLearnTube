@@ -19,7 +19,7 @@ class ShareRouteUiTest {
         // The source-foundation operation used by a card's open-source button. The
         // explicit-consent path shows the real dialog without calling the resolver.
         ui.runOnIdle { desk.open(original,at=3200,consent=false) }
-        ui.waitUntil(10_000) { ui.runOnIdle { !desk.busy && desk.resumeAsk==(original to 3200L) } }
+        ui.waitUntil(10_000) { ui.runOnIdle { !desk.busy && desk.resumeAsk==ResumeRequest(original,3200L) } }
         ui.onNodeWithText("Mở nguồn trực tuyến?").assertIsDisplayed()
         deliverShare(invalid)
         ui.waitUntil(10_000) {
