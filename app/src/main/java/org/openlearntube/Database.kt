@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,val title:String,val start:Long,val end:Long,val sentence:String,
                 val lo:Int,val hi:Int,val gloss:String,val createdDay:Long) {
     fun word() = sentence.substring(lo,hi)
-    fun cloze() = sentence.replaceRange(lo,hi,"[…]") 
+    fun cloze() = clozePrompt(sentence,lo,hi)
 }
 @Entity(foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
 data class ReviewState(@PrimaryKey val card:Long,val due:Long,val streak:Int=0,val days:Int=0,val ease:Double=2.5,val revision:Int=0)

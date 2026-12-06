@@ -192,7 +192,7 @@ internal class PackChecks(
             Action("Tìm video"){m.page="search"};return@Column
         }
         var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
-        Text(c.cloze(),style=MaterialTheme.typography.h5)
+        Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=MaterialTheme.typography.h5)
         if(!flip) Action("Lật thẻ"){flip=true} else {
             Text(c.word());Text(c.gloss);Text(c.sentence);Action("Nghe lại đoạn gốc"){m.open(c.source,c.start,consent=false)}
             Actions {listOf("Quên" to 2,"Khó" to 3,"Nhớ" to 5).forEach {(label,q)->Action(label){m.work {m.dao.grade(c.id,r.revision,q)} } } }
@@ -236,7 +236,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                     Text("Chọn nghĩa của ${c.word()}",style=MaterialTheme.typography.h5)
                     choices.forEach{ Action(it){check(it==c.gloss)} }
                 } else {
-                    Text(c.cloze(),style=MaterialTheme.typography.h5)
+                    Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=MaterialTheme.typography.h5)
                     OutlinedTextField(typed,{typed=it},label={Text("Điền từ hoặc cụm")})
                     Action("Kiểm tra"){check(clozeAnswerMatches(typed,c.word()))}
                 }
