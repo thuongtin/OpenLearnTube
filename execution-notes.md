@@ -230,3 +230,7 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **[Bản tích hợp f3cc8a1](docs/evidence/integrated-main-f3cc8a1.md):** build từ Gradle home trống 76/76 tác vụ, 33 unit test đạt; đúng APK CI đạt 14/14 ca nguồn và quiz, 5/5 pha học gói trên AVD API 36. Chưa thay bằng chứng trên Pad, người học hoặc phát hành.
 
 **[F1 live và QA f3cc8a1](docs/evidence/integrated-main-f3cc8a1.md):** một truy vấn và một lần chọn TED trên đúng APK CI, tiến 2.945 → 5.944 ms, có track hình và tiếng. Cập nhật tại chỗ QA cùng chữ ký trên AVD máy bay giữ 8 bảng và hai gói, phát lại cả hai. Không thay phép Pad, không dùng như bằng chứng phụ đề hoặc nghiên cứu người học.
+
+### F3/G5: đưa các lựa chọn nghĩa lên trước nguồn
+
+Bảng tra đặt các nghĩa thay thế trước phần nguồn và ghi chú có thể xuống nhiều dòng. Đã kiểm bằng TalkBack vuốt ngang tại cỡ chữ 200% trên AVD ngoại tuyến; kiểm trạng thái chọn, Back và vị trí phát. [Biên bản và giới hạn](docs/evidence/g5-talkback-meaning-order.md). Không thay nghiệm thu Pad hay người học.

@@ -291,13 +291,17 @@ private fun Player.bufferingMediaId():String? =
             if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
                 engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
         }
-        m.selectedEntry?.let { entry ->
-            val details=listOf(entry.ipa,entry.source,entry.note).filter(String::isNotBlank)
-            if(details.isNotEmpty()) Text(details.joinToString("\n"))
-        }
+        val active=m.selectedEntry
+        active?.ipa?.takeIf(String::isNotBlank)?.let { Text(it) }
         for(i in 1 until m.entries.size) {
             val e=m.entries[i]
-            MeaningChoice(gloss=e.gloss,chosen=m.selectedEntry==e,onClick={m.chooseEntry(e)})
+            MeaningChoice(gloss=e.gloss,chosen=active==e,onClick={m.chooseEntry(e)})
+        }
+        // At large text sizes source URLs can wrap across several lines. Keep provenance
+        // discoverable without placing that tall block between meaning choices.
+        active?.let { entry ->
+            val details=listOf(entry.source,entry.note).filter(String::isNotBlank)
+            if(details.isNotEmpty()) Text(details.joinToString("\n"))
         }
         OutlinedTextField(m.gloss,m::editGloss,label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         if(inlineActions) {
