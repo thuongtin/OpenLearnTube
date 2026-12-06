@@ -5,7 +5,10 @@ umask 077
 : "${OLT_DISPOSABLE_AVD:?Pass the name of a new, private AVD to be discarded after the run}"
 s=${1:?Pass an explicit emulator serial}
 mode=${2:-partial}
-[[ "$mode" == partial || "$mode" == hard-space || "$mode" == player-errors || "$mode" == caption-states || "$mode" == process-loss || "$mode" == chunked || "$mode" == chunked-webm || "$mode" == chunked-webm-stream || "$mode" == split-streams ]]
+case "$mode" in
+  partial|hard-space|player-errors|caption-states|process-loss|chunked|chunked-webm|chunked-webm-stream|split-streams) ;;
+  *) printf 'Unsupported lab mode: %s\n' "$mode" >&2; exit 64 ;;
+esac
 [[ "$s" =~ ^emulator-[0-9]+$ ]]
 a(){ adb -s "$s" "$@"; }
 guard(){
