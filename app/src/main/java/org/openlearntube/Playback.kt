@@ -39,6 +39,7 @@ class Playback:MediaSessionService() {
     var segment by mutableStateOf<Line?>(null); private set
     var studied by mutableStateOf<Line?>(null); private set
     private var loop=false
+    private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
     override fun onCreate() {
         super.onCreate()
@@ -56,9 +57,26 @@ class Playback:MediaSessionService() {
             }
             override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
                 if(reason==Player.DISCONTINUITY_REASON_SEEK) {
+                    historyResume=null
                     val cue=segment
                     if(cue==null || new.positionMs !in cue.start until cue.end) continuous()
                 }
+            }
+            override fun onEvents(player:Player,events:Player.Events) {
+                val (id,position)=historyResume ?:return
+                if(player.currentMediaItem?.mediaId!=id) { historyResume=null; return }
+                val timeline=player.currentTimeline
+                if(timeline.isEmpty)return
+                val window=timeline.getWindow(player.currentMediaItemIndex,Timeline.Window())
+                if(window.isPlaceholder || window.durationMs<=0) {
+                    if(player.isPlaying)historyResume=null
+                    return
+                }
+                // A persisted EOF is not a resumable position. Do this once, only when the
+                // new finite timeline confirms EOF, and leave the user's play/pause state alone.
+                historyResume=null
+                if(window.isSeekable && !window.isDynamic && !window.isLive && position>=window.durationMs)
+                    player.seekTo(0)
             }
             override fun onIsPlayingChanged(isPlaying:Boolean) {
                 if(isPlaying) {
@@ -91,13 +109,16 @@ class Playback:MediaSessionService() {
         try { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
         finally { checkpointGate.unlock() }
     }
-    fun open(video:Video,position:Long) {
+    fun open(video:Video,position:Long,resumeFromHistory:Boolean=false) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
         val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
         val src=if(video.split) MergingMediaSource(base,factory.createMediaSource(item(requireNotNull(video.audio)))) else base
         activeSource.value=video; continuous()
-        engine.setMediaSource(src,position.coerceAtLeast(0)); engine.prepare(); engine.play()
+        historyResume=null
+        engine.setMediaSource(src,position.coerceAtLeast(0))
+        if(resumeFromHistory && position>0)historyResume=video.id to position
+        engine.prepare(); engine.play()
     }
     private fun finishSegment() {
         val cue=segment ?:return

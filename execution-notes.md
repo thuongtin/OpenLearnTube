@@ -88,3 +88,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **[G2, nghĩa đầu trên màn hình nhỏ](docs/evidence/g2-first-meaning-compact.md):** cùng instrumentation trên AVD 320×480 dp, bản cũ chờ nghĩa quá hạn, ứng viên đạt 30/30 không cuộn (p95 242,0805 ms); rollback tái hiện lỗi. Không thay đo trên Pad. Phép giọng đọc AVD API 36 đạt 4/4 chế độ khi kiểm đúng nút nghĩa đầu thay vì khớp theo chữ trùng với trường nhập; ca chạm ngoài bảng tra cũng đạt.
 
 **[G4, mở từng gói trong cửa sổ 320×480 dp](docs/evidence/g4-compact-offline-journey.md):** tách chọn nút theo từng gói khỏi giả định hai hàng cùng xuất hiện; pha học từ hai gói và giữ lịch ôn đạt trên AVD. Lượt đối chứng G2 của riêng phép này chạy trước PR #59; Pad không thay đổi.
+
+**[G1, tiếp tục bài đã phát hết](docs/evidence/g1-completed-history-replay.md):** AVD API 36 tái hiện lỗi mở lạnh còn ở mốc cuối. Bản sửa phát lại ở đầu, giữ mốc 3.200 ms cho bài chưa hết và bảo toàn vị trí chỉ định rõ. Không thay phép G1 dài trên Pad.
