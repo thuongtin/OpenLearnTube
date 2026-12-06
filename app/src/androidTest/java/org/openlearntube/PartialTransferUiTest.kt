@@ -68,10 +68,20 @@ class PartialTransferUiTest {
         assertTrue(rows().isEmpty());assertTrue(runBlocking{db.cards().first().isEmpty()})
         localSample();click("Tải video có tiếng");until{rows().size==1}
         click("Bật chế độ Học")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian")))
-            .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
-        ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
-        until{present("ticket")};click("ticket")
+        val watch=ui.onNode(hasScrollToIndexAction())
+        val cue=hasText("Can you pick up my ticket?") and hasClickAction()
+        watch.performScrollToNode(cue)
+        ui.onNode(cue).assertIsDisplayed().performClick()
+        // The saved-card seed uses the actual cue and UI. Hold within that cue so
+        // a compact viewport can scroll to the token before the cue ends.
+        until{ui.runOnIdle{
+            val player=Playback.running.value!!.engine
+            (player.currentPosition in 3050L..5600L).also { if(it)player.pause() }
+        }}
+        val ticket=hasText("ticket") and hasClickAction()
+        watch.performScrollToIndex(0)
+        watch.performScrollToNode(ticket)
+        ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         click("Lưu từ và câu");until{runBlocking{db.cards().first().size==1}}
     }
@@ -103,11 +113,14 @@ class PartialTransferUiTest {
     }
     private fun libraryOnlyVideo(){
         nav("Thư viện")
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
-        until{present("Sẵn sàng học offline")}
-        ui.onNodeWithText("$title · video có tiếng").assertExists()
+        val library=ui.onNode(hasScrollToIndexAction())
+        val readyPack=hasTestTag("offline-pack-open-video-${Sample.id}")
+        library.performScrollToNode(readyPack)
+        until{ui.onAllNodes(readyPack and isEnabled()).fetchSemanticsNodes().size==1}
+        ui.onNode(readyPack).assertIsDisplayed().assertIsEnabled()
+        library.performScrollToNode(hasText("$title · video có tiếng"))
+        ui.onNodeWithText("$title · video có tiếng").assertIsDisplayed()
         ui.onNodeWithText("$title · âm thanh").assertDoesNotExist()
-        ui.onAllNodesWithText("Học gói").assertCountEquals(1)
         assertEquals(listOf("video"),rows().map{it.kind});unchanged()
     }
     private fun origin(port:Int)=PartialTlsOrigin(ctx,ctx.assets.open("sample/audio.m4a").use{it.readBytes()},port)
