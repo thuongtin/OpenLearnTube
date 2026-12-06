@@ -14,13 +14,12 @@ Không tạo tài khoản, ghi âm, chụp màn hình, lưu câu trả lời t�
   tham gia. Nếu đổi APK, video hoặc bài, đó là nghiên cứu khác; không trộn.
 - Ứng viên dự phòng đã chạy kỹ thuật: PR #78 `fdb568e`, [APK CI](https://github.com/thuongtin/OpenLearnTube/actions/runs/47624059381/artifacts/15976308481),
   SHA-256 `35f98bd7ed11ca0a3f6697d84510c1411e44d9437f85c48cfa28cf944d83da12`.
-  TED `eIho2S0ZahI`, cue 13.960–16.046 ms. Ca kỹ thuật đã tra từ đơn
-  `voice`; **chưa xác nhận thao tác lưu cụm cho nghiên cứu**. Ảnh của phép thử cũ có
-  cụm `human voice` trong cue này. Từ điển trong đúng APK có mục `voice`,
-  không có mục nguyên cụm. Nếu lấy cụm này, nghĩa đối chiếu gợi ý là
-  “giọng nói của con người” hoặc “tiếng nói của con người”; đừng đưa nghĩa
-  vào lời đọc. Trước buổi 1, điều phối phải tự xác nhận đúng thao tác chọn
-  cụm, nhập/lưu nghĩa và mở lại câu, rồi điền [phiếu khóa bài](setup.blank.md). Không trả lời trước cách thao tác trong app.
+  TED `eIho2S0ZahI`, cue [13.960, 16.046) ms, cụm `human voice` đã qua
+  [tiền kiểm kỹ thuật](../../docs/evidence/learner-phrase-preflight-rc78.md):
+  mở rộng từ, nhập nghĩa riêng, lưu và quay lại đúng cue từ thẻ Ôn sau mở
+  lạnh. **Chưa chốt bài song ngữ**: VI ở cue đầu lệch nghĩa. Chốt cue/bài
+  có lời phù hợp hoặc cấu hình EN-only thống nhất đã kiểm rồi mới điền
+  [phiếu khóa bài](setup.blank.md). Không trả lời trước cách thao tác trong app.
 - Dùng một không gian app sạch, riêng cho mỗi mã thử; chỉ mở màn hình đầu.
   Buổi sau giữ đúng bản cài và dữ liệu của mã đó. Không khôi phục bản sao,
   đưa thẻ vào sẵn, bật phân tích từ xa, thay giờ hoặc mở sẵn màn ôn.

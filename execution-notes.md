@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+[Tiền kiểm cụm cho nghiên cứu](docs/evidence/learner-phrase-preflight-rc78.md) đạt lưu nghĩa riêng và quay từ thẻ Ôn về đúng cue trên AVD. Phụ đề VI ở cue này không cùng nghĩa với EN; chưa chốt bài thử song ngữ, chưa đo người học.
+
 **G5, log release từ payload F-Droid #78:** [Phiên ngoại tuyến qua mở lạnh](docs/evidence/g5-rc78-fdroid-privacy.md) có 673 bản ghi đúng UID, đối chứng ở cả hai tiến trình và 0/7 dấu hiệu nội dung học. Chỉ tính cho AOSP API 36 ngoại tuyến.
 
 **G5, audio focus trên APK CI #78:** [Ba ca mất focus và hai lần tiếp tục lặp](docs/evidence/g5-rc78-focus.md) đạt trên AOSP API 36 ngoại tuyến. Đây là trạng thái MediaSession, không phải phép đo loa hoặc Pad.
