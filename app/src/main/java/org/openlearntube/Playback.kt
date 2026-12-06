@@ -109,6 +109,11 @@ class Playback:MediaSessionService() {
         try { source?.id?.let { dao.position(it,engine.currentPosition.coerceAtLeast(0)) } }
         finally { checkpointGate.unlock() }
     }
+    internal fun canReplayCompleted(id:String):Boolean=engine.run {
+        playbackState==Player.STATE_ENDED && currentMediaItem?.mediaId==id &&
+            duration>0 && isCurrentMediaItemSeekable && !isCurrentMediaItemLive && !isCurrentMediaItemDynamic
+    }
+
     fun open(video:Video,position:Long,resumeFromHistory:Boolean=false) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
