@@ -1,6 +1,6 @@
 # Nghiệm thu OpenLearnTube Android
 
-**F5/G4, gói video ghép hai stream riêng:** [Hai lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
+**F5/G4, gói video ghép hai stream riêng:** [Ba lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
 
 **G5, release c6b0576:** [Phiên log offline trên AOSP](evidence/rc76-release-privacy.md) có 596 bản ghi đúng UID app, 3 đối chứng trình phát và không thấy 7 dấu hiệu nội dung học qua lưu/ôn, quiz và lọc Thư viện. Không tính cho các UID khác, thiết bị thật hay người học.
 
