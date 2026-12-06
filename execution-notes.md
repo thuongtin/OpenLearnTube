@@ -164,6 +164,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **F2/G2:** [Chỉ cập nhật UI khi đổi câu](docs/evidence/g2-cue-publication.md): AVD giảm lần dựng Watch khi cue không đổi, vẫn hiện đúng EN/VI. Không dùng phép này thay đo G2 trên Pad.
 
+**G2 sau sửa đồng hồ cue:** [Đầu ra số khi Room bận](docs/evidence/g2-cue-output-room-a9c9467.md) trên build cục bộ từ cây mã `a9c9467`. One-shot và vòng đủ ở 0,75×/1,25× có cận lần lượt 127,75/243,75 ms, so với ngưỡng 250 ms. Đo đúng UID trên AVD, không thay âm thanh ở loa hoặc p95 trên máy tham chiếu.
+
 [Đối chứng Baseline Profile đóng gói](docs/evidence/g2-prewarm-exact-apk.md#kết-quả-baseline-profile-đóng-gói): hai cặp AVD đo ứng viên chậm hơn, giữ ngoài app. Không thay trạng thái G2 trên Pad.
 
 | Gate | Quyết định | Bằng chứng hoặc phép tiếp theo |
