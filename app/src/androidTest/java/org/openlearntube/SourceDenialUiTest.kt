@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import java.net.UnknownHostException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Uses the real app UI; only the external search and resolve calls are replaced. */
@@ -122,6 +123,32 @@ class SourceDenialUiTest {
         query("denied fixture")
         denial("Nguồn từ chối truy cập. Không yêu cầu đăng nhập.",calls)
         Log.i("OLT-F1Source","route=search HTTP=403 calls=1 retry=false")
+    }
+
+    @Test fun editingTheDraftDoesNotAuthorizeRetryToSendIt() {
+        val calls=CopyOnWriteArrayList<String>()
+        show(search={ text ->
+            calls.add(text)
+            if(text=="submitted fixture") throw UnknownHostException("Fixture network unavailable")
+            listOf(Hit("FixtureOL04","Explicitly submitted result"))
+        })
+        query("submitted fixture")
+        waitForResponse()
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        var previousAction: (() -> Unit)? = null
+        ui.runOnIdle { previousAction=checkNotNull(desk.retry) }
+        ui.onNode(hasText(field) and hasSetTextAction()).performTextReplacement("unsent draft")
+        // A bound click may already be queued before the edited TextField recomposes.
+        ui.runOnIdle { checkNotNull(previousAction).invoke() }
+        ui.waitUntil(10000) { !desk.busy }
+        assertEquals("Retry must never submit text only edited in the field",listOf("submitted fixture"),calls.toList())
+        ui.onNodeWithText(retry).assertDoesNotExist()
+        ui.onNode(hasText(field) and hasSetTextAction()).assertTextContains("unsent draft")
+
+        click(start)
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Explicitly submitted result").fetchSemanticsNodes().size==1 }
+        assertEquals(listOf("submitted fixture","unsent draft"),calls.toList())
+        Log.i("OLT-F1Search","editedDraftHiddenRetry=true staleActionNoCall=true explicitSubmitCalls=2")
     }
 
     @Test fun networkFailureKeepsExplicitRetry() {
