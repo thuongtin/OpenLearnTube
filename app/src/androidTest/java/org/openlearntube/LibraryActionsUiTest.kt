@@ -348,9 +348,23 @@ class LibraryActionsUiTest {
     }
     @Test fun coldFinal(){
         val s=resume("allDeleted");library()
-        locate(hasText("Fixture history after clear · 2s"));ui.onNodeWithText("Fixture history after clear · 2s").assertExists()
-        locate(hasText("Gói đã tải"));until{ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().isNotEmpty()}
-        locate(hasText("Học gói"));ui.onNodeWithText("Học gói").assertIsEnabled()
+        val history = hasText("Fixture history after clear · 2s")
+        locate(history)
+        ui.onNode(history).assertIsDisplayed()
+
+        // Validation starts only for viewport rows. On a compact screen the heading
+        // can be visible while the actual pack row is still outside the viewport.
+        val open = hasTestTag("offline-pack-open-audio-" + Sample.read(ctx).id)
+        locate(open)
+        val packAction = ui.onNode(open)
+        packAction.performScrollTo().assertIsDisplayed()
+        Log.i("OLT-Library", "coldFinalPackActionInViewport=true")
+        until {
+            ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size == 1 &&
+                ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size == 1
+        }
+        packAction.assertIsEnabled().assertIsDisplayed()
+        Log.i("OLT-Library", "coldFinalPackReady=true")
         ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
         ui.onNodeWithText("0 thẻ đến hạn · 0 lượt ôn · 0 thẻ mới").assertExists()
         checkpoint("coldFinal",s)
