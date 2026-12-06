@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F3, kiểm giữ nghĩa khi nút mở rộng cụm bị cuộn khuất:** [Đối chứng AVD trước và sau](docs/evidence/f3-lookup-touch-viewport.md). Bài test tìm lại vùng chạm trước khi dispatch, vẫn chạm thật một lần và kiểm thẻ đã lưu. Không đổi mã app hoặc thay nghiệm thu Pad/người học.
+
 **Bản tích hợp để kiểm thử `08ce233`:** [APK, checksum, build sạch và các gate còn mở](docs/evidence/integrated-main-08ce233.md). PR #86 đã merge sau 13/13 job Android và Devin. Bằng chứng live và offline được đối chiếu với APK mới theo nội dung gói; chưa thay các phép Pad hoặc nghiên cứu 5 người.
 
 **Snapshot lịch sử PR #84:** [APK CI, phép 5/5 trên AOSP và F-Droid unsigned](docs/evidence/pr84-integrated-candidate.md). Đo p95 224,642 ms tới callback frame, không thay đo máy thật. CI 13/13 sau lần chạy lại riêng job phụ đề; giữ kết quả fail lần đầu trong biên bản.
