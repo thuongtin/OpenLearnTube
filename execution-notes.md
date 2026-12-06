@@ -4,6 +4,8 @@
 
 **F1, liên kết media không còn dùng được:** [Cập nhật biên bản lỗi media](docs/evidence/f1-player-errors.md) về thao tác chủ động lấy link mới sau 404/410. Ca 410 kéo dài trên AVD: link cũ vẫn lỗi sau thử lại; lấy link mới đúng ID thực hiện một resolve bổ sung, hình/tiếng trở lại tại 3.204 ms từ mốc 3.200 ms, thẻ và lịch ôn không đổi. Chưa đo YouTube live hoặc Pad.
 
+**F2, hai lượt nạp chồng nhau:** trên AVD API 36 với HTTPS loopback, hai lượt bắt đầu trước khi phản hồi 429 đầu tiên được trả. Trước sửa máy chủ nhận 2 GET, sau sửa chỉ nhận 1 GET; cả hai lượt đều báo giới hạn và gói tải vẫn không dùng EN chưa lấy được. Sáu ca phụ đề đạt, gồm bản đã lưu đúng nguồn. Ca rollback trên AVD riêng trả lại 2 GET. Không gọi YouTube; chưa thay bằng chứng phụ đề YouTube live hoặc kiểm trên Pad.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.
