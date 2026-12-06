@@ -8,7 +8,7 @@
 
 **Android 7 không GMS:** [đối chứng CI API 24](docs/evidence/g5-minimum-api-aosp.md) đạt 57/57 trên cả AOSP mặc định và Google APIs với cùng cặp APK. Không thay nghiệm thu Pad.
 
-**TalkBack với APK CI `0e68dcb`:** [Chọn nghĩa bằng cử chỉ](docs/evidence/g5-talkback-sense-0e68dcb.md) đạt ở chữ 100%; ở chữ 200%, đường vuốt đã thử bỏ qua nghĩa thứ hai. Chưa đo trên Pad.
+**TalkBack với APK CI `0e68dcb`:** [Chọn nghĩa bằng cử chỉ](docs/evidence/g5-talkback-sense-0e68dcb.md) đạt ở chữ 100% và 200% khi dùng cuộn hai ngón tay, chạm khám phá ở 200%; đường chỉ vuốt ngang vẫn bỏ qua nghĩa thứ hai trong lượt đã kiểm. Chưa đo trên Pad.
 
 **F3/G5, nhận biết nghĩa đang chọn:** [Đối chứng trước/sau](docs/evidence/f3-meaning-selection-a11y.md) cho thấy chỉ nút của nghĩa đang dùng mang trạng thái chọn cho trợ năng; nhập nghĩa riêng bỏ trạng thái này. Trên AVD ngoại tuyến, đã xác nhận ở cả Compose và node accessibility Android; chưa thay phiên TalkBack trên Pad.
 
