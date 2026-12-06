@@ -132,6 +132,15 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
     private fun track(j:JSONObject) = Track(j.getString("lang"),j.getBoolean("auto"),j.getJSONArray("lines").let { a ->
         (0 until a.length()).map { a.getJSONArray(it).let { v -> Line(v.getLong(0),v.getLong(1),v.getString(2)) } }
     })
+    // Caption validity is independent of the stored hashes for the media files.
+    private fun requireStudyTrack(t:Track,language:String):Track {
+        check(t.language==language && t.lines.isNotEmpty() && t.lines.withIndex().all { (i,cue) ->
+            cue.start>=0 && cue.end>cue.start && cue.text.isNotBlank() &&
+                (i==0 || cue.start>=t.lines[i-1].start)
+        }) { "Gói có phụ đề học không hợp lệ." }
+        return t
+    }
+
     private fun tracks(file:File):Set<String> {
         val x=MediaExtractor()
         return try { x.setDataSource(file.path); (0 until x.trackCount).mapNotNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.substringBefore('/') }.toSet() }
@@ -139,7 +148,8 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
     }
     suspend fun download(v:Video,kind:String,includeVi:Boolean,report:suspend (Transfer)->Unit):OfflinePack = withContext(Dispatchers.IO) { lock.withLock {
         require(kind in setOf("audio","video"))
-        require(!v.en?.lines.isNullOrEmpty()) { "Thiếu lời EN để học ngoại tuyến." }
+        val en=requireStudyTrack(requireNotNull(v.en) { "Thiếu lời EN để học ngoại tuyến." },"en")
+        val vi=if(includeVi) v.vi?.let { requireStudyTrack(it,"vi") } else null
         val uuid=UUID.randomUUID().toString()
         val stage=File(root,"$uuid.part").apply { check(mkdir()) }
         val final=File(root,uuid)
@@ -148,8 +158,8 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             val files=linkedMapOf<String,String>()
             if(kind=="video") files["video"]=requireNotNull(v.video) { "Không có video." }
             if(kind=="audio" || v.split) files["audio"]=requireNotNull(v.audio) { "Không có luồng âm thanh." }
-            val manifest=JSONObject().put("en",track(v.en!!)).put("split",kind=="video" && v.split)
-            if(includeVi && v.vi!=null) manifest.put("vi",track(v.vi))
+            val manifest=JSONObject().put("en",track(en)).put("split",kind=="video" && v.split)
+            if(vi!=null) manifest.put("vi",track(vi))
             var finished=0L
             files.entries.forEachIndexed { index, (name,url) ->
                 val f=File(stage,name)
@@ -211,6 +221,8 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
 
     fun open(p:OfflinePack):Video {
         val dir=File(root,p.directory); val j=JSONObject(File(dir,"lesson.json").readText())
+        val en=requireStudyTrack(track(j.getJSONObject("en")),"en")
+        val vi=if(j.has("vi"))requireStudyTrack(track(j.getJSONObject("vi")),"vi") else null
         fun uri(key:String):String? {
             if(!j.has(key)) return null
             val f=File(dir,key)
@@ -219,9 +231,9 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             check(digest(f)==j.getString(key)) { "Gói hỏng: $key." }
             return Uri.fromFile(f).toString()
         }
-        val v=uri("video"); val a=uri("audio"); val split=j.getBoolean("split"); val en=track(j.getJSONObject("en"))
-        check(en.language=="en" && en.lines.isNotEmpty() && (p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null)))
-        return Video(p.source,p.title,v,a,split,en,j.optJSONObject("vi")?.let(::track))
+        val v=uri("video"); val a=uri("audio"); val split=j.getBoolean("split")
+        check(p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null))
+        return Video(p.source,p.title,v,a,split,en,vi)
     }
     suspend fun remove(p:OfflinePack)=withContext(Dispatchers.IO) { lock.withLock { if(dao.forget(p.source,p.kind,p.directory)==1) File(root,p.directory).deleteRecursively() } }
     suspend fun cleanup()=withContext(Dispatchers.IO) { lock.withLock { val known=dao.directories().toSet()
