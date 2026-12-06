@@ -8,7 +8,7 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /** Evidence from an already resolved MediaSource; a stream URL is not the video catalog entry. */
-internal data class PlayerProblem(val message:String,val canRetry:Boolean=true)
+internal data class PlayerProblem(val message:String,val canRetry:Boolean=true,val canRefreshLink:Boolean=false)
 
 internal fun playerProblem(ctx:Context,video:Video,error:PlaybackException):PlayerProblem {
     val causes=generateSequence<Throwable>(error){it.cause}.toList()
@@ -19,7 +19,8 @@ internal fun playerProblem(ctx:Context,video:Video,error:PlaybackException):Play
             PlayerProblem("Không đọc được media cục bộ. Kiểm tra lại tệp trong bài.")
         http==429 -> PlayerProblem("Nguồn media giới hạn lượt phát (HTTP 429). Hãy quay lại sau.",false)
         http==401 || http==403 -> PlayerProblem("Nguồn media từ chối truy cập (HTTP $http).",false)
-        http==404 || http==410 -> PlayerProblem("Liên kết media không còn khả dụng (HTTP $http).")
+        http==404 || http==410 -> PlayerProblem("Liên kết media không còn khả dụng (HTTP $http).",
+            canRefreshLink=video.id!=Sample.id && (video.video ?: video.audio)?.startsWith("https://")==true)
         http!=null -> PlayerProblem("Nguồn media trả về lỗi HTTP $http.")
         error.errorCode==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || causes.any{it is SocketTimeoutException} ->
             PlayerProblem("Hết thời gian chờ phản hồi từ nguồn media.")

@@ -118,6 +118,13 @@ if [[ "$mode" == player-errors ]]; then
       "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/player-$1.txt"
     grep -Eq '^OK \(1 test\)' "$tmp/player-$1.txt"
   }
+  if [[ "${OLT_F1_REFRESH_ONLY:-0}" == 1 ]]; then
+    player_phase refreshExpiredLink
+    a logcat -d -s 'OLT-F1:I' '*:S'
+    exit 0
+  fi
+  player_phase refreshExpiredLink
+  a shell am force-stop --user 0 "$pkg"
   player_phase originFailures
   airplane=1; a shell cmd connectivity airplane-mode enable
   a shell am force-stop --user 0 "$pkg"

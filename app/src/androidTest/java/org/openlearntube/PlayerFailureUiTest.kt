@@ -3,6 +3,7 @@ package org.openlearntube
 import android.net.ConnectivityManager
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.Player
@@ -52,6 +53,7 @@ class PlayerFailureUiTest {
         val expected=label
         until{present(expected)};ui.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
         assertEquals(canRetry,present(retry))
+        if(!canRetry) assertFalse("A source denial must not offer a fresh link",present("Lấy liên kết phát mới"))
         log("label=$expected retry=$canRetry")
     }
 
@@ -171,6 +173,68 @@ class PlayerFailureUiTest {
         log("localRetry samePack=true firstPlayingMs=$first positionMs="+ui.runOnIdle{Playback.running.value!!.engine.currentPosition})
 
     }
+    @Test fun refreshExpiredLink(){
+        val id="fixture_dd1"
+        val refresh="Lấy liên kết phát mới"
+        Origin().use { expired ->
+            Origin().use { healthy ->
+                expired.mode=410
+                val resolves=AtomicInteger()
+                val requested=java.util.concurrent.CopyOnWriteArrayList<String>()
+                lateinit var desk:Desk
+                val cardId=runBlocking { dao.save(Card(source=id,title="Fixture lesson",start=start,end=6000,
+                    sentence="A ticket.",lo=2,hi=8,gloss="Vé.",createdDay=today())) }
+                try {
+                    val card=runBlocking{dao.card(cardId)}
+                    val schedule=runBlocking{dao.schedule(cardId)}
+                    ui.runOnUiThread {
+                        desk=Desk(ui.activity.application,resolveSource={ key ->
+                            requested+=key
+                            val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
+                            Sample.read(ctx).copy(id=key,video=url,audio=null)
+                        }){ _,_->emptyList() }
+                        ui.activity.setContent{App(desk)}
+                        desk.open(id,start)
+                    }
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    val initial=expired.requests.get()
+                    assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
+                    assertTrue(initial>0)
+                    click(retry)
+                    until{expired.requests.get()>initial}
+                    expect("Liên kết media không còn khả dụng (HTTP 410).",true)
+                    val afterRetry=expired.requests.get()
+                    assertEquals(1,resolves.get());assertEquals(0,healthy.requests.get())
+                    log("expired persistent=true staleGets=$afterRetry resolvesBeforeRefresh=1")
+                    assertTrue("Persistent 410 must offer an explicit fresh link",present(refresh))
+                    val engine=ui.runOnIdle{Playback.running.value!!.engine}
+                    val first=AtomicLong(-1)
+                    val listener=object:Player.Listener {
+                        override fun onIsPlayingChanged(isPlaying:Boolean) {
+                            if(isPlaying)first.compareAndSet(-1,engine.currentPosition)
+                        }
+                    }
+                    ui.runOnIdle{engine.addListener(listener)}
+                    try {
+                        click(refresh)
+                        until{first.get()>=0}
+                        until{ui.runOnIdle{
+                            engine.isPlaying && engine.currentPosition>first.get() && engine.currentMediaItem?.mediaId==id &&
+                                listOf(C.TRACK_TYPE_AUDIO,C.TRACK_TYPE_VIDEO).all{t->engine.currentTracks.groups.any{it.type==t && it.isSelected}}
+                        }}
+                    } finally { ui.runOnIdle{engine.removeListener(listener)} }
+                    assertTrue("First playing position ${first.get()}",first.get() in start-100..start+500)
+                    assertEquals(listOf(id,id),requested.toList());assertEquals(2,resolves.get())
+                    assertEquals(afterRetry,expired.requests.get());assertTrue(healthy.requests.get()>0)
+                    assertEquals(card,runBlocking{dao.card(cardId)});assertEquals(schedule,runBlocking{dao.schedule(cardId)})
+                    assertEquals(1,runBlocking{dao.history().first().count{it.id==id}})
+                    log("freshLink additionalResolve=1 sameLesson=true oldGetsUnchanged=true firstPlayingMs=${first.get()} tracks=audio,video cardAndScheduleEqual=true")
+                    expired.healthy();healthy.healthy()
+                } finally { runBlocking { dao.delete(cardId) } }
+            }
+        }
+    }
+
     @Test fun offline(){
         assertEquals(1,Settings.Global.getInt(ctx.contentResolver,"airplane_mode_on"))
         until{cm.activeNetwork==null};sample()
