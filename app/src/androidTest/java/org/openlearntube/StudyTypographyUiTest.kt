@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -60,6 +61,27 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
     private val automation=instrumentation.uiAutomation
     private val testPackage=instrumentation.context.packageName
     private var observedActivity:MainActivity?=null
+
+    private fun externalRootCategory(packageName:String?):String {
+        // This probe is only for the disposable UI-test guest. Never emit
+        // external package identities, node text, content descriptions or screenshots.
+        val ime=runCatching {
+            Settings.Secure.getString(instrumentation.targetContext.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.substringBefore('/')
+        }.getOrNull()
+        return when {
+            packageName==null -> "unknown-owner"
+            packageName==testPackage -> "test-runner"
+            packageName==ime -> "ime"
+            packageName=="android" -> "framework"
+            packageName=="com.android.systemui" -> "system-ui"
+            packageName=="com.google.android.apps.messaging" -> "google-messages"
+            packageName in setOf("com.android.launcher","com.android.launcher2","com.android.launcher3",
+                "com.google.android.launcher","com.google.android.googlequicksearchbox",
+                "com.google.android.apps.nexuslauncher") -> "launcher"
+            else -> "other"
+        }
+    }
 
     fun observeActivityWindow(activity:MainActivity) {
         observedActivity=activity
@@ -118,8 +140,9 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
         var testPolls=0
         var otherPolls=0
         var missingPolls=0
+        var lastForeignPackage:String?=null
         val node=await("enabled action $label",{
-            evidence+" [polls(target=$targetPolls,test=$testPolls,other=$otherPolls,none=$missingPolls) ${activityEvidence()}]"
+            evidence+" [polls(target=$targetPolls,test=$testPolls,other=$otherPolls,none=$missingPolls) ${activityEvidence()} lastForeign=${externalRootCategory(lastForeignPackage)}]"
         }){
             val root=activeRoot()
             val rootPackage=root?.packageName?.toString()
@@ -132,6 +155,7 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
                 rootPackage!=appPackage -> {
                     // Track the test runner separately without exposing any other owner or node.
                     if(rootPackage==testPackage) testPolls++ else otherPolls++
+                    lastForeignPackage=rootPackage
                     evidence=" [root=other]"
                     null
                 }
