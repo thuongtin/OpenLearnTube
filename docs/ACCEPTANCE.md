@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Snapshot `a9c9467`:** [APK CI, build sạch, HTTPS và YouTube](evidence/candidate-a9c9467.md). Đúng APK CI trên AOSP API 36 đạt 5/5 pha ngoại tuyến, có đối chứng mạng, 0 packet từ UID app khi học hai gói qua mở lạnh và p95 238,954 ms trên 30 lượt. Tìm và phát TED có track hình/tiếng. Một ca YouTube live qua Android Share đi hết: phụ đề EN/VI, nghe một câu, tra và lưu, chấm SM-2, quay lại đúng câu. Chưa thay máy thật, đo loa hoặc nghiên cứu 5 người.
+
 **Snapshot tích hợp `51cf804`:** [APK, checksum, build sạch và gói offline](evidence/integrated-main-51cf804.md). Đúng APK CI đạt 5/5 pha trên AOSP API 36 không GMS, 0 packet đi từ UID app khi học ngoại tuyến dù mạng bật, p95 AVD 221,373 ms qua 30 lượt tra. TalkBack ở chữ 200% chọn được nghĩa thay thế; chưa thay nghiệm thu Pad và nghiên cứu 5 người.
 
 **G4, đầu ra số từ gói tải thật qua fixture HTTPS trên APK `51cf804`:** [Đối chiếu hai gói](evidence/g4-https-digital-51cf804.md) khớp byte nguồn. Gói video có 96 mốc trình chiếu và tín hiệu tiếng đúng mẫu; gói audio có tín hiệu đúng mẫu và không có frame video. Sau mở lạnh ở chế độ máy bay, học được từ cả hai gói, quiz không đổi lịch ôn. Chưa đo loa hoặc Pad.
