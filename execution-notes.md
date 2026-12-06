@@ -1,5 +1,13 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F3, IPA và nguồn theo nghĩa được chọn:** [Đối chứng trước/sau](docs/evidence/f3-selected-sense-metadata.md) bằng từ điển đóng gói trên AVD API 36 ngoại tuyến: đổi nghĩa đổi metadata, nhập nghĩa riêng không nhận nguồn nhầm, thẻ giữ đúng ngữ cảnh. Không thay phép trên Pad hoặc nghiên cứu.
+
+**F1/F2/F3/F4, đúng APK CI tích hợp:** [Luồng học TED trực tiếp](docs/evidence/f3cc8a1-exact-live-study.md) nhận EN/VI, nghe một lần, tra và lưu một thẻ, chấm Nhớ rồi về đúng mốc 13.960 ms trên AOSP API 36.
+
+**F3, lưu khi bàn phím còn mở:** [Một lần chạm trên đúng APK CI](docs/evidence/f3cc8a1-save-with-ime.md) trên AOSP API 36 ngoại tuyến; sau mở lạnh còn đúng một thẻ cùng nghĩa và câu gốc. Không suy sang thao tác lúc bố cục đang đổi hoặc máy thật.
+
+**G5, log bản F-Droid tích hợp:** [Tra, lưu và ôn ngoại tuyến qua mở lạnh](docs/evidence/g5-fdroid-f3cc8a1-offline-privacy.md): 841 bản ghi đúng UID, đối chứng ở cả hai tiến trình, không khớp 7 dấu hiệu nội dung học. Kết quả chỉ áp dụng cho phiên AOSP API 36 này.
+
 **G2, đầu vào đo 30 từ:** [Tiền kiểm 30/30 hàng nghĩa trên AVD ngoại tuyến](docs/evidence/g2-field-stimulus-preflight.md). Bản thử chỉ thay nội dung mẫu và đóng gói riêng, chưa đo Pad. Lượt TED riêng phát được nhưng không nạp EN, không thử lại. Không thay ngưỡng p95 hoặc phép nghe loa.
 
 **Tiền kiểm cập nhật QA cùng chữ ký:** [Giữ dữ liệu và mở hai gói sau cập nhật](docs/evidence/qa-same-signer-upgrade-107fd562.md). AVD API 36 giữ nguyên 8 bảng Room và 4 SHA-256 tệp gói; cả gói âm thanh lẫn gói video tiến playhead khi mất mạng. Không cài, cập nhật hoặc thay dữ liệu trên Pad; vẫn cần nghiệm thu máy thật và nghiên cứu 5 người.

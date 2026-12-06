@@ -1,5 +1,13 @@
 # Nghiệm thu OpenLearnTube Android
 
+**F3, IPA và nguồn theo nghĩa được chọn:** [Đối chứng trước/sau](evidence/f3-selected-sense-metadata.md) bằng từ điển đóng gói trên AVD API 36 ngoại tuyến: đổi nghĩa đổi metadata, nhập nghĩa riêng không nhận nguồn nhầm, thẻ giữ đúng ngữ cảnh. Không thay phép trên Pad hoặc nghiên cứu.
+
+**F1/F2/F3/F4, đúng APK CI tích hợp:** [Luồng học TED trực tiếp](evidence/f3cc8a1-exact-live-study.md) nhận EN/VI, nghe một lần, tra và lưu một thẻ, chấm Nhớ rồi về đúng mốc 13.960 ms trên AOSP API 36.
+
+**F3, lưu khi bàn phím còn mở:** [Một lần chạm trên đúng APK CI](evidence/f3cc8a1-save-with-ime.md) trên AOSP API 36 ngoại tuyến; sau mở lạnh còn đúng một thẻ cùng nghĩa và câu gốc. Không suy sang thao tác lúc bố cục đang đổi hoặc máy thật.
+
+**G5, log bản F-Droid tích hợp:** [Tra, lưu và ôn ngoại tuyến qua mở lạnh](evidence/g5-fdroid-f3cc8a1-offline-privacy.md): 841 bản ghi đúng UID, đối chứng ở cả hai tiến trình, không khớp 7 dấu hiệu nội dung học. Kết quả chỉ áp dụng cho phiên AOSP API 36 này.
+
 **Bản tích hợp để kiểm thử `f3cc8a1`:** [APK, build sạch, kiểm hai gói ngoại tuyến và các gate còn mở](evidence/integrated-main-f3cc8a1.md). Alpha, chưa phát hành. Bổ sung một lượt tìm và phát YouTube live trên đúng APK của snapshot, cùng ca cập nhật QA tại chỗ với dữ liệu giả; cả hai trên AVD.
 
 **Bản tích hợp để kiểm thử `08ce233`:** [APK, checksum, build sạch và các gate còn mở](evidence/integrated-main-08ce233.md). PR #86 đã merge sau 13/13 job Android và Devin. Bằng chứng live và offline được đối chiếu với APK mới theo nội dung gói; chưa thay các phép Pad hoặc nghiên cứu 5 người.
