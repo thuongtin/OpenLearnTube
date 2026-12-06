@@ -14,9 +14,16 @@ pkg=org.openlearntube.android; engine=lab.openlearn.voice
 [[ -z "$(a shell pm list packages --user 0 "$pkg")" && -z "$(a shell pm list packages --user 0 "$engine")" ]]
 [[ "$(a shell settings get global airplane_mode_on | tr -d '\r')" == 0 ]]
 old=$(a shell settings --user 0 get secure tts_default_synth | tr -d '\r')
-tmp=$(mktemp -d); changed=0; airplane=0
+tmp=$(mktemp -d); changed=0; airplane=0; stage=setup
 cleanup(){
+  local rc=$?
+  trap - EXIT
   if guard; then
+    if ((rc != 0)); then
+      printf 'Voice fixture failed: stage=%s exit=%s\n' "$stage" "$rc" >&2
+      # Owned AVD and controlled tags only: never emit utterances or learner content.
+      a logcat -d -s 'OLT-F3-Voice:I' 'OLT-F3:I' '*:S' >&2 || true
+    fi
     if [[ $changed == 1 ]]; then
       if [[ "$old" == null ]]; then a shell settings --user 0 delete secure tts_default_synth
       else a shell settings --user 0 put secure tts_default_synth "$old"; fi
@@ -24,6 +31,7 @@ cleanup(){
     if [[ $airplane == 1 ]]; then a shell cmd connectivity airplane-mode disable; fi
   fi
   python3 -c 'import shutil,sys;shutil.rmtree(sys.argv[1])' "$tmp"
+  exit "$rc"
 }
 trap cleanup EXIT
 git archive HEAD | tar -xf - -C "$tmp"
@@ -38,7 +46,9 @@ a shell run-as "$engine" mkdir -p files
 changed=1; a shell settings --user 0 put secure tts_default_synth "$engine"
 airplane=1; a shell cmd connectivity airplane-mode enable
 for mode in none network local dismiss; do
+  stage=$mode
   guard
+  printf 'Voice fixture stage: %s\n' "$stage"
   catalog=$mode; if [[ "$mode" == dismiss ]]; then catalog=local; fi
   printf '%s\n' "$catalog" | a shell -T "run-as $engine sh -c 'cat > files/mode'"
   if [[ "$catalog" == local ]]; then a shell run-as "$engine" touch files/initializing; fi
@@ -47,6 +57,7 @@ for mode in none network local dismiss; do
     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/$mode.junit"
   grep -Eq '^OK \(1 test\)' "$tmp/$mode.junit"
 done
+stage=receipt-check
 # Only aggregate fixture signals, never utterances. The device and both packages started fresh.
 a logcat -d -s OLT-F3-Voice:I OLT-F3:I >"$tmp/receipts"
 for mode in none network local; do grep -F "catalog=$mode" "$tmp/receipts" >/dev/null; done
@@ -57,6 +68,7 @@ for mode in none network local dismiss; do
   grep -F "mode=$mode firstMeaningVisibleBeforeSelection=true" "$tmp/receipts"
 done
 grep -F 'mode=dismiss controlWhileCatalogPending=true' "$tmp/receipts"
+stage=outside
 # A real touch outside the dialog must not discard a draft before explicit Save.
 guard
 a shell am instrument -w -e outsideLookup 1 -e class org.openlearntube.LookupOutsideTest \
