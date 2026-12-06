@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Snapshot PR #60, khớp main `ae6ad0c`:** [APK CI, checksum và biên bản](docs/evidence/release-snapshot-ae6ad0c.md). 13/13 job Android và Devin thực hiện review trên PR #60. Trên đúng APK CI với AOSP API 36, 5/5 pha: tải hai gói qua UI, học ngoại tuyến và không có gói tin đi khi học bằng file cục bộ với mạng bật. 30 lượt tra tới frame, p95 244,764 ms. Không thay nghiệm thu Pad, phụ đề YouTube live hoặc nghiên cứu người học.
+
 **Snapshot PR #58, khớp main `e11a34b`:** [APK CI và biên bản](docs/evidence/release-snapshot-e11a34b.md). 13/13 job Android, Devin không finding. Đúng APK CI trên AVD AOSP API 36, 320 × 480 dp: 5/5 pha, 30 lượt tra p95 194,859 ms, 0 gói tin đi khi học ngoại tuyến với mạng bật. Chưa kết luận nguyên nhân hai lỗi mở gói cũ và chưa thay bằng chứng Pad, phụ đề live hay nghiên cứu người học.
 
 **G4 đang điều tra:** [Draft CI #61](docs/evidence/release-snapshot-e11a34b.md#hồi-quy-sau-snapshot) xác nhận nút gói hiện rõ nhưng chưa bật dù đã có lượt đọc manifest và media, kiểm độc lập báo hợp lệ. Không coi lỗi mở gói là đã sửa. Cùng biên bản ghi build F-Droid unsigned hiện tại và kết quả hồi quy tra cụm ở PR #60.

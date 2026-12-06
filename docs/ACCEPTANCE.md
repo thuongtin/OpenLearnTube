@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Snapshot 06/12/2026, ae6ad0c:** [APK CI khớp cây mã main và 5/5 pha](evidence/release-snapshot-ae6ad0c.md) trên AOSP API 36: tải gói audio và video có tiếng qua UI từ fixture HTTPS, mở lạnh học ngoại tuyến, xác minh quiz không đổi lịch, rồi đo 30 lượt tra tới frame (p95 244,764 ms). Phép này không thay Pad, phụ đề YouTube live hoặc nghiên cứu 5 người.
+
 **Snapshot 06/12/2026, e11a34b:** [APK CI khớp cây mã main](evidence/release-snapshot-e11a34b.md) đạt 5/5 pha trên AVD AOSP API 36 ở 320 × 480 dp, gồm tải cả hai gói qua UI, học sau mở lạnh và 30 lượt tra tới frame (p95 194,859 ms). Phép đã kiểm là trên AVD, không thay Pad, phụ đề YouTube live hoặc nghiên cứu 5 người.
 
 **Snapshot 985c9b8:** [đúng APK CI](evidence/release-snapshot-985c9b8.md) tải đủ hai gói fixture qua UI; ca mở gói sau mở lạnh ở chế độ máy bay có một fail và một pass với cùng cặp APK. [Bản f12e8bc](evidence/release-snapshot-f12e8bc.md) từng đạt 5/5 pha ở AOSP; kết quả đó không thay cho bản mới. Không thay đánh giá Pad và YouTube live.
