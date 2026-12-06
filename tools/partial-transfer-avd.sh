@@ -30,7 +30,7 @@ cleanup(){
   if guard; then
     if [[ "$trace_readiness" == 1 ]]; then
       printf 'G4 readiness trace (lab APK, process-loss runner exit %s):\n' "$code"
-      a logcat -d -t 1200 -s 'OLT-PackReady:I' '*:S' || true
+      a logcat -d -s 'OLT-PackReady:I' '*:S' | tail -n 180 || true
     fi
     if [[ $mounted == 1 ]]; then
       a shell am force-stop --user 0 "$pkg"
@@ -272,8 +272,13 @@ if [[ "$mode" == process-loss ]]; then
   phase recoverAfterProcessLoss recoverProcessLoss
   [[ -z "$(stage_bytes)" ]]
   airplane=1; a shell cmd connectivity airplane-mode enable
-  a shell am force-stop --user 0 "$pkg"
-  phase recoveredAudioOffline offline
+  offline_passes=1
+  if [[ "$trace_readiness" == 1 ]]; then offline_passes=3; fi
+  for ((attempt=1;attempt<=offline_passes;attempt++)); do
+    a shell am force-stop --user 0 "$pkg"
+    printf 'G4 cold offline attempt %s/%s (readiness trace %s)\n' "$attempt" "$offline_passes" "$trace_readiness"
+    phase recoveredAudioOffline offline
+  done
   a logcat -d -s OLT-G4:I | grep -F "run=$run "
   exit 0
 fi
