@@ -37,7 +37,7 @@ class LibraryActionsUiTest {
     }
     private val ui by lazy { createAndroidComposeRule<MainActivity>() }
     @get:Rule val harness = TestRule { base, description ->
-        if (description.methodName in setOf("clearHistory", "deleteOne")) base else ui.apply(base, description)
+        if (description.methodName in setOf("clearHistory", "deleteOne", "clearNotebook")) base else ui.apply(base, description)
     }
     private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val room get()=StudyDb.get(ctx)
@@ -146,7 +146,7 @@ class LibraryActionsUiTest {
             val dialogWindow = native.visible(HISTORY, otherThan = history.window).windowId
             native.click("Xóa", window = dialogWindow)
             native.waitFor("history rows cleared and all other rows and packs unchanged") { snapshot() == expected }
-            native.assertHistoryDisabled(history)
+            native.assertDisabled("Xóa lịch sử", history)
             checkpoint("historyCleared", expected)
         }
     }
@@ -199,8 +199,11 @@ class LibraryActionsUiTest {
             }
         }
 
-        fun visible(label: String, otherThan: Int? = null, window: Int? = null, substring: Boolean = false): AccessibilityNodeInfo =
-            find(label) { nodes(label, window, otherThan, substring).singleOrNull() }
+        fun visible(label: String, otherThan: Int? = null, window: Int? = null, substring: Boolean = false,
+                    scroll: Boolean = false): AccessibilityNodeInfo {
+            fun current() = nodes(label, window, otherThan, substring).singleOrNull()
+            return if (scroll) scrollTo(label, ::current) else find(label, ::current)
+        }
 
         data class ActionTarget(val window: Int, val ancestorDepth: Int, val className: String)
 
@@ -221,36 +224,43 @@ class LibraryActionsUiTest {
         private fun appRoot(): AccessibilityNodeInfo? = root()?.takeIf { it.packageName?.toString() == appPackage }
 
         private fun <T : Any> scrollTo(label: String, query: () -> T?): T {
-            repeat(8) {
-                query()?.let { return it }
-                val scroller = appRoot()?.let { root -> descendants(root).filter { n ->
-                    n.isVisibleToUser && n.isScrollable &&
-                        n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD }
-                }.singleOrNull() } ?: return find(label, query)
-                if (!scroller.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return find(label, query)
-                SystemClock.sleep(420)
+            // A dismissed dialog can leave the target on either side of the viewport.
+            for (direction in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                for (step in 1..8) {
+                    query()?.let { return it }
+                    val scroller = appRoot()?.let { root -> descendants(root).filter { n ->
+                        n.isVisibleToUser && n.isScrollable && n.actionList.any { it.id == direction }
+                    }.singleOrNull() } ?: break
+                    if (!scroller.performAction(direction)) break
+                    SystemClock.sleep(420)
+                }
             }
             return find(label, query)
         }
 
-        fun filterNotebook(value: String) {
-            fun editor() = appRoot()?.let { root -> descendants(root).filter {
+        fun filterNotebook(value: String, window: Int? = null) {
+            fun editor() = appRoot()?.takeIf { window==null || it.windowId==window }?.let { root -> descendants(root).filter {
                 it.isVisibleToUser && it.isEditable &&
                     it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
             }.singleOrNull() }
-            val field = scrollTo("notebook filter") { editor() }
+            scrollTo("notebook filter", ::editor)
             val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-            assertTrue("Android rejected notebook filter", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
+            // A lazy item may be recreated after a scroll. Reacquire on rejection only.
+            find("notebook filter accepted $value") {
+                editor()?.let { field ->
+                    if (field.text?.toString() == value || field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) Unit else null
+                }
+            }
             find("notebook filter set to $value") { editor()?.takeIf { it.text?.toString() == value } }
         }
 
-        fun assertHistoryDisabled(before: ActionTarget) {
-            find("history action disabled after the database changes") {
-                nodes("Xóa lịch sử", before.window).mapNotNull { target ->
-                    generateSequence(target) { it.parent }.drop(before.ancestorDepth).firstOrNull()
-                }.filter { it.className.toString() == before.className && !it.isEnabled }
-                    .distinct().singleOrNull()
-            }
+        fun assertDisabled(label: String, before: ActionTarget, scroll: Boolean = false) {
+            fun disabled() = nodes(label, before.window).mapNotNull { target ->
+                generateSequence(target) { it.parent }.drop(before.ancestorDepth).firstOrNull()
+            }.distinct().singleOrNull()
+                ?.takeIf { it.className.toString() == before.className && !it.isEnabled }
+            if (scroll) scrollTo("$label disabled after database changes", ::disabled)
+            else find("$label disabled after database changes", ::disabled)
         }
     }
     @Test fun deleteOne() {
@@ -277,27 +287,28 @@ class LibraryActionsUiTest {
         }
     }
     @Test fun clearNotebook() {
-        val before=resume("oneDeleted");library()
-        filter("concert");action("Sửa");contextLabel(B);answer("Hủy")
-        filter("no-fixture-matches") // Bulk means all, even with no visible matching card.
-        action("Xóa toàn bộ thẻ và lịch ôn");dialogText(BULK);answer("Xóa")
+        val before=resume("oneDeleted")
         val expected=listOf("Card","ReviewState","ReviewEvent").fold(before){s,t->s.transform(t){emptyList()}}
-        until{snapshot()==expected}
-        val clearNotebook = hasText("Xóa toàn bộ thẻ và lịch ôn")
-        // The snapshot can commit before the Room flow is rendered by the next frame.
-        try {
-            until { ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size == 1 }
-        } catch (e:ComposeTimeoutException) {
-            val matching=ui.onAllNodes(clearNotebook).fetchSemanticsNodes()
-            val disabled=ui.onAllNodes(clearNotebook and isNotEnabled()).fetchSemanticsNodes().size
-            val bounds=matching.map { it.boundsInRoot }
-            val mainRoute=ui.onAllNodesWithText("Sổ từ").fetchSemanticsNodes().size
-            val dialog=ui.onAllNodes(isDialog()).fetchSemanticsNodes().size
-            throw AssertionError("clearNotebook postCommit matches=${matching.size} disabled=$disabled " +
-                "bounds=$bounds notebookHeaders=$mainRoute dialogs=$dialog",e)
+        val clearNotebook="Xóa toàn bộ thẻ và lịch ôn"
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val native=NativeLibraryUi(ctx.packageName)
+            val library=native.click("Thư viện")
+            native.filterNotebook("concert",window=library.window)
+            val edit=native.click("Sửa",scroll=true)
+            val editor=native.visible(B,otherThan=edit.window,substring=true).windowId
+            native.visible("At the station · 0:03",window=editor,substring=true)
+            native.click("Hủy",window=editor)
+            assertEquals("Cancelling the edit keeps every row and pack",before,snapshot())
+            native.filterNotebook("no-fixture-matches",window=library.window) // Bulk means all, even with no visible matching card.
+            native.visible("Không tìm thấy thẻ phù hợp.",window=edit.window,scroll=true)
+            val clear=native.click(clearNotebook,window=edit.window,scroll=true)
+            val dialog=native.visible(BULK,otherThan=clear.window).windowId
+            native.click("Xóa",window=dialog)
+            native.waitFor("all study rows cleared and history and packs unchanged") { snapshot()==expected }
+            native.assertDisabled(clearNotebook,clear,scroll=true)
+            Log.i("OLT-Library","nativeClearNotebook emptyFilterResult=true disabled=true")
+            checkpoint("allDeleted",expected)
         }
-        ui.onNode(clearNotebook).assertIsNotEnabled()
-        checkpoint("allDeleted",expected)
     }
     @Test fun coldFinal(){
         val s=resume("allDeleted");library()
