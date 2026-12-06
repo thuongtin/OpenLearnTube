@@ -4,10 +4,15 @@ import android.app.Instrumentation.ActivityMonitor
 import android.content.IntentFilter
 import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.util.Log
+import android.view.View
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.C
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,6 +62,36 @@ class CaptionUiTest {
         until{ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         assertEquals(PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
     }
+    private fun captionGeometry(k:String):String {
+        val window=runCatching {
+            ui.runOnIdle {
+                val activity=ui.activity
+                val decor=activity.window.decorView
+                val visibleFrame=Rect().also(decor::getWindowVisibleDisplayFrame)
+                val insets=ViewCompat.getRootWindowInsets(decor)
+                val ime=WindowInsetsCompat.Type.ime()
+                val playerViews=arrayListOf<View>()
+                decor.findViewsWithText(playerViews,"Trình phát video",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                val players=playerViews.joinToString(","){ view ->
+                    val visible=Rect()
+                    "${view.width}x${view.height}/shown=${view.isShown}/visible=${view.getGlobalVisibleRect(visible)}"
+                }
+                val config=activity.resources.configuration
+                "decorPx=${decor.width}x${decor.height} visiblePx=${visibleFrame.width()}x${visibleFrame.height()} "+
+                    "deviceDp=${config.screenWidthDp}x${config.screenHeightDp} windowFocus=${decor.hasWindowFocus()} "+
+                    "imeVisible=${insets?.isVisible(ime)} imeBottomPx=${insets?.getInsets(ime)?.bottom} playerViews=[$players]"
+            }
+        }.getOrDefault("windowGeometry=unavailable")
+        val semantics=runCatching {
+            fun bounds(matcher:SemanticsMatcher)=ui.onAllNodes(matcher,useUnmergedTree=true)
+                .fetchSemanticsNodes(atLeastOneRootRequired=false).joinToString(",") { it.boundsInWindow.toString() }
+            val heading=bounds(hasText("F2: $k"))
+            val roots=bounds(isRoot())
+            val lists=bounds(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
+            "roots=[$roots] lazyViewports=[$lists] headingUnmerged=[$heading]"
+        }.getOrDefault("semanticsGeometry=unavailable")
+        return "$window $semantics"
+    }
     private fun awaitCaptionStage(k:String,stage:String,condition:()->Boolean) {
         try { until(condition) } catch(timeout:ComposeTimeoutException) {
             // Use only fixed fixture booleans and enum-like states, not titles, URLs or caption text.
@@ -75,7 +110,8 @@ class CaptionUiTest {
                 "targetHeading=${has("F2: $k")} missing=${has(missing)} failed=${has(failed)} "+
                     "loading=${has("Đang nạp lời bài học…")} studyOn=${has("Tắt chế độ Học")}"
             }.getOrDefault("uiState=unavailable")
-            throw AssertionError("Caption fixture $k stage=$stage $state $uiState",timeout)
+            val geometry=captionGeometry(k)
+            throw AssertionError("Caption fixture $k stage=$stage $state $uiState $geometry",timeout)
         }
     }
     private fun open(k:String){
