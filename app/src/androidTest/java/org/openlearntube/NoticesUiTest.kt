@@ -58,4 +58,41 @@ class NoticesUiTest {
             monitors.forEach(instrumentation::removeMonitor)
         }
     }
+    @Test fun dependencyNoticesAreReadableOfflineAndDoNotOpenLinks() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val assets=instrumentation.targetContext.assets
+        val checks=listOf(
+            "Apache-2.0" to "APACHE-2.0.txt",
+            "nanojson" to "NANOJSON-NOTICE.txt",
+            "Rhino: giấy phép" to "RHINO-LICENSE.txt",
+            "Rhino: thông báo" to "RHINO-NOTICE.txt",
+            "Protobuf" to "PROTOBUF-LICENSE.txt",
+            "Android desugaring: giấy phép" to "DESUGAR-LICENSE.txt",
+            "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
+        )
+        val filter=IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") }
+        val monitor=Instrumentation.ActivityMonitor(filter,Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true)
+        fun click(label:String) = ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        instrumentation.addMonitor(monitor)
+        try {
+            click("Quyền riêng tư và giấy phép")
+            ui.onNodeWithText("AndroidX, Media3, OkHttp và nanojson: Apache-2.0.",substring=true).assertExists()
+            click("Đọc giấy phép thư viện offline")
+            for((label,file) in checks) {
+                val expected=assets.open("licenses/dependencies/$file").bufferedReader().use { it.readText() }
+                check(expected.isNotBlank())
+                click("Đọc: $label")
+                ui.onNodeWithTag("dependency-notice").performScrollTo().assertIsDisplayed().assertTextEquals(expected)
+                click("Đóng: $label")
+                ui.onNodeWithTag("dependency-notice").assertDoesNotExist()
+            }
+            click("Ẩn giấy phép thư viện")
+            ui.onNodeWithText("Đọc: Apache-2.0").assertDoesNotExist()
+            ui.runOnIdle { assertEquals(0,monitor.hits) }
+            Log.i("OLT-Notices","dependencyTexts=7 noImplicitExternalIntent=true")
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
 }
