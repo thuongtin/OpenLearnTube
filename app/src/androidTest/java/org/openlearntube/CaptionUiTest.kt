@@ -120,8 +120,36 @@ class CaptionUiTest {
     }
     private fun open(k:String){
         ui.onNodeWithText("Tìm").performClick()
-        ui.onNodeWithText("Từ khóa hoặc liên kết YouTube").performTextReplacement(ids.getValue(k))
-        click("Tìm hoặc mở");awaitCaptionStage(k,"open"){has("F2: $k")}
+        val field=ui.onNodeWithText("Từ khóa hoặc liên kết YouTube")
+        if(k!="vi") {
+            field.performTextReplacement(ids.getValue(k))
+            click("Tìm hoặc mở")
+        } else {
+            fun imeVisible()=ui.runOnIdle {
+                ViewCompat.getRootWindowInsets(ui.activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime())==true
+            }
+            val barrier=File(ctx.cacheDir,"f2-ime-block")
+            val started=File(ctx.cacheDir,"f2-ime-started")
+            started.delete()
+            barrier.writeText("1")
+            try {
+                field.performScrollTo().performTouchInput { click() }
+                ui.waitUntil(5000) { imeVisible() }
+                field.performTextReplacement(ids.getValue(k))
+                click("Tìm hoặc mở")
+                ui.waitUntil(5000) { started.isFile }
+                try { ui.waitUntil(2500) { !imeVisible() } }
+                catch(e:ComposeTimeoutException) {
+                    throw AssertionError("Search IME stayed visible while the resolver was working",e)
+                }
+                Log.i("OLT-F2","searchIme=true:hiddenWhileResolving")
+            } finally {
+                barrier.delete()
+                started.delete()
+            }
+        }
+        awaitCaptionStage(k,"open"){has("F2: $k")}
     }
     private fun advance(k:String):Long{
         val p=ui.runOnIdle{Playback.running.value!!.engine}

@@ -14,6 +14,16 @@ internal object CaptionCatalog {
             "F2limit0001"->"limited"
             else->error("Unknown lab fixture")
         }
+        if(kind=="vi") {
+            val barrier=File(ctx.cacheDir,"f2-ime-block")
+            val started=File(ctx.cacheDir,"f2-ime-started")
+            if(barrier.isFile) {
+                started.writeText("1")
+                val deadline=android.os.SystemClock.elapsedRealtime()+12000
+                while(barrier.isFile && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(20)
+                check(!barrier.isFile) { "Search IME fixture resolver did not release" }
+            }
+        }
         fun inline(lang:String,auto:Boolean)=CaptionRef(lang,auto,false,
             ctx.assets.open("sample/$lang.ttml").bufferedReader().use{it.readText()})
         val refs=when(kind){
