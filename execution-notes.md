@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Bản ghép cục bộ 17f176a:** [Build sạch và đúng APK đã cài](docs/evidence/local-bundle-17f176a.md). 27 unit test đạt, 1 live test chủ động bỏ qua; suite mặc định trên AOSP API 36 không GMS báo `OK (48 tests)`. Ca TLS lab cần CA riêng không có trong APK chuẩn, nên không tính đạt trên chính APK này. Không thay CI, Pad hoặc nghiệm thu người học.
+
 **F1/G1, phản hồi khi đệm:** [Đối chứng đỏ/xanh và hoàn tác](docs/evidence/g1-buffering-status-rc78.md) cho thấy bản sửa cục bộ `bca4e8e` báo đúng BUFFERING, giữ ưu tiên lỗi HTTP 403 và đạt 7/7 ca `player-errors` trên AOSP API 36. Không đổi thời gian mở video, chưa vào PR #78 hoặc APK CI.
 
 **G1, trace live riêng trên AOSP:** [Stanford một Share](docs/evidence/g1-live-startup-trace-rc78.md) đạt PLAYING sau 6.544 ms; resolve 4.121 ms, hai luồng HTTP 200, từ lần đọc đầu của luồng chậm hơn tới PLAYING 200 ms. Không tái hiện hoặc giải thích được lượt cũ khoảng 78 giây.
