@@ -1,5 +1,9 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F5/G4, hủy khi cuộn sâu trong lời:** [Đối chứng AVD ở chữ 200%](docs/evidence/g4-pin-transfer-transcript.md) thấy nút Hủy ở đoạn 50, không cần cuộn ngược. Chạm hủy dọn staging và giữ dữ liệu; tải lại và học offline đạt. Không thay phép trên Pad.
+
+**F5/G4, hủy tải khi rời bài:** [Đối chứng và hồi quy từ main `ae6ad0c`](docs/evidence/g4-cancel-across-navigation-main.md) giữ tên và nút hủy của gói tại Thư viện hoặc bài khác không có lời. Hủy từ Thư viện dọn staging và giữ gói/thẻ/lịch cũ. Tải lại, học máy bay và kiểm pha hoàn tất đạt trên AVD API 36; chưa thay kiểm Pad.
+
 **F4, về câu nguồn:** [Đối chứng và hồi quy trên HTTPS loopback](docs/evidence/g3-card-active-source.md): phiên khỏe 1 → 0 lượt resolve sau xác nhận; stream không dùng được vẫn có đúng một resolve do người dùng xác nhận. Không thay nghiệm thu phụ đề live.
 
 **Snapshot PR #49, khớp main `af5b8ed`:** [APK, checksum và biên bản](docs/evidence/release-snapshot-af5b8ed.md). 13/13 job Android sau lần chạy lại riêng player-errors, Devin đạt, Git tree khớp tại merge. Trên đúng APK CI, 5/5 pha AOSP API 36; p95 230,698 ms cho 30 lượt tra tới frame, 0 gói tin đi khi học offline có mạng. F-Droid build và scan APK unsigned từ đúng main đạt; không thay gate trên Pad hay với người học.

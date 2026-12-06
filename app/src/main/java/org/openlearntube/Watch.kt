@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -32,6 +33,18 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Actions(content:@Composable ()->Unit) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),) { content() }
+}
+@Composable internal fun DownloadProgress(download:ActiveDownload,onCancel:()->Unit) {
+    val progress=download.progress
+    val label=if(download.kind=="audio") "âm thanh" else "video có tiếng"
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Gói đang tải: ${download.title} · $label",maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(progress.finalizing) Text("Đang hoàn tất gói đã tải…")
+            else Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
+        }
+        if(!progress.finalizing) Action("Hủy tải",click=onCancel)
+    }
 }
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
@@ -118,18 +131,10 @@ import java.util.Locale
                 }
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
-                if(!v.en?.lines.isNullOrEmpty() && (v.video ?: v.audio)?.startsWith("file:")!=true) {
-                    val progress=m.transfer
-                    if(progress?.finalizing==true) {
-                        Text("Đang hoàn tất gói đã tải…")
-                    } else if(progress!=null) {
-                        Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
-                        Action("Hủy tải"){m.cancelDownload()}
-                    } else {
-                        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
-                        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
-                        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
-                    }
+                if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && !inPack) {
+                    val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+                    fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
+                    Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
                 }
                 if(m.learning && !m.hidden && lines.isNotEmpty()) Heading("Lời theo thời gian")
             }
