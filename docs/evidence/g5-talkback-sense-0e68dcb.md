@@ -1,0 +1,8 @@
+# TalkBack: chọn nghĩa trên đúng APK CI 0e68dcb
+
+Trên AVD API 36 ở chế độ máy bay, dùng [APK CI đã kiểm SHA-256](integrated-main-0e68dcb.md) và TalkBack 16.0.0.738667889. Observer chỉ đọc node Android của đúng ứng dụng, không thực hiện hành động. Thao tác dùng cử chỉ khám phá, vuốt chuyển focus và chạm đúp để chọn, không gọi callback Compose.
+
+- **Chữ 100%:** từ câu mẫu 0:03, chạm *ticket*. Sau đầu mục và câu nguồn, TalkBack tới nghĩa đầu “Vé.”; node báo được chọn. Vuốt tới nghĩa thứ hai rồi chạm đúp: node mới chuyển chưa chọn → đã chọn, nghĩa đầu bỏ chọn. Back trả tiêu điểm về từ *ticket*; đồng hồ MediaSession tiếp tục từ mốc đã tạm dừng 4.083 ms.
+- **Chữ 200%:** tới được từ, câu và nghĩa đầu, nhưng trình tự vuốt trong lượt này bỏ qua nghĩa thứ hai và đi tiếp tới các mục phía sau. Chưa xác nhận được chọn lại nghĩa thứ hai bằng cử chỉ ở cỡ chữ này; không suy rằng mục không thể chạm hoặc đó là kết quả trên Pad.
+
+Đây là kiểm bằng sự kiện và node TalkBack, không ghi hay xác nhận lời TalkBack đọc thành tiếng. Không dùng Pad, không có người tham gia và không thay nhận định G5 trên máy thật.
