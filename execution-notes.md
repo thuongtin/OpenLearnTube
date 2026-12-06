@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**G5, bước Android Lint:** [Đối chứng lỗi và hoàn tác](docs/evidence/g5-android-lint-gate.md). Bản cục bộ `e846491` giảm 16 lỗi opt-in Media3 xuống 0, giữ nguyên 19 cảnh báo; chuẩn bị bắt buộc chạy lint trước khi xuất APK CI. Chưa chạy workflow này trên GitHub hoặc kiểm máy thật.
+
 **F1/G1, cuộn lời ở cỡ chữ 200%:** [Đối chứng giữ nhãn đệm cạnh trình phát](docs/evidence/g1-buffering-transcript.md). Bản cục bộ `6242fa6` vẫn hiện trạng thái khi câu 50 đang ở vùng nhìn thấy; tiếp tục phát không kéo danh sách về đầu. Bộ `player-errors` đạt 8/8 trên AOSP API 36; không thay CI, Pad hay bài người học.
 
 **Bản ghép cục bộ 17f176a:** [Build sạch và đúng APK đã cài](docs/evidence/local-bundle-17f176a.md). 27 unit test đạt, 1 live test chủ động bỏ qua; suite mặc định trên AOSP API 36 không GMS báo `OK (48 tests)`. Ca TLS lab cần CA riêng không có trong APK chuẩn, nên không tính đạt trên chính APK này. Không thay CI, Pad hoặc nghiệm thu người học.
