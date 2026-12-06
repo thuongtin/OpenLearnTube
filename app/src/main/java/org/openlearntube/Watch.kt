@@ -141,9 +141,7 @@ import java.util.Locale
                 val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
                 if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
                 if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
-                val download=m.activeDownload
-                if(download!=null) DownloadProgress(download,m::cancelDownload)
-                else if(!v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
+                if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
                     if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
                     val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
                     fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()

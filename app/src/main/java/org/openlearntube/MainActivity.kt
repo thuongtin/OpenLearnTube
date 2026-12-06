@@ -57,8 +57,8 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                // The transfer belongs to the original lesson, not the current destination.
-                if(m.page!="watch" || m.video==null) m.activeDownload?.let { download ->
+                // Keep the running transfer outside every scrollable destination.
+                m.activeDownload?.let { download ->
                     Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
                 }
                 if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
