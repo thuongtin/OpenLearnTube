@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Cập nhật tại chỗ từ main lên #78:** [Đối chứng chữ ký và hai gói đã có](evidence/rc78-same-signer-upgrade.md). AVD API 36 giữ 8 snapshot bảng và hash gói khi cùng chữ ký; APK CI nguyên gốc khác chữ ký bị Android từ chối. Không áp kết quả này cho Pad.
+
 **YouTube live trên đúng APK #78:** [Một lượt TED xuyên suốt](evidence/rc78-exact-live-ted.md): 229 EN / 247 VI, nghe một lần đến 16.047 ms, tra-lưu-ôn và về đúng 13.960 ms trên AOSP. CI 13/13 sau retry riêng voice-lookup. Không đo âm thanh loa hay thao tác Pad.
 
 **Ứng viên PR #78:** [Biên bản APK CI khớp cây mã](evidence/rc78-exact-apk.md): 5/5 pha AOSP, hai gói qua UI, học khi mất mạng và 0 packet khi mạng bật, p95 235,994 ms trong một lượt AVD; F-Droid local đạt. CI lần đầu 12/13 và Devin bỏ qua; chưa nghiệm thu Pad hoặc người học.

@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Giữ dữ liệu khi cập nhật tại chỗ:** [AVD main ae6ad0c → payload #78](docs/evidence/rc78-same-signer-upgrade.md). Hai gói và lịch của bản cũ qua mở lạnh nguyên trạng. Phép khác chữ ký không đổi dữ liệu. Chưa đụng bản trên Pad.
+
 **YouTube live trên đúng APK CI #78:** [TED qua Share, học và về câu](docs/evidence/rc78-exact-live-ted.md) trên AOSP API 36, gồm song ngữ, lưu, Nhớ và về đúng cue. CI attempt 2 đạt 13/13 đúng SHA; lần đầu voice-lookup vẫn được ghi. Devin chưa review; giữ draft, Pad và nghiên cứu 5 người chưa nghiệm thu.
 
 **Ứng viên tích hợp #78:** [Đúng APK và kiểm F-Droid](docs/evidence/rc78-exact-apk.md), 5/5 pha AOSP, p95 AVD 235,994 ms, chưa tính cho Pad. CI lần đầu 12/13; tiếp tục voice-lookup ở đúng SHA. Review source độc lập chưa thấy finding; Devin bỏ qua do hết credits, chưa merge.
