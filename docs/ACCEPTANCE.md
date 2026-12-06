@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G4, bản ghép cục bộ:** [Cửa sổ thấp 1080 × 830 ở chữ 200% và gói hình/tiếng tách](evidence/g4-integrated-pin-transfer.md). Hủy ở cue 50, tải lại, học ngoại tuyến và từ chối gói mất tệp âm thanh đạt trên AVD. Không phải APK CI của PR #77 hoặc nghiệm thu Pad.
+
 **F5/G4, hủy tải sau khi rời bài:** [Đối chứng và hồi quy trên AOSP API 36](evidence/g4-cancel-across-navigation.md) sửa lỗi nút hủy biến mất ở Thư viện dù đang tải 8 KiB. Bản sửa giữ đúng tên gói ngay cả khi mở bài khác thiếu lời; hủy đóng kết nối, giữ gói/thẻ/lịch cũ, tải lại và học máy bay đạt. Pha hoàn tất không có nút hủy. Chưa thay kiểm Pad hay CI của ứng viên.
 
 **F5/G4, gói video ghép hai stream riêng:** [Ba lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
