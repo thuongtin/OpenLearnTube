@@ -179,7 +179,15 @@ class PartialTransferUiTest {
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
                 ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer?.bytes==PartialTlsOrigin.PREFIX.toLong()}
         }
-        assertVisibleOrScroll(ui.onNodeWithText("Đang tải: 8 KiB",substring=true))
+        val progress = ui.onNodeWithText("Đang tải: 8 KiB", substring = true)
+        if (hardSpaceWindow) {
+            // The disk and Desk checkpoints can complete before the real window
+            // has rendered the next frame. Wait for the same on-screen assertion.
+            until { progress.isDisplayed() }
+            progress.assertIsDisplayed()
+        } else {
+            assertVisibleOrScroll(progress)
+        }
         assertTrue(rows().none{it.kind=="audio"})
         log("$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
         return ex
