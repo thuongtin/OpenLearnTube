@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 data class Track(val language: String, val auto: Boolean, val lines: List<Line>)
 data class Video(val id: String, val title: String, val video: String?, val audio: String?, val split: Boolean,
                  val en: Track?, val vi: Track?, val unloadedCaptions: Set<String> = emptySet(), val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList(),
-                 val rateLimitedCaptions:Set<String> = emptySet())
+                 val rateLimitedCaptions:Set<String> = emptySet(), val savedCaptions:Set<String> = emptySet())
 data class Hit(val id: String, val title: String)
 interface VideoSource { fun search(query: String): List<Hit>; fun resolve(id: String): Video }
 class SourceDenied internal constructor(val httpStatus:Int): IOException("Source denied access")

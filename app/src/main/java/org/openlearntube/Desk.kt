@@ -24,6 +24,7 @@ class Desk internal constructor(
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val resolveSource:((String)->Video)? = null,
     private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
+    private val loadCaptions:(Video)->Video = YoutubeSource::captions,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -242,11 +243,21 @@ class Desk internal constructor(
         captionsFor=v; captionLoading=true
         work {
             try {
-                val ready=withContext(Dispatchers.IO){YoutubeSource.captions(v)}
+                val fetched=withContext(Dispatchers.IO){loadCaptions(v)}
+                if(player?.source!==v)return@work
+                // After a temporary limit, learn from previously stored cues for this exact
+                // source and track origin. This is a local read, not a new provider request.
+                val saved=mutableMapOf<String,Track>()
+                for(ref in v.pendingCaptions) {
+                    if(!ref.isUrl || ref.language !in fetched.rateLimitedCaptions)continue
+                    val live=when(ref.language) { "en"->fetched.en; "vi"->fetched.vi; else->continue }
+                    if(live==null) dao.savedTranscript(v.id,ref.language,ref.auto)?.let { saved[ref.language]=it }
+                }
+                val ready=fetched.copy(en=fetched.en ?: saved["en"],vi=fetched.vi ?: saved["vi"],savedCaptions=saved.keys.toSet())
                 if(player?.source!==v) return@work
                 // Publish only track data; do not replace the MediaSource, seek, or restart audio.
                 Playback.activeSource.value=ready
-                listOfNotNull(ready.en,ready.vi).forEach { dao.transcript(v.id,it) }
+                listOfNotNull(fetched.en,fetched.vi).forEach { dao.transcript(v.id,it) }
             } finally { if(captionsFor===v){captionsFor=null;captionLoading=false} }
         }
     }
@@ -297,8 +308,9 @@ class Desk internal constructor(
     }
     fun download(kind:String) {
         val v=video ?:return; if(transferJob?.isActive==true)return
+        if("en" in v.savedCaptions){ message="Bản lời EN đã lưu chỉ dùng để học phiên này."; return }
         if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
-        val vi=showVi; transfer=Transfer(0,null)
+        val vi=showVi && "vi" !in v.savedCaptions; transfer=Transfer(0,null)
         transferJob=viewModelScope.launch {
             try {
                 downloads.download(v,kind,vi) { t -> withContext(Dispatchers.Main) { transfer=t } }

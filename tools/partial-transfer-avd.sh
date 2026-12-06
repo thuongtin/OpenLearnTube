@@ -109,6 +109,14 @@ if [[ "$mode" == caption-states ]]; then
   done
   [[ "$(grep -Fc 'recognitionActivityStarts=0' "$tmp/caption-evidence.txt")" == 4 ]]
   grep -F 'fixtureHttp=429 requests=1 watchLabel=true studyLabel=true downloadReady=false' "$tmp/caption-evidence.txt"
+  guard
+  a shell am force-stop --user 0 "$pkg"
+  a shell am instrument -w -e savedCaptions 1 -e class org.openlearntube.SavedCaptionUiTest \
+    "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/saved-captions.txt"
+  grep -Eq '^OK \(1 test\)' "$tmp/saved-captions.txt"
+  a logcat -d -s 'OLT-SavedCaption:I' '*:S' | tee "$tmp/saved-caption-evidence.txt"
+  grep -F 'sameSourceSaved=true optionalReads=1 sameMedia=true position=3300 paused=true' "$tmp/saved-caption-evidence.txt"
+  grep -F 'uiSaved=true cardCue=3000 mismatchedOriginRejected=true wrongIdRejected=true ordinaryMissingNoCache=true reads429=1/job offline=true' "$tmp/saved-caption-evidence.txt"
   exit 0
 fi
 if [[ "$mode" == player-errors ]]; then
