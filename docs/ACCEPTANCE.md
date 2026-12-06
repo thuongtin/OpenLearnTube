@@ -102,6 +102,8 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 
 **F2: chạy đúng job phụ đề.** [Biên bản ba lớp phụ đề và mở lạnh bookmark](evidence/f2-caption-ci-routing.md): tách job khỏi lỗi media, xác nhận cả ba pha thật sự chạy trên AVD. Không tính các lần CI trước đó chạy nhầm bộ lỗi media là bằng chứng F2.
 
+**F2: trạng thái nút Học trong bài kiểm.** [Đối chứng AVD API 36](evidence/f2-study-toggle-readiness.md): khi giao diện Watch chưa xuất hiện, test cũ bỏ qua thao tác; test mới đợi nút rồi kiểm đủ 6/6 ca, gồm mở lạnh đúng ba bookmark. Không đổi mã app hoặc kết luận nguyên nhân timeout CI cũ.
+
 **F2: điều khiển học trên bài mẫu cục bộ.** Trong AVD riêng, chạm nút tốc độ, chọn cue [3.000, 6.000) ms, ẩn lời rồi chạm Nghe một lần/Lặp câu. Quan sát Media3 và cây Compose, không điều khiển qua API player. Ở 0,75×, playhead tiến 629 ms trong 867 ms thực; one-shot dừng tại 6.008 ms. Ở 1,25×, playhead tiến 1.018 ms trong 861 ms; hai vòng quay từ 6.051 và 6.012 về 3.000 ms. Khi ẩn, không còn câu EN/VI hay token của fixture trong cây; hiện lại đúng cue. Chạm Phát liên tục khi còn ẩn: ra khỏi vòng, đến 6.308 ms, hiện lại đúng câu kế. Probe UI 1/1 đạt. Đây là đồng hồ media, **không phải** sai số nghe tại hai tốc độ; [phép đầu ra số](evidence/g2-digital-summary.md) đo ở 1×. [Phép thu số bổ sung trên main 19f148a](evidence/g2-rate-output.md) đo biên ở cả 0,75× và 1,25× trên AVD; vẫn chưa đo đầu ra loa Pad.
 
 **G5/F5, không có Google Play Services:** [4/4 pha trên AOSP API 36](evidence/g5-aosp-no-gms.md) với đúng APK CI c5ce144, không đăng nhập. Không đo Pad hay loa.
