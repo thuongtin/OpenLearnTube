@@ -1,11 +1,16 @@
 package org.openlearntube
 
+import android.os.Build
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,14 +28,7 @@ class LookupSenseUiTest {
     private fun await(matcher: SemanticsMatcher) =
         ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().size == 1 }
 
-    @Test fun chosenSenseShowsItsOwnMetadataAndSavesItsGloss() {
-        val sentence = "The gauge shows the act."
-        val first = "Hành động, việc làm, cử chỉ, hành vi."
-        val second = "Nhiệt độ khí nạp."
-        val firstOrigin = "https://vi.wiktionary.org/wiki/act#Tiếng_Anh"
-        val secondOrigin = "https://vi.wiktionary.org/wiki/ACT#Tiếng_Anh"
-        val ipa = "ˈækt"
-        assertEquals(0, runBlocking { dao.cards().first().size })
+    private fun openActLookup(sentence: String) {
         click("Học thử bài mẫu cục bộ")
         await(button("Bật chế độ Học"))
         click("Bật chế độ Học")
@@ -46,6 +44,20 @@ class LookupSenseUiTest {
         await(button("act"))
         click("act")
         await(hasTestTag("lookup-primary-meaning"))
+    }
+
+    private val firstMeaning = "Hành động, việc làm, cử chỉ, hành vi."
+    private val secondMeaning = "Nhiệt độ khí nạp."
+
+    @Test fun chosenSenseShowsItsOwnMetadataAndSavesItsGloss() {
+        val sentence = "The gauge shows the act."
+        val first = firstMeaning
+        val second = secondMeaning
+        val firstOrigin = "https://vi.wiktionary.org/wiki/act#Tiếng_Anh"
+        val secondOrigin = "https://vi.wiktionary.org/wiki/ACT#Tiếng_Anh"
+        val ipa = "ˈækt"
+        assertEquals(0, runBlocking { dao.cards().first().size })
+        openActLookup(sentence)
         ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first).assertIsSelected()
         ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(ipa, substring = true).assertExists()
@@ -84,4 +96,59 @@ class LookupSenseUiTest {
         assertEquals(3000L, card.start)
         assertEquals(6000L, card.end)
     }
+
+    private fun descendants(node: AccessibilityNodeInfo, depth: Int = 0): Sequence<AccessibilityNodeInfo> = sequence {
+        yield(node)
+        if (depth < 24) for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { yieldAll(descendants(it, depth + 1)) }
+        }
+    }
+
+    private fun androidChoice(label: String): AccessibilityNodeInfo {
+        // Scroll in the fixture, then read and act on the platform node, not a Compose test node.
+        ui.onNode(button(label)).performScrollTo().assertIsDisplayed()
+        val appPackage = ui.activity.packageName
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        var target: AccessibilityNodeInfo? = null
+        ui.waitUntil(12_000) {
+            if (Build.VERSION.SDK_INT >= 33) automation.clearCache()
+            val root = automation.rootInActiveWindow?.takeIf { it.packageName?.toString() == appPackage }
+            target = root?.let { active ->
+                descendants(active)
+                    .filter { it.text?.toString() == label && it.isVisibleToUser && !it.isEditable }
+                    .mapNotNull { leaf ->
+                        generateSequence(leaf) { it.parent }.take(7).takeWhile {
+                            it.packageName?.toString() == appPackage && it.windowId == active.windowId
+                        }.firstOrNull { it.isEnabled && it.isClickable && !it.isEditable &&
+                            it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK } }
+                    }.distinct().singleOrNull()
+            }
+            target != null
+        }
+        return checkNotNull(target)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun assertAndroidChoice(label: String, phase: String, checked: Boolean): AccessibilityNodeInfo {
+        val node = androidChoice(label)
+        assertTrue("$phase: expected a checkable Android node", node.isCheckable)
+        assertEquals("$phase: unexpected checked state on Android node", checked, node.isChecked)
+        Log.i("OLT-MeaningNode", "phase=$phase checkable=true checked=$checked")
+        return node
+    }
+
+    @Test fun androidAccessibilityExposesAndMovesTheCheckedMeaning() {
+        openActLookup("The gauge shows the act.")
+        assertAndroidChoice(firstMeaning, "initialPrimary", true)
+        val alternate = assertAndroidChoice(secondMeaning, "initialAlternate", false)
+        assertTrue("Android rejected alternate meaning action", alternate.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        ui.waitForIdle()
+        assertAndroidChoice(secondMeaning, "afterClickAlternate", true)
+        assertAndroidChoice(firstMeaning, "afterClickPrimary", false)
+        val editor = hasText("Nghĩa đã chọn hoặc ghi riêng") and hasSetTextAction()
+        ui.onNode(editor).performScrollTo().performTextReplacement("my own gloss")
+        assertAndroidChoice(firstMeaning, "afterEditPrimary", false)
+        assertAndroidChoice(secondMeaning, "afterEditAlternate", false)
+    }
+
 }

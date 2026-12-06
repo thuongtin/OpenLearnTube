@@ -1,6 +1,6 @@
 # Nghiệm thu OpenLearnTube Android
 
-**F3/G5, nhận biết nghĩa đang chọn:** [Đối chứng trước/sau](evidence/f3-meaning-selection-a11y.md) cho thấy chỉ nút của nghĩa đang dùng mang trạng thái chọn cho trợ năng; nhập nghĩa riêng bỏ trạng thái này. Đạt trên AVD ngoại tuyến, chưa thay phiên TalkBack trên Pad.
+**F3/G5, nhận biết nghĩa đang chọn:** [Đối chứng trước/sau](evidence/f3-meaning-selection-a11y.md) cho thấy chỉ nút của nghĩa đang dùng mang trạng thái chọn cho trợ năng; nhập nghĩa riêng bỏ trạng thái này. Trên AVD ngoại tuyến, đã xác nhận ở cả Compose và node accessibility Android; chưa thay phiên TalkBack trên Pad.
 
 **F1–F4, sau sửa metadata F3:** [TED trực tiếp trên đúng APK CI PR #99](evidence/f3sense-exact-live.md) có EN/VI, lưu và ôn đúng một thẻ, trở lại đúng đầu câu 13.960 ms trên AOSP API 36. Không thay nghiệm thu Pad, âm thanh hoặc nghiên cứu người học.
 
