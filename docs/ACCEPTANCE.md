@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**F5/G4, hủy tải khi rời bài:** [Đối chứng và hồi quy từ main `ae6ad0c`](evidence/g4-cancel-across-navigation-main.md) giữ tên và nút hủy của gói tại Thư viện hoặc bài khác không có lời. Hủy từ Thư viện dọn staging và giữ gói/thẻ/lịch cũ. Tải lại, học máy bay và kiểm pha hoàn tất đạt trên AVD API 36; chưa thay kiểm Pad.
+
 **Snapshot 06/12/2026:** [APK CI khớp main af5b8ed](evidence/release-snapshot-af5b8ed.md) đạt 5/5 pha AOSP, gồm tải hai gói fixture qua UI và 30 lượt tra tới frame (p95 230,698 ms). F-Droid build không ký từ đúng main đạt. Không thay nghiệm thu Pad, phụ đề YouTube live hay nghiên cứu 5 người. [Snapshot trước đó: 213495e](evidence/release-snapshot-213495e.md).
 
 **YouTube live, c5ce144:** [Một lượt bật Học trên AVD](evidence/g1-live-captions-c5ce144.md) phát được media qua Share nhưng chưa nhận lời EN do HTTP 429. [Lượt độc lập af5b8ed với eIho2S0ZahI](evidence/g1-live-captions-af5b8ed.md) cũng phát được media, nhưng đúng một request EN trả HTTP 429; không dùng bài mẫu thay kết quả live.
