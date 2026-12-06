@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Snapshot tích hợp để kiểm thử:** [`b9b5b3d`, APK/checksum và các mục mở](docs/evidence/integrated-main-b9b5b3d.md). PR #78 đã merge sau 13/13 Android, lint và Devin; cùng cây mã build sạch từ Gradle home rỗng và qua quét nguồn/nhị phân F-Droid cục bộ. Trên đúng APK CI, AOSP API 36 đạt 5/5 pha; 0 gói đi từ UID app khi học gói với mạng bật (đối chứng tải 324), p95 UI 286,231 ms. Không thay Pad, không phát hành, không suy sang nghiệm thu 5 người. Các đoạn dưới giữ phạm vi của từng lần đo.
+
 **F7, nghe mẫu và chế độ Học:** [Đối chứng Devin và AOSP API 36](docs/evidence/f7-quiz-study-toggle.md). Bật/tắt Học trong mẫu quiz không còn chuyển thành phát liên tục: dừng 6.037 ms thay vì 9.007 ms; sau lỗi link HTTP 410 và đổi link, dừng 6.026 ms. Quay lại đúng câu hỏi, lịch ôn không đổi. Phép này dùng fixture, không phải YouTube live hoặc Pad.
 
 **Bản ghép cục bộ 9545e06:** [APK khớp bản đã cài và hành trình compact](docs/evidence/g4-integrated-compact-9545e06.md). AOSP API 36, 320×480 dp, đạt 5/5 pha; khi bật mạng, học gói cục bộ ghi 0 gói tin từ UID app, p95 hiện nghĩa 211,026 ms. Chưa thay CI, Pad hay phép người học.
