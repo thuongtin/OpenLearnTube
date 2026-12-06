@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**F1–F4, sau sửa metadata F3:** [TED trực tiếp trên đúng APK CI PR #99](evidence/f3sense-exact-live.md) có EN/VI, lưu và ôn đúng một thẻ, trở lại đúng đầu câu 13.960 ms trên AOSP API 36. Không thay nghiệm thu Pad, âm thanh hoặc nghiên cứu người học.
+
 **F3, IPA và nguồn theo nghĩa được chọn:** [Đối chứng trước/sau](evidence/f3-selected-sense-metadata.md) bằng từ điển đóng gói trên AVD API 36 ngoại tuyến: đổi nghĩa đổi metadata, nhập nghĩa riêng không nhận nguồn nhầm, thẻ giữ đúng ngữ cảnh. Không thay phép trên Pad hoặc nghiên cứu.
 
 **F1/F2/F3/F4, đúng APK CI tích hợp:** [Luồng học TED trực tiếp](evidence/f3cc8a1-exact-live-study.md) nhận EN/VI, nghe một lần, tra và lưu một thẻ, chấm Nhớ rồi về đúng mốc 13.960 ms trên AOSP API 36.
