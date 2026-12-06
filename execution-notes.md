@@ -1,5 +1,9 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**YouTube live trên đúng APK CI #78:** [TED qua Share, học và về câu](docs/evidence/rc78-exact-live-ted.md) trên AOSP API 36, gồm song ngữ, lưu, Nhớ và về đúng cue. CI attempt 2 đạt 13/13 đúng SHA; lần đầu voice-lookup vẫn được ghi. Devin chưa review; giữ draft, Pad và nghiên cứu 5 người chưa nghiệm thu.
+
+**Ứng viên tích hợp #78:** [Đúng APK và kiểm F-Droid](docs/evidence/rc78-exact-apk.md), 5/5 pha AOSP, p95 AVD 235,994 ms, chưa tính cho Pad. CI lần đầu 12/13; tiếp tục voice-lookup ở đúng SHA. Review source độc lập chưa thấy finding; Devin bỏ qua do hết credits, chưa merge.
+
 **G4, dừng tiến trình trên ứng viên tích hợp:** [Hồi quy patch chẩn đoán có ngữ cảnh](docs/evidence/g4-readiness-context.md). Mốc dừng 8.192 byte; tự dọn khi mở lại, tải đúng hash, ba lần mở lạnh không mạng và dữ liệu học giữ nguyên trên AVD.
 
 **G4, bản ghép cục bộ:** [Cửa sổ thấp 1080 × 830 ở chữ 200% và gói hình/tiếng tách](docs/evidence/g4-integrated-pin-transfer.md). Hủy ở cue 50, tải lại, học ngoại tuyến và từ chối gói mất tệp âm thanh đạt trên AVD. Không phải APK CI của PR #77 hoặc nghiệm thu Pad.

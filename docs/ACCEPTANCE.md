@@ -1,5 +1,9 @@
 # Nghiệm thu OpenLearnTube Android
 
+**YouTube live trên đúng APK #78:** [Một lượt TED xuyên suốt](evidence/rc78-exact-live-ted.md): 229 EN / 247 VI, nghe một lần đến 16.047 ms, tra-lưu-ôn và về đúng 13.960 ms trên AOSP. CI 13/13 sau retry riêng voice-lookup. Không đo âm thanh loa hay thao tác Pad.
+
+**Ứng viên PR #78:** [Biên bản APK CI khớp cây mã](evidence/rc78-exact-apk.md): 5/5 pha AOSP, hai gói qua UI, học khi mất mạng và 0 packet khi mạng bật, p95 235,994 ms trong một lượt AVD; F-Droid local đạt. CI lần đầu 12/13 và Devin bỏ qua; chưa nghiệm thu Pad hoặc người học.
+
 **G4, dừng tiến trình trên ứng viên tích hợp:** [Hồi quy patch chẩn đoán có ngữ cảnh](evidence/g4-readiness-context.md). Mốc dừng 8.192 byte; tự dọn khi mở lại, tải đúng hash, ba lần mở lạnh không mạng và dữ liệu học giữ nguyên trên AVD.
 
 **G4, bản ghép cục bộ:** [Cửa sổ thấp 1080 × 830 ở chữ 200% và gói hình/tiếng tách](evidence/g4-integrated-pin-transfer.md). Hủy ở cue 50, tải lại, học ngoại tuyến và từ chối gói mất tệp âm thanh đạt trên AVD. Không phải APK CI của PR #77 hoặc nghiệm thu Pad.
