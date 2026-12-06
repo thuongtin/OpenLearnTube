@@ -57,6 +57,10 @@ class MainActivity:ComponentActivity() {
                     }
                 }
                 if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                // The transfer belongs to the original lesson, not the current destination.
+                if(m.page!="watch" || m.video==null) m.activeDownload?.let { download ->
+                    Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
+                }
                 if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
                     Text(m.message,Modifier.weight(1f)); m.retry?.let { TextButton(onClick=it) {Text("Thử lại")} }
                     TextButton(onClick={m.message=""}){Text("Đóng")}

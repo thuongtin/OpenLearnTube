@@ -20,6 +20,7 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
     val hi get()=spans[last].range.last+1
     val term get()=cue.text.substring(lo,hi)
 }
+internal data class ActiveDownload(val title:String,val kind:String,val progress:Transfer)
 internal data class ResumeRequest(val id:String,val position:Long?,val sample:Line?=null)
 
 class Desk internal constructor(
@@ -93,7 +94,8 @@ class Desk internal constructor(
     fun editGloss(value:String) { glossEdited=true; gloss=value }
     var entries by mutableStateOf(emptyList<Entry>())
     var lookupBusy by mutableStateOf(false); private set
-    var transfer by mutableStateOf<Transfer?>(null)
+    internal var activeDownload by mutableStateOf<ActiveDownload?>(null); private set
+    val transfer:Transfer? get()=activeDownload?.progress
     private var transferJob:Job?=null
     private var loadJob:Job?=null
     private var loadGeneration=0L
@@ -360,20 +362,24 @@ class Desk internal constructor(
         }
     }
     fun download(kind:String) {
-        val v=video ?:return; if(transferJob?.isActive==true)return
+        val v=video ?:return; if(activeDownload!=null)return
         if("en" in v.savedCaptions){ message="Bản lời EN đã lưu chỉ dùng để học phiên này."; return }
         if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
-        val vi=showVi && "vi" !in v.savedCaptions; transfer=Transfer(0,null)
+        val vi=showVi && "vi" !in v.savedCaptions
+        val started=ActiveDownload(v.title,kind,Transfer(0,null))
+        activeDownload=started
         transferJob=viewModelScope.launch {
             try {
-                downloads.download(v,kind,vi) { t -> withContext(Dispatchers.Main) { transfer=t } }
+                downloads.download(v,kind,vi) { t ->
+                    withContext(Dispatchers.Main) { activeDownload=started.copy(progress=t) }
+                }
                 message="Gói đã tải và kiểm tra đủ thành phần."
             } catch(e:CancellationException) { message="Đã hủy tải."; throw e }
             catch(e:Exception) { message=if(e is IOException) "Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói." else e.message?.take(120) ?: "Gói chưa hoàn chỉnh." }
-            finally { transfer=null }
+            finally { activeDownload=null }
         }
     }
     fun cancelDownload() {
-        if(transfer?.finalizing!=true) transferJob?.cancel()
+        if(activeDownload?.progress?.finalizing==false) transferJob?.cancel()
     }
 }
