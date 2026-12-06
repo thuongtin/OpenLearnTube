@@ -94,3 +94,5 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **[G4, mở từng gói trong cửa sổ 320×480 dp](docs/evidence/g4-compact-offline-journey.md):** tách chọn nút theo từng gói khỏi giả định hai hàng cùng xuất hiện; pha học từ hai gói và giữ lịch ôn đạt trên AVD. Lượt đối chứng G2 của riêng phép này chạy trước PR #59; Pad không thay đổi.
 
 **[G1, tiếp tục bài đã phát hết](docs/evidence/g1-completed-history-replay.md):** AVD API 36 tái hiện lỗi mở lạnh còn ở mốc cuối. Bản sửa phát lại ở đầu, giữ mốc 3.200 ms cho bài chưa hết và bảo toàn vị trí chỉ định rõ. Không thay phép G1 dài trên Pad.
+
+**F4/F7, đầu câu trên màn hình nhỏ:** ở AVD API 36, 320×480 dp và chữ 200%, trước sửa sau chấm Nhớ hoặc bấm Câu tiếp, câu mới giữ vị trí cuộn từ câu trước (1.864 / 2.416 px). Tạo lại Activity cũng làm về đầu dù vẫn ở cùng một thẻ đã lật. Bản sửa gắn vị trí cuộn với đúng thẻ/phiên bản ôn hoặc lượt quiz: câu mới bắt đầu tại 0 px, còn cùng thẻ giữ 3.856 px khi tạo lại Activity. Test dùng Room với hai câu đục lỗ khác nhau; chỉ thẻ được chấm đổi revision, quiz không đổi lịch. Không thay phép máy thật hoặc TalkBack.

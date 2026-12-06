@@ -165,7 +165,9 @@ internal class PackChecks(
 }
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    // Keep position for the same review across recreation, not for a different prompt.
+    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberScrollState()}
+    Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Ôn theo ngữ cảnh")
         if(c==null || r==null) {
             Text(if(cards.isEmpty())"Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên." else "Đã hết thẻ đến hạn.")
@@ -188,11 +190,13 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     return if(others.size!=2) emptyList() else (others.map {it.gloss}+c.gloss).shuffled(kotlin.random.Random(c.id))
 }
 @Composable fun Quiz(m:Desk,cards:List<Card>) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    var i by rememberSaveable{mutableIntStateOf(0)}
+    val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
+    // The same card can be revisited as a new question after wrapping around.
+    val scroll=key(c?.id,i){rememberScrollState()}
+    Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Quiz từ sổ từ")
-        if(cards.isEmpty()) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.page="search"};return@Column}
-        var i by rememberSaveable{mutableIntStateOf(0)}
-        val c=cards[i.mod(cards.size)]
+        if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.page="search"};return@Column}
         key(c.id,i) {
             val choices=remember(c,cards){quizChoices(c,cards)}
             var meaningMode by rememberSaveable {mutableStateOf(false)}
