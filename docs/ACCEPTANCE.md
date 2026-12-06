@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G1, trace live riêng trên AOSP:** [Stanford một Share](evidence/g1-live-startup-trace-rc78.md) đạt PLAYING sau 6.544 ms; resolve 4.121 ms, hai luồng HTTP 200, từ lần đọc đầu của luồng chậm hơn tới PLAYING 200 ms. Không tái hiện hoặc giải thích được lượt cũ khoảng 78 giây.
+
 **G1, thời gian mở video:** [Đối chứng TLS loopback](evidence/g1-startup-attribution-rc78.md) giữ body hình hoặc tiếng 2.600 ms đều giữ player BUFFERING; ca metadata audio ở cuối cần thêm byte range. Chưa xác định nguyên nhân lượt Stanford khoảng 78 giây.
 
 **Chuẩn bị nghiên cứu:** [Tiền kiểm Stanford](evidence/learner-stanford-preflight-rc78.md) nhận 244 đoạn EN thủ công, nguồn không quảng bá VI trong lượt đo. Chưa chọn bài song ngữ, chưa đo người học. [Tiền kiểm trên đúng APK CI](evidence/learner-stanford-en-only-rc78.md) tra được nghĩa VI, lưu đúng cụm và về đúng 35.559 ms sau mở lạnh với lời chỉ EN. Lượt mở ban đầu chờ nhiều; chưa khóa bài hoặc đo người học.
