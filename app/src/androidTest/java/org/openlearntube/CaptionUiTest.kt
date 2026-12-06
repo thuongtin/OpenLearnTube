@@ -133,7 +133,20 @@ class CaptionUiTest {
         Log.i("OLT-F2","$k playing=true av=true position=$first:$last")
         return last
     }
-    private fun study(){if(has("Bật chế độ Học"))click("Bật chế độ Học");until{has("Tắt chế độ Học")}}
+    private fun study(k:String) {
+        val off=hasText("Bật chế độ Học") and hasClickAction() and isEnabled()
+        val on=hasText("Tắt chế độ Học") and hasClickAction() and isEnabled()
+        val toggle=off or on
+        fun toggleCount(matcher:SemanticsMatcher)=ui.onAllNodes(matcher)
+            .fetchSemanticsNodes(atLeastOneRootRequired=false).size
+        // Opening the lesson and composing its controls are separate observations.
+        // Never interpret a missing toggle as proof that Học is already on.
+        awaitCaptionStage(k,"study-toggle-ready") { toggleCount(toggle)==1 }
+        if(toggleCount(off)==1) {
+            ui.onNode(off).performScrollTo().assertIsDisplayed().performClick()
+        }
+        awaitCaptionStage(k,"study-enabled") { toggleCount(on)==1 }
+    }
     private fun assertAbsentControls(){
         for(t in listOf("EN · tự sinh","EN · thủ công","Ẩn VI","Hiện VI","Nghe một lần","Lặp câu","Ẩn lời","Lời theo thời gian","Chạm từ để tra hoặc mở rộng thành cụm:","Tôi học một từ mới.")){
             ui.onNodeWithText(t).assertDoesNotExist()
@@ -154,7 +167,7 @@ class CaptionUiTest {
                 }
             }
             try{
-                open("failed");study();reply.get(15,TimeUnit.SECONDS)
+                open("failed");study("failed");reply.get(15,TimeUnit.SECONDS)
                 until{ui.runOnIdle{Playback.activeSource.value?.pendingCaptions?.isEmpty()==true}}
                 val old=has(missing);Log.i("OLT-F2","fixtureHttp=404 missingLabel=$old errorLabel=${has(failed)}")
                 ui.onNodeWithText(failed).assertExists();ui.onNodeWithText(missing).assertDoesNotExist()
@@ -270,7 +283,7 @@ class CaptionUiTest {
     @Test fun bookmark(){
         offline()
         for(k in listOf("auto","vi","none")){
-            open(k);study()
+            open(k);study(k)
             if(k=="auto"){
                 until{has("EN · tự sinh")};ui.onNodeWithText("EN · thủ công").assertDoesNotExist()
                 val row=hasText("Can you pick up my ticket?") and hasClickAction()
