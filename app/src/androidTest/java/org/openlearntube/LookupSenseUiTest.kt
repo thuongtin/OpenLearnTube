@@ -59,9 +59,14 @@ class LookupSenseUiTest {
         assertEquals(0, runBlocking { dao.cards().first().size })
         openActLookup(sentence)
         ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first).assertIsSelected()
-        ui.onNode(button(second)).assertIsNotSelected()
+        val alternateMeaning = ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(ipa, substring = true).assertExists()
-        ui.onNodeWithText(firstOrigin, substring = true).assertExists()
+        val sourceDetails = ui.onNodeWithText(firstOrigin, substring = true).assertExists()
+        assertTrue(
+            "Alternate meanings must precede potentially tall provenance text",
+            alternateMeaning.fetchSemanticsNode().positionInRoot.y <
+                sourceDetails.fetchSemanticsNode().positionInRoot.y
+        )
 
         click(second)
         ui.onNode(button(first)).assertIsNotSelected()
