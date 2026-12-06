@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Bản ghép cục bộ 9545e06:** [APK khớp bản đã cài và hành trình compact](docs/evidence/g4-integrated-compact-9545e06.md). AOSP API 36, 320×480 dp, đạt 5/5 pha; khi bật mạng, học gói cục bộ ghi 0 gói tin từ UID app, p95 hiện nghĩa 211,026 ms. Chưa thay CI, Pad hay phép người học.
+
 **F4/F7, đáp án lặp lại:** [Đối chứng trước, sau và hoàn tác](docs/evidence/f4-f7-repeated-cloze.md). Bản cục bộ `1affa13` không làm lộ từ/cụm lặp trước khi trả lời; câu gốc và lịch ôn giữ nguyên trên hai ca UI AOSP API 36. Chưa tích hợp hoặc kiểm trên Pad.
 
 **G5, bước Android Lint:** [Đối chứng lỗi và hoàn tác](docs/evidence/g5-android-lint-gate.md). Bản cục bộ `e846491` giảm 16 lỗi opt-in Media3 xuống 0, giữ nguyên 19 cảnh báo; chuẩn bị bắt buộc chạy lint trước khi xuất APK CI. Chưa chạy workflow này trên GitHub hoặc kiểm máy thật.
