@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**F5/G4, hủy tải sau khi rời bài:** [Đối chứng và hồi quy trên AOSP API 36](evidence/g4-cancel-across-navigation.md) sửa lỗi nút hủy biến mất ở Thư viện dù đang tải 8 KiB. Bản sửa giữ đúng tên gói ngay cả khi mở bài khác thiếu lời; hủy đóng kết nối, giữ gói/thẻ/lịch cũ, tải lại và học máy bay đạt. Pha hoàn tất không có nút hủy. Chưa thay kiểm Pad hay CI của ứng viên.
+
 **F5/G4, gói video ghép hai stream riêng:** [Ba lượt AOSP API 36](evidence/g4-split-streams-rc76.md) xác minh tải từ UI, mở lạnh hai gói khi mất mạng, ghép hình/tiếng từ hai tệp, tra/lưu/ôn và không báo sẵn sàng khi mất riêng tệp tiếng. APK lab từ mã ứng viên `c6b0576`, không thay APK CI hay phép trên Pad.
 
 **G5, release c6b0576:** [Phiên log offline trên AOSP](evidence/rc76-release-privacy.md) có 596 bản ghi đúng UID app, 3 đối chứng trình phát và không thấy 7 dấu hiệu nội dung học qua lưu/ôn, quiz và lọc Thư viện. Không tính cho các UID khác, thiết bị thật hay người học.
