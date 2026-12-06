@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**G5, release c6b0576:** [Phiên log offline trên AOSP](evidence/rc76-release-privacy.md) có 596 bản ghi đúng UID app, 3 đối chứng trình phát và không thấy 7 dấu hiệu nội dung học qua lưu/ôn, quiz và lọc Thư viện. Không tính cho các UID khác, thiết bị thật hay người học.
+
 **YouTube live, đúng APK CI c6b0576:** [Phiên TED trên AOSP API 36](evidence/rc76-exact-live-ted.md) nhận EN/VI, dừng câu +41 ms theo MediaSession, tra/lưu, chấm Nhớ và trở lại đúng 13.960 ms. Không tính nghiệm thu âm thanh trên Pad, YouTube cho ID khác hay với 5 người học.
 
 **Ứng viên PR #76, c6b0576:** [Biên bản APK CI khớp cây và bề mặt kiểm](evidence/rc76-exact-apk.md). CI 13/13; AOSP API 36 đạt 5/5 pha học offline, sau bật mạng vẫn 0 packet từ UID app, p95 AVD 227,624 ms. Build F-Droid unsigned đạt. Devin bỏ qua vì hết credits; chưa merge hoặc thay các gate Pad/người học.
