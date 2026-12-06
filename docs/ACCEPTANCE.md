@@ -160,6 +160,8 @@ Sau ba lượt, chỉ với ID cuối: pause bằng MediaSession ở 21.816 ms; 
 
 **G1, nguồn YouTube live trên AVD có khóa:** [biên bản phiên 61 phút, pause/play hệ thống, 183 mẫu](evidence/g1-locked-youtube-avd.md). Không thay nghe thực, khóa trên Pad, xoay hay khôi phục từ lịch sử.
 
+Kiểm lại trên [đúng APK CI a9c9467](evidence/g1-a9c9467-locked-hour.md): 3.660,242 s thực, Room tiến 3.607.194 ms, 183 mẫu khóa. 54/54 mẫu âm thanh có cùng một luồng ở hai nguồn hệ thống; chỉ kết luận tại thời điểm lấy mẫu. Không thay nghiệm thu G1 trên Pad.
+
 ### G4: tiến trình dừng giữa lượt tải
 
 [AVD API 36](evidence/g4-process-loss.md): dừng app khi staging thực có 8.192 byte, mở lại tự dọn, dữ liệu học và gói cũ giữ nguyên. Tải lại đúng checksum rồi tra được từ trong gói audio ngoại tuyến. Không thay phép tải UI trên Pad.
