@@ -42,6 +42,10 @@ class PartialTransferUiTest {
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
+        if(!node.isDisplayed())node.performScrollTo()
+        node.assertIsDisplayed()
+    }
     private fun nav(t:String)=ui.onNode(hasText(t) and hasClickAction()).performClick()
     private fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
     private fun rows()=runBlocking{db.packs().first()}
@@ -85,9 +89,7 @@ class PartialTransferUiTest {
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
                 ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer?.bytes==PartialTlsOrigin.PREFIX.toLong()}
         }
-        val progress=ui.onNodeWithText("Đang tải: 8 KiB",substring=true)
-        if(!progress.isDisplayed())progress.performScrollTo()
-        progress.assertIsDisplayed()
+        assertVisibleOrScroll(ui.onNodeWithText("Đang tải: 8 KiB",substring=true))
         assertTrue(rows().none{it.kind=="audio"})
         log("$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
         return ex
@@ -231,8 +233,8 @@ class PartialTransferUiTest {
                 Playback.running.value!!.open(other,0)
             }
             until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_other_01"}}
-            ui.onNodeWithText(attribution).performScrollTo().assertIsDisplayed()
-            ui.onNode(cancel).performScrollTo().assertIsDisplayed()
+            assertVisibleOrScroll(ui.onNodeWithText(attribution))
+            assertVisibleOrScroll(ui.onNode(cancel))
             log("whileOnOtherLesson captionless=true cancelAvailable=true originalOwner=true stagedBytes=8192")
             ui.runOnIdle {
                 // A separate lesson has a long transcript; only local media is played.
