@@ -247,10 +247,22 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
         }
     }
 }
+private val dependencyNotices=listOf(
+    "Apache-2.0" to "APACHE-2.0.txt",
+    "nanojson" to "NANOJSON-NOTICE.txt",
+    "Rhino: giấy phép" to "RHINO-LICENSE.txt",
+    "Rhino: thông báo" to "RHINO-NOTICE.txt",
+    "Protobuf" to "PROTOBUF-LICENSE.txt",
+    "Android desugaring: giấy phép" to "DESUGAR-LICENSE.txt",
+    "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
+)
+
 @Composable fun Notices() {
     val ctx=LocalContext.current
     val notice=remember {ctx.assets.open("dictionary/NOTICE.md").bufferedReader().use{it.readText()}}
     var showLicense by rememberSaveable { mutableStateOf(false) }
+    var showDependencies by rememberSaveable { mutableStateOf(false) }
+    var selectedDependency by rememberSaveable { mutableStateOf<String?>(null) }
     var unavailableLink by rememberSaveable { mutableStateOf<String?>(null) }
     fun openSource(url:String) {
         unavailableLink=null
@@ -263,7 +275,25 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Heading("Quyền riêng tư")
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
-        Heading("Giấy phép");Text("OpenLearnTube và NewPipeExtractor: GPL-3.0. AndroidX, Media3 và OkHttp: Apache-2.0. Bài mẫu tự tạo với Flite 2.2.")
+        Heading("Giấy phép")
+        Text("OpenLearnTube: GPL-3.0. NewPipeExtractor: GPL-3.0-or-later. Bài mẫu tự tạo với Flite 2.2.")
+        Text("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath.")
+        Action(if(showDependencies) "Ẩn giấy phép thư viện" else "Đọc giấy phép thư viện offline") {
+            showDependencies=!showDependencies
+            if(!showDependencies) selectedDependency=null
+        }
+        if(showDependencies) {
+            dependencyNotices.forEach { (label,file) ->
+                val expanded=selectedDependency==file
+                Action(if(expanded) "Đóng: $label" else "Đọc: $label"){ selectedDependency=if(expanded) null else file }
+                if(expanded) {
+                    val content=remember(file) {
+                        ctx.assets.open("licenses/dependencies/$file").bufferedReader().use{it.readText()}
+                    }
+                    Text(content,modifier=Modifier.testTag("dependency-notice"))
+                }
+            }
+        }
         Heading("Từ điển Anh-Việt")
         Text("Chỉ đóng gói dữ liệu Anh-Việt từ Enjoy (7b3ae1d), theo CC BY-SA 4.0. Tệp en-vi.archive trong APK giữ nguyên nội dung của en-vi.sqlite.gz.")
         Text("Nguồn văn bản: cộng tác viên Wiktionary tiếng Việt; trích xuất bằng Wiktextract/Kaikki. Enjoy đã lọc dữ liệu, chuẩn hóa và ghi riêng các sửa chữa biên tập. OpenLearnTube không sửa dữ liệu.")
