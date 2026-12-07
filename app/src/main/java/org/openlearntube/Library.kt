@@ -189,7 +189,7 @@ internal class PackChecks(
         Heading("Ôn theo ngữ cảnh")
         if(c==null || r==null) {
             Text(if(cards.isEmpty())"Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên." else "Đã hết thẻ đến hạn.")
-            Action("Tìm video"){m.page="search"};return@Column
+            Action("Tìm video"){m.navigate("search")};return@Column
         }
         var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
         Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=MaterialTheme.typography.h5)
@@ -215,7 +215,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     val scroll=key(c?.id,i){rememberScrollState()}
     Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Quiz từ sổ từ")
-        if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.page="search"};return@Column}
+        if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.navigate("search")};return@Column}
         key(c.id,i) {
             val choices=remember(c,cards){quizChoices(c,cards)}
             var meaningMode by rememberSaveable {mutableStateOf(false)}
