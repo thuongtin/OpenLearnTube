@@ -182,8 +182,12 @@ if [[ "$mode" == caption-states ]]; then
 fi
 if [[ "$mode" == player-errors ]]; then
   player_phase(){
+    local fixture=PlayerFailureUiTest
+    case "$1" in
+      refreshExpiredStudyOnceKeepsCue|refreshExpiredStudyLoopKeepsCue) fixture=PlayerStudyRefreshUiTest ;;
+    esac
     guard
-    a shell am instrument -w -e f1Player yes -e class "org.openlearntube.PlayerFailureUiTest#$1" \
+    a shell am instrument -w -e f1Player yes -e class "org.openlearntube.$fixture#$1" \
       "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$tmp/player-$1.txt"
     grep -Eq '^OK \(1 test\)' "$tmp/player-$1.txt"
   }
