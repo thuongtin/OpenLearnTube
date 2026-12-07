@@ -1,0 +1,13 @@
+# TED trực tiếp trên APK alpha ab76cb3
+
+Ngày 07/12/2026 (+07), ba AVD live AOSP API 36 arm64 riêng, không có GMS. APK app [từ CI](https://github.com/thuongtin/OpenLearnTube/actions/runs/47760802464/artifacts/16033658868), SHA-256 `d446a7f5e902fe62221bb450d1ea67ade97e058aaa904a98a59c48139053a465`, khớp cả trước và sau cài ở mỗi AVD. Mỗi phiên dùng kho dữ liệu trống, mạng thường, một Android Share cho TED `eIho2S0ZahI`, không đổi ID, không dùng cache lời hoặc gói cục bộ.
+
+| Phiên | Bằng chứng và điểm dừng |
+|---|---|
+| Lượt đầu, công cụ `uiautomator dump` | MediaSession đang phát, mốc tăng từ 2.943 đến 6.030 ms; codec của tiến trình app mở AVC và Opus, có AudioTrack. Sau khi pause, công cụ đọc UI không trả node tại bước bật Học. Không bấm bật Học và không gọi lại nguồn trong phiên. |
+| Lượt riêng sau đối chứng ngoại tuyến, đọc cây accessibility bằng Android UiAutomation | Ngay trên APK đó, mốc phát tăng từ 2.945 đến 6.039 ms; tiến trình app mở AVC/Opus và có AudioTrack. Một lần bật Học lấy **229 cue EN và 247 cue VI**; Room có cue EN đã chọn trước 13.960–16.046 ms. Công cụ không định vị được duy nhất hàng transcript tương ứng để bấm; dừng trước khi nghe một lần, tra/lưu, ôn hoặc về lại câu. |
+| Lượt xác nhận chọn đúng hàng transcript | Một Share, một lần bật Học. MediaSession đi từ 2.945 đến 6.038 ms, lấy lại 229 cue EN/247 cue VI. Chọn hàng 13.960 ms bằng timestamp và câu nằm cùng một hàng có thể bấm. **Nghe một lần** dừng 16.055 ms, trễ 9 ms so với cuối cue 16.046 ms theo MediaSession. Tra và lưu một thẻ có nghĩa VI, đúng nguồn và mốc; **Nhớ** ghi một sự kiện quality 5, interval 1 ngày, streak 1, revision 1. **Nghe nguồn** từ Thư viện và xác nhận mở YouTube trả về đúng video ở 13.960 ms. Runner và bộ kiểm receipt đều thoát 0. |
+
+Công cụ UiAutomation là APK kiểm thử riêng, không thay APK alpha. Đối chứng ở AVD ngoại tuyến riêng, chế độ máy bay, trên bài mẫu cục bộ: công cụ đọc nút **Bật chế độ Học** (13 node, 21 ms) và sau thao tác đọc **Tắt chế độ Học** (32 node, 39 ms). Công cụ stock cũng đọc được nút ở bài mẫu này; kết quả không chứng minh mọi lần đọc cây UI đều lỗi hay hai thời gian đọc là độ trễ G2. Cả AVD live và AVD đối chứng đã dọn.
+
+**Phạm vi:** lượt cuối đạt vòng học live trên APK alpha này; hai lượt trước giữ nguyên kết quả dừng và mã thoát 1. Chênh 9 ms là đồng hồ MediaSession, không phải sai số âm thanh phát ra. Không suy ra âm lượng loa, số frame trình chiếu hoặc độ trễ G2 trên máy tham chiếu. Không thay phiên dài, khóa, xoay hoặc đo trên Pad; không có nghiên cứu với người học. [Bằng chứng snapshot trước](rc78-exact-live-ted.md) vẫn tách riêng.
