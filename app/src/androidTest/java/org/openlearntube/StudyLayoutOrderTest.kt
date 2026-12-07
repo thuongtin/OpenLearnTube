@@ -1,0 +1,38 @@
+package org.openlearntube
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class StudyLayoutOrderTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
+    private fun press(label:String)=button(label).performScrollTo().performClick()
+
+    @Test fun localCueAndListenAppearBeforeTokensAndManagement() {
+        val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
+        press("Học thử bài mẫu cục bộ")
+        ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
+        ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
+        press("Bật chế độ Học")
+        ui.waitUntil(10000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
+        fun top(node:SemanticsNodeInteraction)=node.getUnclippedBoundsInRoot().top
+        val cue=ui.onNode(hasText("Can you pick up my ticket?") and !hasClickAction())
+        val listen=button("Nghe một lần")
+        val word=button("ticket")
+        val manage=button("Đánh dấu bài")
+        assertTrue(top(cue)<top(listen))
+        assertTrue(top(listen)<top(word))
+        assertTrue(top(word)<top(manage))
+        press("Ẩn lời")
+        ui.onNodeWithText("ticket").assertDoesNotExist()
+        ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()
+        listen.assertIsEnabled()
+        button("Lặp câu").assertIsEnabled()
+        press("Hiện lời")
+        word.assertExists()
+    }
+}
