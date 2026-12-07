@@ -12,4 +12,4 @@ Hai lượt dùng cùng package và chứng thư Field QA nhưng **khác APK**. 
 
 **Đối chứng AVD riêng:** cùng APK có nút HTTPS, AVD API 36 tải hai gói rồi mở lạnh ở chế độ máy bay. Ứng dụng không có mạng hoạt động trước và sau lúc học, UID nhận/gửi 0/0 byte trong pha đó. Kết quả này không chuyển sang Pad.
 
-**Các phép còn thiếu:** G2 cần đo 30 từ trên Pad từ nhấc ngón đến khung hình đầu đọc được nghĩa (p95 ≤300 ms) và đo âm thanh tua/lặp thực (sai số ≤250 ms). [Hai p95 AVD trước đó](g2-fieldqa-0cf6156.md) vẫn vượt 300 ms. Với G4, phần tải HTTPS và mở lạnh từ tệp trên Pad đã có bằng chứng; còn kiểm học khi riêng Field QA mất mạng, với đối chứng truy cập HTTPS trước/sau.
+**Các phép còn thiếu:** G2 cần đo 30 từ trên Pad từ nhấc ngón đến khung hình đầu đọc được nghĩa (p95 ≤300 ms) và đo âm thanh tua/lặp thực (sai số ≤250 ms). [Hai p95 AVD trước đó](g2-fieldqa-0cf6156.md) vẫn vượt 300 ms. Với G4, phần tải HTTPS và mở lạnh từ tệp trên Pad đã có bằng chứng; [lượt tiếp theo khi tắt Wi-Fi riêng](g4-pad-cold-aba.md) đã kiểm học trong PID mới, nhưng chưa chứng minh cô lập toàn ứng dụng.
