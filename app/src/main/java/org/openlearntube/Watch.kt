@@ -4,6 +4,7 @@ import android.speech.tts.Voice
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
@@ -293,7 +294,9 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
         checked=true
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(s.term,style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() }.padding(vertical=8.dp))
+        // Give a newly opened dialog a non-editing input-focus target before the editor.
+        // Do not request focus when the selection or dictionary results change.
+        Text(s.term,style=MaterialTheme.typography.h5,modifier=Modifier.semantics { heading() }.focusable().padding(vertical=8.dp))
         Text(s.cue.text)
         val firstMeaning=m.entries.firstOrNull()
         // Keep the first result above secondary controls without putting all senses before them.
