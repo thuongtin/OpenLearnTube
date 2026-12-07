@@ -239,6 +239,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **[G4, cuộn Thư viện trên AVD](docs/evidence/g4-library-viewport.md):** gói không đổi giữ lại kết quả kiểm khi hàng bị cuộn ra/vào; file hỏng vẫn chặn phát, trả lại file gốc thì mở offline được. Không quy ca timeout CI cho lỗi này. [Gói bị từ chối ngay khi mở](docs/evidence/g4-rejected-pack-visible-state.md) làm mới và vô hiệu đúng nút đang nhìn mà không cần cuộn; khôi phục file đủ thì mở offline được.
 
+**G4, bài kiểm cửa sổ Android:** [CI API 36 ở revision cũ của PR #135](https://github.com/thuongtin/OpenLearnTube/actions/runs/47750902185/job/146404716741) lỗi `performMeasureAndLayout called during measure layout` khi bộ thử Compose đợi và đọc lại cây UI. Bài kiểm cuộn nay quan sát và cuộn cửa sổ Android thật; vẫn giữ callback nút đang bật trước khi sửa hỏng file, xác minh nút vô hiệu mà không cuộn lại và xác minh Media3 phát audio cục bộ sau khi khôi phục file. Không đổi mã app hay tiêu chí G4 trên Pad.
+
 **[G4, loại track khi mở lại gói](docs/evidence/g4-offline-media-manifest.md):** AVD ngoại tuyến tái hiện hai gói sai cấu hình được chấp nhận dù hash khớp, gồm video chỉ có hình. Bản sửa từ chối gói sai, vẫn mở được ba cấu hình hợp lệ và giữ thẻ/lịch ôn; không thay bằng chứng tải từ UI trên Pad.
 
 **[G4, track sai vai trò](docs/evidence/g4-offline-media-manifest.md#tệp-có-thêm-track-sai-vai-trò):** gói chỉ âm thanh không nhận tệp có hình; tệp hình của gói tách luồng không nhận thêm tiếng. Kiểm cả tải lẫn mở offline và đối chiếu hash gói tốt trước đó sau một lượt tải bị từ chối. Chỉ đo trên AVD riêng.
