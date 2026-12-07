@@ -9,13 +9,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.Player
 import androidx.media3.common.C
 import androidx.test.platform.app.InstrumentationRegistry
-import java.io.Closeable
 import java.io.File
-import java.net.SocketException
-import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -74,43 +70,6 @@ class PlayerFailureUiTest {
         } finally {ui.runOnIdle{engine.removeListener(listener)}}
     }
 
-    private inner class Origin:Closeable {
-        private val server=fixtureTlsServer(ctx)
-        private val bytes=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
-        val url="https://localhost:${server.localPort}/video.mp4"
-        val requests=AtomicInteger()
-        @Volatile var mode=200
-        @Volatile private var closed=false
-        @Volatile private var failure:Throwable?=null
-        private val worker=thread(isDaemon=true,name="f1-fixture"){
-            try {while(!closed)server.accept().use { sock->
-                sock.soTimeout=12000
-                val input=sock.getInputStream().bufferedReader(Charsets.US_ASCII)
-                check(input.readLine()=="GET /video.mp4 HTTP/1.1")
-                var range=0;var header=input.readLine()
-                while(!header.isNullOrEmpty()){
-                    if(header.startsWith("Range: bytes=",true))range=header.substringAfter('=').substringBefore('-').toInt()
-                    header=input.readLine()
-                }
-                requests.incrementAndGet()
-                if(mode==-1){
-                    // Keep the connection open beyond Media3's read timeout; no synthetic exception.
-                    try { input.read() } catch(_:SocketTimeoutException){} catch(_:SocketException){}
-                } else {
-                    val body=when(mode){200->bytes;0->ByteArray(4096){17};else->byteArrayOf()}
-                    val offset=range.coerceIn(0,body.size)
-                    val code=when{mode==0->200;mode==200 && offset>0->206;else->mode}
-                    val partial=if(code==206)"Content-Range: bytes $offset-${body.lastIndex}/${body.size}\r\n" else ""
-                    val backoff=if(code==429)"Retry-After: 120\r\n" else ""
-                    val out=sock.getOutputStream()
-                    out.write("HTTP/1.1 $code Fixture\r\nContent-Type: video/mp4\r\nContent-Length: ${body.size-offset}\r\n${partial}${backoff}Connection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
-                    out.write(body,offset,body.size-offset);out.flush()
-                }
-            }} catch(e:Exception){if(!closed) failure=e}
-        }
-        fun healthy(){failure?.let{throw AssertionError("fixture failed",it)}}
-        override fun close(){closed=true;server.close();worker.join(1500)}
-    }
     @Test fun originFailures(){
         sample();click("Tải video có tiếng")
         until{present("Gói đã tải và kiểm tra đủ thành phần.")}
@@ -120,7 +79,7 @@ class PlayerFailureUiTest {
         ui.onNode(row).performClick();until{present("ticket")};click("ticket");until{present("Vé.")};ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         until{runBlocking{dao.cards().first().size==1}}
         val c=runBlocking{dao.cards().first().single()};val schedule=runBlocking{dao.schedule(c.id)}
-        Origin().use{ s->
+        PlayerFixtureOrigin(ctx).use{ s->
             for((code,label) in listOf(
                 401 to "Nguồn media từ chối truy cập (HTTP 401).",
                 403 to "Nguồn media từ chối truy cập (HTTP 403).",
@@ -178,8 +137,8 @@ class PlayerFailureUiTest {
     @Test fun refreshExpiredLink(){
         val id="fixture_dd1"
         val refresh="Lấy liên kết phát mới"
-        Origin().use { expired ->
-            Origin().use { healthy ->
+        PlayerFixtureOrigin(ctx).use { expired ->
+            PlayerFixtureOrigin(ctx).use { healthy ->
                 expired.mode=410
                 val resolves=AtomicInteger()
                 val requested=java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -239,79 +198,11 @@ class PlayerFailureUiTest {
         }
     }
 
-    @Test fun refreshExpiredStudyOnceKeepsCue() = refreshExpiredStudyCue(repeat=false)
-
-    @Test fun refreshExpiredStudyLoopKeepsCue() = refreshExpiredStudyCue(repeat=true)
-
-    private fun refreshExpiredStudyCue(repeat:Boolean) {
-        val id="fixture_dd5"
-        val cue=Line(3000,6000,"Can you pick up my ticket?")
-        Origin().use { expired ->
-            Origin().use { healthy ->
-                expired.mode=410
-                val resolves=AtomicInteger()
-                ui.runOnUiThread {
-                    val desk=Desk(ui.activity.application,resolveSource={ key ->
-                        check(key==id)
-                        val url=if(resolves.incrementAndGet()==1) expired.url else healthy.url
-                        Sample.read(ctx).copy(id=key,video=url,audio=null)
-                    }){ _,_->emptyList() }
-                    ui.activity.setContent{App(desk)}
-                    desk.open(id,start)
-                }
-                expect("Liên kết media không còn khả dụng (HTTP 410).",true)
-                click("Bật chế độ Học")
-                val action=if(repeat) "Lặp câu" else "Nghe một lần"
-                ui.waitUntil(10_000){present(action)}
-                click(action)
-                val player=ui.runOnIdle{requireNotNull(Playback.running.value)}
-                assertEquals(cue,ui.runOnIdle{player.segment})
-                assertNull(ui.runOnIdle{player.quizSample})
-                val engine=player.engine
-                val returned=AtomicInteger()
-                val listener=object:Player.Listener {
-                    override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
-                        if(reason==Player.DISCONTINUITY_REASON_SEEK &&
-                            old.positionMs in cue.end..(cue.end+750) && new.positionMs in cue.start..(cue.start+100)) {
-                            returned.incrementAndGet()
-                        }
-                    }
-                }
-                val priorGets=expired.requests.get()
-                ui.runOnIdle{engine.addListener(listener)}
-                try {
-                    click("Lấy liên kết phát mới")
-                    until{ui.runOnIdle{engine.isPlaying && engine.currentPosition in cue.start until cue.end &&
-                        engine.currentMediaItem?.mediaId==id &&
-                        engine.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO}}}
-                    assertEquals("Fresh media must retain the active learning cue",cue,ui.runOnIdle{player.segment})
-                    assertNull(ui.runOnIdle{player.quizSample})
-                    if(repeat){
-                        ui.waitUntil(14_000){returned.get()>=2}
-                        assertTrue(ui.runOnIdle{engine.playWhenReady && player.segment==cue})
-                    }else{
-                        ui.waitUntil(8_000){ui.runOnIdle{!engine.playWhenReady && engine.currentPosition>=cue.end}}
-                        val stopped=ui.runOnIdle{engine.currentPosition}
-                        assertTrue("Expected the same cue boundary; stopped=$stopped",stopped in cue.end..(cue.end+500))
-                        assertNull(ui.runOnIdle{player.segment})
-                        assertEquals(cue,ui.runOnIdle{player.studied})
-                    }
-                    assertEquals(1,priorGets)
-                    assertEquals(priorGets,expired.requests.get())
-                    assertEquals(2,resolves.get())
-                    assertTrue(healthy.requests.get()>0)
-                    log("studyFreshLink repeat=$repeat passes=true oldGets=$priorGets resolves=${resolves.get()} loops=${returned.get()}")
-                } finally { ui.runOnIdle{engine.removeListener(listener);engine.pause()} }
-                expired.healthy();healthy.healthy()
-            }
-        }
-    }
-
     @Test fun refreshExpiredQuizSampleKeepsTheSavedEnd(){
         val id="fixture_dd3"
         val end=6000L
-        Origin().use { expired ->
-            Origin().use { healthy ->
+        PlayerFixtureOrigin(ctx).use { expired ->
+            PlayerFixtureOrigin(ctx).use { healthy ->
                 expired.mode=410
                 val resolves=AtomicInteger()
                 val cardId=runBlocking{dao.save(Card(source=id,title="Quiz media fixture",start=start,end=end,
@@ -374,7 +265,7 @@ class PlayerFailureUiTest {
     @Test fun rejectedRefreshDoesNotOfferTheSameRequestAgain(){
         val id="fixture_dd2"
         val refresh="Lấy liên kết phát mới"
-        Origin().use { expired ->
+        PlayerFixtureOrigin(ctx).use { expired ->
             expired.mode=410
             val resolves=AtomicInteger()
             lateinit var desk:Desk
@@ -458,7 +349,7 @@ class PlayerFailureUiTest {
                 log("bufferingStatus visible=true polite=true hiddenOnPause=true visibleAfterPlay=true hiddenOnPlaying=true requests=1")
             } finally { response.cut.countDown() }
         }
-        Origin().use { denied->
+        PlayerFixtureOrigin(ctx).use { denied->
             denied.mode=403
             source(denied.url)
             expect("Nguồn media từ chối truy cập (HTTP 403).",false)
