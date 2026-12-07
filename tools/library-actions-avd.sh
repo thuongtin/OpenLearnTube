@@ -18,11 +18,24 @@ a install --user 0 "$apk"; a install --user 0 "$tests"
 # Exercise the real offline-pack row on a fresh app before seeding Library data.
 # Keep this separate from the six cold-persistence stages and their Room fixtures.
 guard
+viewport_rc=0
 viewport=$(a shell am instrument -w -e g4Viewport 1 -e class org.openlearntube.PackViewportUiTest \
-  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+  "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r') || viewport_rc=$?
 printf '%s\n' "$viewport"
+# Keep the fixture's restricted logs even when ADB or JUnit returns a failure.
+viewport_log_rc=0
+if guard; then
+  a logcat -d -s 'OLT-PackViewport:I' '*:S' || {
+    viewport_log_rc=$?
+    printf 'Viewport diagnostics unavailable: logcat failed.\n' >&2
+  }
+else
+  viewport_log_rc=1
+  printf 'Viewport diagnostics unavailable: AVD identity or transport changed.\n' >&2
+fi
+if ((viewport_rc != 0)); then exit "$viewport_rc"; fi
 grep -Fxq 'OK (1 test)' <<<"$viewport"
-a logcat -d -s 'OLT-PackViewport:I' '*:S'
+if ((viewport_log_rc != 0)); then exit "$viewport_log_rc"; fi
 guard
 a shell pm clear --user 0 "$pkg" | tr -d '\r' | grep -Fxq 'Success'
 # Separate caption-fixture case. Reset this owned AVD app before the cold-persistence suite.
