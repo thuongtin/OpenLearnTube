@@ -20,11 +20,18 @@ Không tạo tài khoản, ghi âm, chụp màn hình, lưu câu trả lời t�
   lạnh. **Chưa chốt bài song ngữ**: VI ở cue đầu lệch nghĩa. Chốt cue/bài
   có lời phù hợp hoặc cấu hình EN-only thống nhất đã kiểm rồi mới điền
   [phiếu khóa bài](setup.blank.md). Không trả lời trước cách thao tác trong app.
+- **TED trên alpha hiện tại không chọn cho bài song ngữ:** [tiền kiểm
+  `ab76cb3`](../../docs/evidence/learner-material-ab76cb3.md) xác nhận cả
+  hai dòng xuất hiện nhưng khác nghĩa ở khoảng 44 giây. Có track VI
+  hoặc hai cue chồng thời gian chưa đủ để dùng song ngữ. Không trộn cấu
+  hình EN-only vào nhóm đã bắt đầu với bài khác.
 - **Ứng viên chỉ phụ đề EN:** [Stanford trên APK CI có cùng cây Git với main `46a77bc`](../../docs/evidence/learner-stanford-ui-46a77bc.md).
   Cue [35.559, 41.559) ms, cụm `graduated from college`, nghĩa dự kiến
   “tốt nghiệp đại học”. Track EN thủ công, tra nghĩa VI từ đơn và lưu nghĩa
   riêng cho cụm; sau mở lạnh, trở lại đúng câu từ thẻ Ôn. Đây là tiền kiểm
-  AVD, chưa khóa bài hoặc thử với người học. [Lượt cũ trên PR #78](../../docs/evidence/learner-stanford-en-only-rc78.md)
+  AVD, chưa khóa bài hoặc thử với người học. [Trên alpha `ab76cb3`](../../docs/evidence/learner-material-ab76cb3.md)
+  đã lưu được đúng cụm, chưa kiểm được bước mở lạnh vì công cụ dừng.
+  Không lấy phép mở lạnh của bản trước làm kết quả bản này. [Lượt cũ trên PR #78](../../docs/evidence/learner-stanford-en-only-rc78.md)
   có một lần mở nguồn chậm; tính thời gian từ lúc trao link, không mở sẵn
   nguồn và không trộn với cấu hình TED/song ngữ.
 - Dùng một không gian app sạch, riêng cho mỗi mã thử; chỉ mở màn hình đầu.
