@@ -6,19 +6,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: {distribution: temurin, java-version: '17'}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - run: python3 tools/test-study-restore.py
       - run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
       - run: ./gradlew :app:lintDebug
       - run: cd app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: OpenLearnTube-debug
           path: app/build/outputs/apk/debug/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: instrumentation
           path: app/build/outputs/apk/androidTest/debug/*.apk
@@ -30,10 +30,10 @@ jobs:
       matrix:
         api: [24, 35, 36]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with: {name: OpenLearnTube-debug, path: apk}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with: {name: instrumentation, path: tests}
       - name: Enable emulator acceleration
         run: |
@@ -48,7 +48,7 @@ jobs:
           script: tools/device-suite-avd.sh emulator-5554 apk/app-debug.apk tests/app-debug-androidTest.apk
       - name: Retain guest evidence on suite failure
         if: failure() && matrix.api != 36
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: device-${{ matrix.api }}-attempt-${{ github.run_attempt }}-evidence
           path: device-suite-evidence/
@@ -67,10 +67,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with: {name: OpenLearnTube-debug, path: apk}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with: {name: instrumentation, path: tests}
       - name: Enable emulator acceleration
         run: |
@@ -84,7 +84,7 @@ jobs:
           script: OLT_EXPECT_AOSP_API24=1 tools/device-suite-avd.sh emulator-5554 apk/app-debug.apk tests/app-debug-androidTest.apk
       - name: Retain AOSP suite evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: minimum-api-aosp-attempt-${{ github.run_attempt }}-evidence
           path: device-suite-evidence/
@@ -100,10 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: {distribution: temurin, java-version: '17'}
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
