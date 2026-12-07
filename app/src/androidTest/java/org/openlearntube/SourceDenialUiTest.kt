@@ -38,11 +38,30 @@ class SourceDenialUiTest {
     }
 
     private fun click(label:String)=ui.onNode(hasText(label) and hasClickAction()).performClick()
-    private fun query(value:String) {
+    private fun replaceQuery(value:String) {
         val fieldMatcher=hasText(field) and hasSetTextAction()
-        // Wait for this Activity to publish its real input before the first test action.
-        ui.waitUntil(10000) { ui.onAllNodes(fieldMatcher).fetchSemanticsNodes(atLeastOneRootRequired=false).size==1 }
-        ui.onNode(fieldMatcher).performTextReplacement(value)
+        var missingRoot=0
+        // The first Activity may get a semantics root before the window finishes taking focus.
+        // A disappearing root fails before SetText dispatch; do not retry Submit or provider calls.
+        ui.waitUntil(10_000) {
+            if(!ui.runOnUiThread { ui.activity.hasWindowFocus() }) return@waitUntil false
+            val fields=ui.onAllNodes(fieldMatcher).fetchSemanticsNodes(atLeastOneRootRequired=false)
+            if(fields.size!=1) return@waitUntil false
+            try {
+                ui.onNode(fieldMatcher).performTextReplacement(value)
+                true
+            } catch(e:IllegalStateException) {
+                if(e.message?.startsWith("No compose hierarchies found in the app.")!=true) throw e
+                missingRoot++
+                false
+            }
+        }
+        ui.onNode(fieldMatcher).assertTextContains(value)
+        Log.i("OLT-F1Search","queryFieldFocused=true rootDisappearedBeforeSetText=$missingRoot")
+    }
+
+    private fun query(value:String) {
+        replaceQuery(value)
         click(start)
     }
 
@@ -143,7 +162,7 @@ class SourceDenialUiTest {
         ui.onNodeWithText(retry).assertIsDisplayed()
         var previousAction: (() -> Unit)? = null
         ui.runOnIdle { previousAction=checkNotNull(desk.retry) }
-        ui.onNode(hasText(field) and hasSetTextAction()).performTextReplacement("unsent draft")
+        replaceQuery("unsent draft")
         // A bound click may already be queued before the edited TextField recomposes.
         ui.runOnIdle { checkNotNull(previousAction).invoke() }
         ui.waitUntil(10000) { !desk.busy }
