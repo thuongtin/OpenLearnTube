@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Snapshot alpha `a17d381`:** [Bàn giao](./docs/evidence/handoff-a17d381.md) ghi cặp APK CI, checkout sạch, 5/5 Android Share ngoại tuyến và công thức F-Droid đã kiểm. Một Android Share live có link trong ngoặc vào PLAYING trên AVD không GMS, có timestamp trình chiếu và AudioTrack. Chưa phát hành và giữ nguyên các gate ngoài AVD.
+
 **F1, kết nối thất bại trước bước phát:** lỗi kết nối bị từ chối và không có đường tới nguồn nay báo lỗi kết nối cho tìm và mở video; vẫn chỉ gửi lại khi bấm Thử lại. AVD API 36 dùng lỗi giả lập: hai ca mới không thấy thông báo mong đợi trên bản cũ, sau sửa thấy đúng; lượt đủ 9/9 xác nhận tìm phục hồi với đúng truy vấn và lần mở lại gặp 429 không tự gửi thêm hay ghi lịch sử. Giữ riêng các lần ca 403 hết hạn trước thao tác nhập liệu lúc khởi tạo màn; chưa xác định nguyên nhân. Không kết luận về YouTube live hoặc Pad.
 
 **F1, chia sẻ kèm nhiều liên kết:** Bản cũ lấy URL đầu tiên rồi bỏ qua video hợp lệ nằm sau. Parser nay chọn video YouTube hợp lệ đầu tiên, giữ nguyên dạng liên kết và tên miền được chấp nhận; không mở liên kết xen lẫn. Test parser tái hiện lỗi trước sửa và đạt sau sửa. Trên AVD API 36 không có mạng, 3/3 ca Android Share đạt: hai ca liên kết không hợp lệ giữ nguyên hành vi; ca nhiều URL mở đúng gói audio địa phương và bắt đầu phát. Đây là kiểm đường nhận Share và gói fixture, không phải lượt phát YouTube live hoặc kiểm Pad.
