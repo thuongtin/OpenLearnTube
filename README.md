@@ -18,7 +18,7 @@ git switch --detach ab76cb3ad08c9e8270c2f2945ac384c7391d4882
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Nếu dùng ZIP từ CI, giải nén và chạy `shasum -a 256 -c SHA256SUMS` trong thư mục chứa APK trước khi cài. Dùng emulator riêng hoặc thiết bị thử đã được đồng ý, luôn kiểm model và serial trước khi cài. Những lệnh sau dành cho **hai APK build cùng một lượt trên máy này**, trong AVD dùng một lần:
+Dùng emulator riêng hoặc thiết bị thử đã được đồng ý, luôn kiểm model và serial trước khi cài. Những lệnh sau dành cho **hai APK build cùng một lượt trên máy này**, trong AVD dùng một lần:
 
 ```sh
 adb devices -l
@@ -27,7 +27,17 @@ adb -s SERIAL install -r app/build/outputs/apk/androidTest/debug/app-debug-andro
 adb -s SERIAL shell am instrument -w org.openlearntube.android.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. Nếu lấy cả hai APK từ CI, chọn cặp cùng run và kiểm hash theo biên bản. Không trộn APK CI với APK instrumentation cục bộ; nếu Android từ chối vì khác chữ ký thì dừng, không gỡ hoặc xóa dữ liệu để cài đè. CI kiểm API 24, 35 và 36.
+Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. Không trộn APK CI với APK instrumentation cục bộ; nếu Android từ chối vì khác chữ ký thì dừng, không gỡ hoặc xóa dữ liệu để cài đè. CI kiểm API 24, 35 và 36.
+
+### Kiểm APK tải từ CI
+
+Chọn ZIP debug và ZIP instrumentation **cùng một CI run** theo [biên bản bàn giao](docs/evidence/handoff-ab76cb3.md), rồi giải nén vào chung một thư mục mới. Tính SHA-256 của hai APK đã giải nén:
+
+```sh
+shasum -a 256 app-debug.apk app-debug-androidTest.apk
+```
+
+Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SHA-256 sau giải nén** của biên bản. Nếu chỉ cần APK debug, chạy `shasum -a 256 -c SHA256SUMS` trong thư mục giải nén ZIP debug. File này không bao gồm APK instrumentation.
 
 ## Spike online có chủ đích
 
