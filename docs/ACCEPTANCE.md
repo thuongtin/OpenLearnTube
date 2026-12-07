@@ -1,5 +1,25 @@
 # Nghiệm thu OpenLearnTube Android
 
+## Trạng thái nghiệm thu theo PRD 2.0
+
+Bảng này tách kết quả kỹ thuật theo môi trường. **Bản alpha chưa đủ bằng chứng phát hành.** Các mục cũ phía dưới là lịch sử từng phép, không phải kết quả đã chạy lại trên cùng bản hoặc cùng thiết bị.
+
+| Mục | Đã có bằng chứng | Phần còn mở |
+|---|---|---|
+| G1, phát YouTube | [3/3 ID đã phát trên QA Pad](evidence/turner-playback.md), có frame và AudioTrack. [AVD đã phát trực tuyến khi màn hình khóa](evidence/g1-locked-youtube-avd.md). | Cần một phiên video trực tuyến dài 60 phút trên Pad, có xác nhận nghe, khóa màn hình, điều khiển hệ thống, xoay và mở lại lệch ≤2 giây. Không ghép phiên offline Pad với phiên live AVD để tính đạt. |
+| G2, câu và tra | TTML 20/20 mốc; đã đo p95 trên AVD và có cả lượt vượt ngưỡng. Probe từ điển Pad chỉ đo tới danh sách nghĩa, chưa tới frame. | Trên Pad tra 30 từ, tới frame có nghĩa, p95 ≤300 ms. Đo riêng âm thanh tua/lặp thực với ngưỡng ≤250 ms. |
+| G3, sổ từ và SM-2 | Có phép Room và UI QA: lưu từ, cụm, lịch 1 rồi 6 ngày, Quên đặt lại và chặn chấm đôi. | Các phép Room và UI chứng minh những phần khác nhau; không dùng để suy ra hiệu quả học. |
+| G4, gói offline | Hai gói audio/video tải qua UI từ fixture HTTPS; học qua mở lạnh ở chế độ máy bay trên AVD. Có [thiếu chỗ thật trên filesystem giới hạn](evidence/g4-hard-space.md) và [gián đoạn giữa lượt tải](evidence/g4-partial-transfer.md). | Pad mới có probe HTTPS và UI với gói seed. Chưa có phiên trên Pad tự tải đủ hai gói rồi học qua mở lạnh khi mất mạng. |
+| G5, Android và riêng tư | API 24/35 có CI; đã kiểm đường học và xoay vùng chọn trên QA Pad. Có [TalkBack](evidence/g5-talkback-meaning-order.md) và [đối chứng log release](evidence/g5-fdroid-f3cc8a1-offline-privacy.md) trên AVD. | Chưa có kết quả TalkBack và mất audio focus trên Pad. Trace không request của phiên AVD không phải nghiệm thu mạng trên Pad. |
+| G6, thời điểm ôn và quiz | [Hai ngày lịch thật trên cùng AVD](evidence/g6-real-calendar-avd.md), giữ nguyên APK và dữ liệu, quiz không đổi lịch; ca đồng nghĩa, cụm và thiếu nghĩa có đối chứng riêng. | Không chạy lại phép hai ngày để thay nghiên cứu. |
+| Nghiên cứu học tập | Đã có [phiếu và quy trình đo](FIELD-TEST.md), chưa có kết quả người học. | Cùng 5 người đồng thuận; **ít nhất 4 người trong số đó đạt cả hai việc**: tự lưu trong 180 giây và tự tìm lại đúng câu ở buổi sau. Không dùng người mô phỏng hoặc cộng hai nhóm đạt riêng. |
+
+**QA chạy song song với bản chính:** Trên AOSP API 36 ở chế độ máy bay, đã cài APK chính lưu trữ của đợt `560a942` và QA cũ, tạo lịch sử thử bằng UI riêng của từng app, rồi chỉ nâng cấp QA lên biến thể cục bộ `f701d4e`. SHA của APK chính đã cài, UID, thời điểm cài lần đầu và SHA của cả file Room lẫn WAL giữ nguyên. QA vẫn hiện bài trên trang Hôm nay sau mở lạnh và giữ mốc 2.048 ms. Hai UID đều bị từ chối khi đọc Room của app còn lại. Đây là dữ liệu thử trên AVD, không xác nhận trạng thái hiện tại hay thao tác cài đặt trên Xiaomi Pad Mini.
+
+**Bàn giao alpha `f701d4e`:** [APK CI, build sạch và F-Droid unsigned](evidence/handoff-f701d4e.md). Trên APK CI `c9c40ac` đã đối chiếu trùng nội dung ứng dụng với bản ứng viên, hai AVD AOSP API 36 riêng: TED trực tiếp có EN/VI, nghe một câu, tra và lưu, chấm Nhớ rồi trở lại đúng 13.960 ms. Hai gói fixture HTTPS tải qua UI và học được sau mở lạnh không mạng; 0 packet đi từ UID app khi học gói trong phiên bật mạng và p95 tra 227,189 ms/30 lượt. Kết quả trước đó vượt ngưỡng vẫn giữ nguyên. Không thay nghiệm thu Pad hoặc nghiên cứu 5 người.
+
+**G2, đối chiếu scheduler:** Lượt chẩn đoán trên AOSP API 36, app build cục bộ từ cây mã `1c4a8ba`, ghép đủ 30 mẫu với trace không báo mất dữ liệu; p95 tới khi test quan sát được nghĩa là 184,126 ms, p95 tới callback frame bổ sung là 216,438 ms. Lượt trace rộng bị mất sự kiện, không dùng quy nguyên nhân. Chưa tái hiện 540,186 ms trên APK CI cũ; đây không phải phép đo bảng nghĩa/loa Pad.
+
 **Bàn giao alpha `1c4a8ba`:** [APK CI, build sạch và F-Droid unsigned](evidence/handoff-1c4a8ba.md). Hai lượt chức năng trên đúng APK đạt 4/4 pha, 0 packet đi từ UID app khi học gói với mạng bật. P95 tra trên AVD: 540,186 ms và 256,809 ms; giữ cả kết quả vượt và dưới ngưỡng. Không thay nghiệm thu Pad hoặc nghiên cứu 5 người.
 
 **Bàn giao alpha `3eea7c5`:** [Cặp APK CI, build từ checkout sạch và kiểm ngoại tuyến](evidence/handoff-3eea7c5.md). README ghim cùng commit với APK tải về. Hai pha dùng fixture HTTPS và mở lại ở chế độ máy bay đều đạt trên AVD API 36. Không thay các phép Pad hoặc nghiên cứu 5 người.
