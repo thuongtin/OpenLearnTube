@@ -57,6 +57,22 @@ class StudyTest {
         assertNull(YoutubeSource.id("https://example.org/watch?v=jNQXAC9IVRw"))
     }
 
+    @Test fun shareRecognizesStandaloneWrappedVideoLinks() {
+        val id = "jNQXAC9IVRw"
+        val watch = "https://www.youtube.com/watch?v=$id"
+        val short = "https://youtu.be/$id"
+        val different = "https://youtu.be/UF8uR6Z6KLc"
+        assertEquals(id, YoutubeSource.id("Đọc: https://example.invalid/story\nXem: ($short). $different"))
+        assertEquals(id, YoutubeSource.id("<$watch>"))
+        assertEquals(id, YoutubeSource.id("\"$short\""))
+        assertEquals(id, YoutubeSource.id("“$watch”"))
+        assertEquals(id, YoutubeSource.id("‘$short’"))
+        assertNull(YoutubeSource.id("(<$short)"))
+        assertNull(YoutubeSource.id("https://example.invalid/?next=($watch)"))
+        assertNull(YoutubeSource.id("(<https://youtube.com.example.invalid/watch?v=$id>)"))
+        assertNull(YoutubeSource.id("https://youtu.be/not-a-video-id"))
+    }
+
     @Test fun mixedShareUsesFirstSupportedVideoLink() {
         val first = "jNQXAC9IVRw"
         val second = "UF8uR6Z6KLc"
