@@ -73,7 +73,20 @@ class Desk internal constructor(
     var video by mutableStateOf<Video?>(null); private set
     private var returnPage:String?=null
     fun watch(){if(page!="watch")returnPage=page;page="watch"}
-    fun back(){page=if(page=="watch") returnPage ?: "home" else "home";returnPage=null}
+    internal fun navigate(destination:String) {
+        if(page==destination)return
+        leaveSourceRoute()
+        if(destination=="watch")watch()
+        else { page=destination;returnPage=null }
+    }
+    fun back() = navigate(if(page=="watch") returnPage ?: "home" else "home")
+
+    private fun leaveSourceRoute() {
+        // Retire a pending source open, not the current media session or an offline transfer.
+        if(busy || retryRequest!=null || resumeAsk!=null)message=""
+        retireLoad()
+        resumeAsk=null
+    }
     var learning by mutableStateOf(false); private set
     private var dictionaryPrepareJob:Job?=null
     fun toggleLearning() {

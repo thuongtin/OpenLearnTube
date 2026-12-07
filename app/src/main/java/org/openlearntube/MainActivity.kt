@@ -64,7 +64,7 @@ class MainActivity:ComponentActivity() {
                     listOf("home" to "Hôm nay","search" to "Tìm","library" to "Thư viện").forEach { (p,text) ->
                         TextButton(onClick={
                             if(m.page=="search" && p!="search") finishSearchInput()
-                            m.closeLookup(); m.message="";m.page=p
+                            m.closeLookup(); m.message="";m.navigate(p)
                         }) { Text(text) }
                     }
                 }
@@ -93,13 +93,13 @@ class MainActivity:ComponentActivity() {
                         } else {
                             Heading("Hôm nay")
                             Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
-                            Action("Ôn thẻ đến hạn"){m.page="review"}
-                            if(m.video!=null) Action("Về trình phát"){m.watch()}
+                            Action("Ôn thẻ đến hạn"){m.navigate("review")}
+                            if(m.video!=null) Action("Về trình phát"){m.navigate("watch")}
                             history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
                             Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
-                            Action("Quiz từ câu đã lưu"){m.page="quiz"}
-                            Action("Khôi phục dữ liệu học"){m.page="restore"}
-                            Action("Quyền riêng tư và giấy phép"){m.page="licenses"}
+                            Action("Quiz từ câu đã lưu"){m.navigate("quiz")}
+                            Action("Khôi phục dữ liệu học"){m.navigate("restore")}
+                            Action("Quyền riêng tư và giấy phép"){m.navigate("licenses")}
                         }
                     }
                 } }
