@@ -215,7 +215,8 @@ class VoiceLookupUiTest {
                 until("framework voice request"){busy()}
                 button(pendingVoice,forward,enabled=false)
                 click("Đóng bảng tra");until("lookup dismissed"){!present("Đóng bảng tra")}
-                click("Ẩn lời",backward);until("caption control changed"){present("Hiện lời")}
+                // Caption visibility follows the word strip in study mode.
+                click("Ẩn lời",forward);until("caption control changed"){present("Hiện lời")}
                 assertTrue("UI must respond before the engine returns its catalog",busy())
                 Log.i("OLT-F3","mode=dismiss controlWhileCatalogPending=true")
             } finally {shell("run-as lab.openlearn.voice rm -f files/initializing")}
@@ -276,7 +277,7 @@ class VoiceLookupUiTest {
         if(mode!="local"){
             phase("save-card")
             val meaning=if(mode=="none")"Bông, phiếu." else "Thẻ, biển."
-            click("ticket",backward)
+            click("ticket",forward)
             click(meaning,forward)
             click("Lưu từ và câu")
             until("saved message and persisted card"){present("Đã lưu vào sổ từ.") && runBlocking{dao.cards().first().any{
