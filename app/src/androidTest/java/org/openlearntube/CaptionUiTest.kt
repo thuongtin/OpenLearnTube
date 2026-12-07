@@ -324,7 +324,9 @@ class CaptionUiTest {
                 ui.runOnIdle{val v=Playback.activeSource.value!!;assertNull(v.en);assertEquals(k=="vi",v.vi?.language=="vi")}
                 assertAbsentControls()
             }
-            advance(k);click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
+            advance(k)
+            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Đánh dấu bài") and hasClickAction())
+            click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
             val dao=StudyDb.get(ctx).dao()
             until{runBlocking{(dao.lesson(ids.getValue(k))?.position ?: 0)>0}}
             Log.i("OLT-F2","$k bookmarked=true")

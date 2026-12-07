@@ -110,12 +110,10 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                 .testTag("playback-buffering-status")
                 .semantics { liveRegion=LiveRegionMode.Polite })
         }
+        val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
-                Heading(v.title)
-                val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
-                val marked=marks.any{it.id==v.id}
-                Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
+                if(!m.learning) LessonIdentity(m,v)
                 if(problem!=null) {
                     Text(problem.message)
                     if(!m.refreshDenied(pl.currentMediaItem)) {
@@ -131,14 +129,6 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                         }
                     }
                 }
-                Actions {
-                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){
-                        m.toggleLearning()
-                        // The quiz owns its cue end independently of the study display mode.
-                        if(service?.quizSample==null) service?.continuous()
-                    }
-                    if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
-                }
                 if(m.learning) {
                     val cue=service?.studied ?: current
                     if("en" in v.savedCaptions) Text("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).")
@@ -152,42 +142,75 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                         enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
                     )
                     else {
-                        Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công")
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(if(v.en?.auto==true)"EN · tự sinh" else "EN · thủ công",style=MaterialTheme.typography.caption)
+                            cue?.let { Text("Câu %d:%02d".format(it.start/60000,it.start/1000%60),style=MaterialTheme.typography.caption) }
+                        }
                         if(!m.hidden && cue!=null) {
                             Text(cue.text,style=MaterialTheme.typography.h6)
                             if(m.showVi) Transcript.translation(cue,v.vi?.lines.orEmpty())?.let {Text(it.text)}
+                        }
+                        if(cue!=null) Actions {Action("Nghe một lần"){service?.listen(cue,false)}; Action("Lặp câu"){service?.listen(cue,true)}}
+                        if(!m.hidden && cue!=null) {
                             Text("Chạm từ để tra hoặc mở rộng thành cụm:")
                             Actions { tokens.findAll(cue.text).forEachIndexed { i,word-> Action(word.value){m.pick(cue,i)} } }
                         }
-                        if(cue!=null) Actions {Action("Nghe một lần"){service?.listen(cue,false)}; Action("Lặp câu"){service?.listen(cue,true)}}
                         Actions { Action("Phát liên tục"){service?.continuous();pl.play()}; listOf(.75f,1f,1.25f).forEach { Action("${it}×"){pl.setPlaybackSpeed(it)} } }
                         if(v.vi!=null) Action(if(m.showVi)"Ẩn VI" else "Hiện VI"){m.showVi=!m.showVi}
                     }
+                }
+                Actions {
+                    Action(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học"){
+                        m.toggleLearning()
+                        // The quiz owns its cue end independently of the study display mode.
+                        if(service?.quizSample==null) service?.continuous()
+                    }
+                    if(m.learning && lines.isNotEmpty()) Action(if(m.hidden)"Hiện lời" else "Ẩn lời"){m.hidden=!m.hidden}
                 }
                 if(!m.learning) {
                     if(v.pendingCaptions.any { it.language=="en" }) {
                         Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
                     } else if(lines.isEmpty() && enFailure!=null) Text(enFailure)
                 }
-                val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
-                if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
-                if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
-                if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
-                    if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
-                    val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
-                    fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
-                    Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
+                if(showTranscript) Heading("Lời theo thời gian")
+                else {
+                    if(m.learning) LessonIdentity(m,v)
+                    LessonDownloads(m,v,pl)
                 }
-                if(m.learning && !m.hidden && lines.isNotEmpty()) Heading("Lời theo thời gian")
             }
-            if(m.learning && !m.hidden) itemsIndexed(lines) { _,line ->
+            if(showTranscript) itemsIndexed(lines) { _,line ->
                 Column(Modifier.fillMaxWidth().clickable {service?.continuous();pl.seekTo(line.start);pl.play()}.padding(vertical=8.dp)) {
-                    Text("${line.start/60000}:%02d".format(line.start/1000%60),style=MaterialTheme.typography.caption)
+                    val time="%d:%02d".format(line.start/60000,line.start/1000%60)
+                    Text(if(line==current) "$time · Câu hiện tại" else time,style=MaterialTheme.typography.caption)
                     Text(line.text,color=if(line==current)MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
                 }
                 Divider()
             }
+            if(showTranscript) item {
+                // Hiding lyrics also collapses a long transcript without changing the cue or loop.
+                LessonIdentity(m,v)
+                LessonDownloads(m,v,pl)
+            }
         }
+    }
+}
+
+@Composable private fun LessonIdentity(m:Desk,v:Video) {
+    Heading(v.title)
+    val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
+    val marked=marks.any{it.id==v.id}
+    Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
+}
+
+@Composable private fun LessonDownloads(m:Desk,v:Video,pl:Player) {
+    val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
+    if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
+    if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
+    if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
+        if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
+        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
+        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
     }
 }
 
