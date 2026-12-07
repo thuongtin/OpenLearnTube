@@ -4,10 +4,12 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,25 +53,55 @@ class ActiveResumeTest {
                 room.openHelper.writableDatabase.execSQL("DELETE FROM Lesson WHERE id=?",arrayOf(Sample.id))
             }
             assertNull(lesson())
-            step{it.open(Sample.id)}
-            await{read{!it.busy} && lesson()!=null}
-            val first=checkNotNull(lesson()).position
-            Log.i("OLT-Resume","saved=$first expected=$target")
-            assertTrue("Reopen should pick the live position, not the absent checkpoint: $first",first in target..target+500)
-            assertTrue("Player should reopen near the active position",read{
-                Playback.running.value!!.engine.currentPosition in target..target+1000
-            })
-
-            val cue=3200L
-            val previousOpen=checkNotNull(lesson()).opened
-            step{it.open(Sample.id,at=cue)}
-            await{read{!it.busy} && (lesson()?.opened ?: 0)>previousOpen}
-            val second=checkNotNull(lesson()).position
-            Log.i("OLT-Resume","saved=$second explicit=$cue")
-            assertTrue("Explicit cue must take precedence over the live position: $second",second in cue..cue+500)
-            assertTrue("Player should return to the explicit cue",read{
-                it.page=="watch" && Playback.running.value!!.engine.currentPosition in cue..cue+1000
-            })
+            fun assertReopensAt(expected:Long,at:Long?=null) {
+                val audit=room.openHelper.writableDatabase
+                fun sql(vararg statements:String)=runBlocking(Dispatchers.IO) {
+                    statements.forEach{audit.execSQL(it)}
+                }
+                // The service updates Lesson.position during play. Record only the accepted
+                // visit, not the checkpoints that may land before the test thread reads Room.
+                sql("CREATE TABLE olt_resume_visit(id TEXT NOT NULL, position INTEGER NOT NULL)",
+                    """CREATE TRIGGER olt_resume_visit_insert AFTER INSERT ON Lesson
+                        BEGIN INSERT INTO olt_resume_visit VALUES (NEW.id, NEW.position); END""",
+                    """CREATE TRIGGER olt_resume_visit_update AFTER UPDATE OF opened ON Lesson
+                        BEGIN INSERT INTO olt_resume_visit VALUES (NEW.id, NEW.position); END""")
+                var removeListener:()->Unit={}
+                var playerStart:Long?=null
+                try {
+                    step { desk ->
+                        val engine=checkNotNull(Playback.running.value).engine
+                        val previousItem=checkNotNull(engine.currentMediaItem)
+                        val listener=object:Player.Listener {
+                            override fun onTimelineChanged(timeline:Timeline,reason:Int) {
+                                val item=engine.currentMediaItem
+                                if(playerStart==null && reason==Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED &&
+                                    item?.mediaId==Sample.id && item!==previousItem)
+                                    playerStart=engine.currentPosition
+                            }
+                        }
+                        engine.addListener(listener)
+                        removeListener={engine.removeListener(listener)}
+                        desk.open(Sample.id,at=at)
+                    }
+                    await{read{!it.busy && it.page=="watch" && playerStart!=null &&
+                        Playback.running.value?.engine?.isPlaying==true}}
+                    val visitPositions=runBlocking(Dispatchers.IO) {
+                        audit.query("SELECT position FROM olt_resume_visit WHERE id=? ORDER BY rowid",arrayOf(Sample.id))
+                            .use { c->buildList { while(c.moveToNext())add(c.getLong(0)) } }
+                    }
+                    step {
+                        Log.i("OLT-Resume","expected=$expected requested=$at visit=$visitPositions start=$playerStart")
+                        assertEquals("The new media item must start at the requested or live position",expected,playerStart)
+                    }
+                    assertEquals("The accepted Room visit must record that position once",listOf(expected),visitPositions)
+                } finally {
+                    step{removeListener()}
+                    sql("DROP TRIGGER olt_resume_visit_insert","DROP TRIGGER olt_resume_visit_update",
+                        "DROP TABLE olt_resume_visit")
+                }
+            }
+            assertReopensAt(target)
+            assertReopensAt(3200,at=3200)
             step{Playback.running.value!!.engine.pause()}
         }
     }

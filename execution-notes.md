@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**F1, kết nối thất bại trước bước phát:** lỗi kết nối bị từ chối và không có đường tới nguồn nay báo lỗi kết nối cho tìm và mở video; vẫn chỉ gửi lại khi bấm Thử lại. AVD API 36 dùng lỗi giả lập: hai ca mới không thấy thông báo mong đợi trên bản cũ, sau sửa thấy đúng; lượt đủ 9/9 xác nhận tìm phục hồi với đúng truy vấn và lần mở lại gặp 429 không tự gửi thêm hay ghi lịch sử. Giữ riêng các lần ca 403 hết hạn trước thao tác nhập liệu lúc khởi tạo màn; chưa xác định nguyên nhân. Không kết luận về YouTube live hoặc Pad.
+
 **Bàn giao alpha `1c4a8ba`:** [APK CI, build sạch và F-Droid unsigned](docs/evidence/handoff-1c4a8ba.md). Hai lượt chức năng trên đúng APK đạt 4/4 pha, 0 packet đi từ UID app khi học gói với mạng bật. P95 tra trên AVD: 540,186 ms và 256,809 ms; giữ cả kết quả vượt và dưới ngưỡng. Không thay nghiệm thu Pad hoặc nghiên cứu 5 người.
 
 **Bàn giao alpha `3eea7c5`:** [Cặp APK CI, build từ checkout sạch và kiểm ngoại tuyến](docs/evidence/handoff-3eea7c5.md). README ghim cùng commit với APK tải về. Hai pha dùng fixture HTTPS và mở lại ở chế độ máy bay đều đạt trên AVD API 36. Không thay các phép Pad hoặc nghiên cứu 5 người.

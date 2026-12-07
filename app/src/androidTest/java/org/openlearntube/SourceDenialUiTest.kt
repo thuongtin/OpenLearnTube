@@ -13,6 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -35,8 +38,30 @@ class SourceDenialUiTest {
     }
 
     private fun click(label:String)=ui.onNode(hasText(label) and hasClickAction()).performClick()
+    private fun replaceQuery(value:String) {
+        val fieldMatcher=hasText(field) and hasSetTextAction()
+        var missingRoot=0
+        // The first Activity may get a semantics root before the window finishes taking focus.
+        // A disappearing root fails before SetText dispatch; do not retry Submit or provider calls.
+        ui.waitUntil(10_000) {
+            if(!ui.runOnUiThread { ui.activity.hasWindowFocus() }) return@waitUntil false
+            val fields=ui.onAllNodes(fieldMatcher).fetchSemanticsNodes(atLeastOneRootRequired=false)
+            if(fields.size!=1) return@waitUntil false
+            try {
+                ui.onNode(fieldMatcher).performTextReplacement(value)
+                true
+            } catch(e:IllegalStateException) {
+                if(e.message?.startsWith("No compose hierarchies found in the app.")!=true) throw e
+                missingRoot++
+                false
+            }
+        }
+        ui.onNode(fieldMatcher).assertTextContains(value)
+        Log.i("OLT-F1Search","queryFieldFocused=true rootDisappearedBeforeSetText=$missingRoot")
+    }
+
     private fun query(value:String) {
-        ui.onNode(hasText(field) and hasSetTextAction()).performTextReplacement(value)
+        replaceQuery(value)
         click(start)
     }
 
@@ -137,7 +162,7 @@ class SourceDenialUiTest {
         ui.onNodeWithText(retry).assertIsDisplayed()
         var previousAction: (() -> Unit)? = null
         ui.runOnIdle { previousAction=checkNotNull(desk.retry) }
-        ui.onNode(hasText(field) and hasSetTextAction()).performTextReplacement("unsent draft")
+        replaceQuery("unsent draft")
         // A bound click may already be queued before the edited TextField recomposes.
         ui.runOnIdle { checkNotNull(previousAction).invoke() }
         ui.waitUntil(10000) { !desk.busy }
@@ -149,6 +174,48 @@ class SourceDenialUiTest {
         ui.waitUntil(10000) { ui.onAllNodesWithText("Explicitly submitted result").fetchSemanticsNodes().size==1 }
         assertEquals(listOf("submitted fixture","unsent draft"),calls.toList())
         Log.i("OLT-F1Search","editedDraftHiddenRetry=true staleActionNoCall=true explicitSubmitCalls=2")
+    }
+
+    @Test fun searchWithoutRouteShowsConnectionMessageAndRetriesSubmittedQuery() {
+        val calls=AtomicInteger()
+        show(search={ text ->
+            assertEquals("route fixture",text)
+            if(calls.incrementAndGet()==1)
+                throw IOException("wrapped transport failure",NoRouteToHostException("fixture route unavailable"))
+            listOf(Hit("FixtureOL05","Route recovered"))
+        })
+
+        query("route fixture")
+        waitForResponse()
+        ui.onNodeWithText("Không kết nối được tới nguồn. Kiểm tra đường truyền rồi thử lại.").assertIsDisplayed()
+        ui.onNodeWithText(retry).assertIsDisplayed()
+        assertEquals(1,calls.get())
+        click(retry)
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Route recovered").fetchSemanticsNodes().size==1 }
+        ui.onNodeWithText("Route recovered").assertIsDisplayed()
+        assertEquals(2,calls.get())
+    }
+
+    @Test fun resolveWithConnectionRefusedShowsConnectionMessageWithoutSavingHistory() {
+        val calls=AtomicInteger()
+        val id="FixtureOL06"
+        show(search={error("Unexpected fixture search")},resolve={ requested ->
+            assertEquals(id,requested)
+            if(calls.incrementAndGet()==1) throw ConnectException("fixture endpoint refused connection")
+            throw SourceDenied(429)
+        })
+
+        query(id)
+        waitForResponse()
+        ui.onNodeWithText("Không kết nối được tới nguồn. Kiểm tra đường truyền rồi thử lại.").assertIsDisplayed()
+        assertEquals(1,calls.get())
+        assertNull(runBlocking { desk.dao.lesson(id) })
+        click(retry)
+        ui.waitUntil(10000) { ui.onAllNodesWithText(limits).fetchSemanticsNodes().size==1 }
+        ui.onNodeWithText(limits).assertIsDisplayed()
+        ui.onNodeWithText(retry).assertDoesNotExist()
+        assertEquals(2,calls.get())
+        assertNull(runBlocking { desk.dao.lesson(id) })
     }
 
     @Test fun networkFailureKeepsExplicitRetry() {
