@@ -157,6 +157,11 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
         return try { x.setDataSource(file.path); (0 until x.trackCount).mapNotNull { x.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.substringBefore('/') }.toSet() }
         finally { x.release() }
     }
+    private fun requireMediaTracks(file:File,key:String,muxed:Boolean) {
+        val media=tracks(file)
+        check(key in media && (!muxed || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
+    }
+
     suspend fun download(v:Video,kind:String,includeVi:Boolean,report:suspend (Transfer)->Unit):OfflinePack = withContext(Dispatchers.IO) { lock.withLock {
         require(kind in setOf("audio","video"))
         val en=requireStudyTrack(requireNotNull(v.en) { "Thiếu lời EN để học ngoại tuyến." },"en")
@@ -204,8 +209,7 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
                     }
                 }
                 verifyContainerExtents(f)
-                val media=tracks(f)
-                check(name in media && (name!="video" || v.split || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
+                requireMediaTracks(f,name,muxed=name=="video" && !v.split)
                 manifest.put(name,digest(f))
             }
             File(stage,"lesson.json").writeText(manifest.toString())
@@ -233,18 +237,25 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
     suspend fun open(p:OfflinePack):Video {
         currentCoroutineContext().ensureActive()
         val dir=File(root,p.directory); val j=JSONObject(File(dir,"lesson.json").readText())
+        val split=j.getBoolean("split")
+        val hasVideo=j.has("video")
+        val hasAudio=j.has("audio")
+        check((p.kind=="audio" && hasAudio && !hasVideo && !split) ||
+            (p.kind=="video" && hasVideo && hasAudio==split)) { "Cấu hình track của gói không hợp lệ." }
         val en=requireStudyTrack(track(j.getJSONObject("en")),"en")
         val vi=if(j.has("vi"))requireStudyTrack(track(j.getJSONObject("vi")),"vi") else null
-        suspend fun uri(key:String):String? {
-            if(!j.has(key)) return null
+        suspend fun uri(key:String):String {
             val f=File(dir,key)
             check(f.isFile) { "Gói hỏng: $key." }
             verifyContainerExtents(f)
             check(digest(f)==j.getString(key)) { "Gói hỏng: $key." }
+            // A matching digest does not prove the file contains the promised track.
+            requireMediaTracks(f,key,muxed=key=="video" && !split)
+            currentCoroutineContext().ensureActive()
             return Uri.fromFile(f).toString()
         }
-        val v=uri("video"); val a=uri("audio"); val split=j.getBoolean("split")
-        check(p.kind=="audio" && a!=null || p.kind=="video" && v!=null && (!split || a!=null))
+        val v=if(hasVideo) uri("video") else null
+        val a=if(hasAudio) uri("audio") else null
         return Video(p.source,p.title,v,a,split,en,vi)
     }
     suspend fun remove(p:OfflinePack)=withContext(Dispatchers.IO) { lock.withLock { if(dao.forget(p.source,p.kind,p.directory)==1) File(root,p.directory).deleteRecursively() } }
