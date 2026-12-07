@@ -23,16 +23,19 @@ class StudyLayoutOrderTest {
         val cue=ui.onNode(hasText("Can you pick up my ticket?") and !hasClickAction())
         val listen=button("Nghe một lần")
         val word=button("ticket")
-        val manage=button("Đánh dấu bài")
         assertTrue(top(cue)<top(listen))
         assertTrue(top(listen)<top(word))
-        assertTrue(top(word)<top(manage))
+        assertTrue(top(word)<top(ui.onNodeWithText("Lời theo thời gian")))
         press("Ẩn lời")
         ui.onNodeWithText("ticket").assertDoesNotExist()
         ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()
+        button("Đánh dấu bài").performScrollTo().assertIsDisplayed()
         listen.assertIsEnabled()
         button("Lặp câu").assertIsEnabled()
         press("Hiện lời")
         word.assertExists()
+        // Three fixture rows follow the learning header; management follows all three.
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        button("Đánh dấu bài").performScrollTo().assertIsDisplayed()
     }
 }

@@ -110,6 +110,7 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                 .testTag("playback-buffering-status")
                 .semantics { liveRegion=LiveRegionMode.Polite })
         }
+        val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             item {
                 if(!m.learning) LessonIdentity(m,v)
@@ -171,18 +172,24 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                         Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
                     } else if(lines.isEmpty() && enFailure!=null) Text(enFailure)
                 }
-                // Management follows practice, but remains reachable without scrolling every cue.
-                if(m.learning) LessonIdentity(m,v)
-                LessonDownloads(m,v,pl)
-                if(m.learning && !m.hidden && lines.isNotEmpty()) Heading("Lời theo thời gian")
+                if(showTranscript) Heading("Lời theo thời gian")
+                else {
+                    if(m.learning) LessonIdentity(m,v)
+                    LessonDownloads(m,v,pl)
+                }
             }
-            if(m.learning && !m.hidden) itemsIndexed(lines) { _,line ->
+            if(showTranscript) itemsIndexed(lines) { _,line ->
                 Column(Modifier.fillMaxWidth().clickable {service?.continuous();pl.seekTo(line.start);pl.play()}.padding(vertical=8.dp)) {
                     val time="%d:%02d".format(line.start/60000,line.start/1000%60)
                     Text(if(line==current) "$time · Câu hiện tại" else time,style=MaterialTheme.typography.caption)
                     Text(line.text,color=if(line==current)MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
                 }
                 Divider()
+            }
+            if(showTranscript) item {
+                // Hiding lyrics also collapses a long transcript without changing the cue or loop.
+                LessonIdentity(m,v)
+                LessonDownloads(m,v,pl)
             }
         }
     }
