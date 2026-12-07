@@ -73,7 +73,10 @@ class VoiceLookupUiTest {
         direction!=0 && nodes.singleOrNull { n -> n.isScrollable && n.actionList.any { it.id==direction } }
             ?.performAction(direction)==true
 
-    private fun button(label:String,direction:Int=0,merged:Boolean=false,enabled:Boolean=true):AccessibilityNodeInfo {
+    private fun button(
+        label:String,direction:Int=0,merged:Boolean=false,enabled:Boolean=true,
+        stopScrollingOn:Set<String> = emptySet(),
+    ):AccessibilityNodeInfo {
         var result:AccessibilityNodeInfo?=null
         until(label) {
             val nodes=visible()
@@ -83,14 +86,18 @@ class VoiceLookupUiTest {
                     !enabled && !it.isEnabled && it.className?.toString()=="android.widget.Button"
                 }
             }.distinct().singleOrNull()?.takeIf { it.isEnabled==enabled }
-            if(result==null && scroll(nodes,direction))SystemClock.sleep(230)
+            if(result==null && stopScrollingOn.none { match(nodes,it).isNotEmpty() } &&
+                scroll(nodes,direction))SystemClock.sleep(230)
             result!=null
         }
         return checkNotNull(result)
     }
 
     private fun click(label:String,direction:Int=0,merged:Boolean=false) {
-        val node=button(label,direction,merged)
+        click(button(label,direction,merged),label)
+    }
+
+    private fun click(node:AccessibilityNodeInfo,label:String) {
         assertTrue("Android declined click: $label",node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
@@ -110,16 +117,26 @@ class VoiceLookupUiTest {
         val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use{it.readText().trim()}
     }
-    private fun awaitVoiceLabel(mode:String,expected:String){
-        try { button(expected,forward,enabled=expected=="Đọc bằng giọng EN") }
+    private val pendingVoice="Đang kiểm tra giọng EN cục bộ…"
+    private val missingVoice="Thiếu giọng EN cục bộ"
+    private val localVoice="Đọc bằng giọng EN"
+
+    private fun awaitVoiceLabel(mode:String,expected:String,positioned:Boolean=false):AccessibilityNodeInfo {
+        // The label changes in place. A page scroll during the Binder response can
+        // take the same button out of view, even after its enabled state is ready.
+        try {
+            return button(expected,if(positioned)0 else forward,enabled=expected==localVoice,
+                stopScrollingOn=setOf(pendingVoice,missingVoice,localVoice))
+        }
         catch(e:AssertionError){
             // Static UI labels and allowlisted fixture values only, not semantics dumps.
             val configured=shell("run-as lab.openlearn.voice cat files/mode")
                 .takeIf{it in listOf("none","network","local")}?:"unavailable"
-            val pending=present("Đang kiểm tra giọng EN cục bộ…")
-            val missing=present("Thiếu giọng EN cục bộ")
-            val local=present("Đọc bằng giọng EN")
-            val panel=present("Đóng bảng tra")
+            val snapshot=visible()
+            val pending=match(snapshot,pendingVoice).isNotEmpty()
+            val missing=match(snapshot,missingVoice).isNotEmpty()
+            val local=match(snapshot,localVoice).isNotEmpty()
+            val panel=match(snapshot,"Đóng bảng tra").isNotEmpty()
             val receipt="mode=$mode fixture=$configured panel=$panel pending=$pending missing=$missing local=$local"
             Log.i("OLT-F3","voiceLabelTimeout $receipt")
             throw AssertionError("Expected voice label not seen: $receipt",e)
@@ -196,7 +213,7 @@ class VoiceLookupUiTest {
             fun busy()=shell("run-as lab.openlearn.voice ls files/catalog-active")=="files/catalog-active"
             try {
                 until("framework voice request"){busy()}
-                button("Đang kiểm tra giọng EN cục bộ…",forward,enabled=false)
+                button(pendingVoice,forward,enabled=false)
                 click("Đóng bảng tra");until("lookup dismissed"){!present("Đóng bảng tra")}
                 click("Ẩn lời",backward);until("caption control changed"){present("Hiện lời")}
                 assertTrue("UI must respond before the engine returns its catalog",busy())
@@ -206,17 +223,15 @@ class VoiceLookupUiTest {
         }
         if(mode=="local"){
             try {
-                button("Đang kiểm tra giọng EN cục bộ…",forward,enabled=false)
-                assertFalse(present("Thiếu giọng EN cục bộ"))
+                button(pendingVoice,forward,enabled=false)
+                assertFalse(present(missingVoice))
                 Log.i("OLT-F3","mode=local pendingChecked=true")
             } finally {
                 shell("run-as lab.openlearn.voice rm -f files/initializing")
             }
-            awaitVoiceLabel(mode,"Đọc bằng giọng EN")
-            click("Đọc bằng giọng EN")
+            click(awaitVoiceLabel(mode,localVoice,positioned=true),localVoice)
         }else{
-            awaitVoiceLabel(mode,"Thiếu giọng EN cục bộ")
-            touchDisabled(button("Thiếu giọng EN cục bộ",forward,enabled=false))
+            touchDisabled(awaitVoiceLabel(mode,missingVoice))
         }
         phase("change-meaning")
         click("Bông, phiếu.",forward)
