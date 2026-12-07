@@ -1,6 +1,11 @@
 package org.openlearntube
 
 import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -16,6 +21,27 @@ import org.junit.Test
 
 class LookupSaveFooterUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    // Activity controls only. Dialog nodes do not share this window origin.
+    private fun tapLessonButton(label:String) {
+        val button=ui.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsDisplayed()
+        val center=button.fetchSemanticsNode().boundsInWindow.center
+        val (x,y)=ui.runOnIdle {
+            val view=ui.activity.window.decorView
+            check(view.hasWindowFocus()) { "Expected the lesson activity to own input" }
+            val screen=IntArray(2); val window=IntArray(2)
+            view.getLocationOnScreen(screen); view.getLocationInWindow(window)
+            (center.x+screen[0]-window[0]) to (center.y+screen[1]-window[1])
+        }
+        val input=InstrumentationRegistry.getInstrumentation().uiAutomation
+        val down=SystemClock.uptimeMillis()
+        for(action in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP)) {
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+            event.source=InputDevice.SOURCE_TOUCHSCREEN
+            try { assertTrue("Android declined lesson touch",input.injectInputEvent(event,true)) }
+            finally { event.recycle() }
+        }
+    }
 
     private fun footerReceipt(desk:Desk, expected:String):String {
         // Only fixture matches and geometry. No dictionary strings, subtitle text or screenshots.
@@ -41,7 +67,12 @@ class LookupSaveFooterUiTest {
                 .fetchSemanticsNodes(atLeastOneRootRequired=false).joinToString(",") { it.boundsInWindow.toString() }
             val pane=SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle,"Bảng tra từ")
             val scroll=SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy) and hasAnyAncestor(pane)
-            "mergedTag=${count(tag)} mergedMatch=${count(tag and label)} "+
+            val viewport=ui.onAllNodes(scroll and hasAnyDescendant(tag)).fetchSemanticsNodes().singleOrNull()
+            val axis=viewport?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            val editor=ui.onAllNodes(hasSetTextAction() and hasAnyAncestor(pane)).fetchSemanticsNodes().singleOrNull()
+            val raw=runCatching {ui.onNode(tag).getUnclippedBoundsInRoot()}.getOrNull()
+            "offsetPx=${axis?.value?.invoke()} primaryRawDp=$raw editorInputFocus=${editor?.config?.getOrNull(SemanticsProperties.Focused)} "+
+                "mergedTag=${count(tag)} mergedMatch=${count(tag and label)} "+
                 "unmergedTag=${count(tag,true)} unmergedLabel=${count(label,true)} "+
                 "primaryBounds=[${bounds(tag)}] paneBounds=[${bounds(pane)}] scrollBounds=[${bounds(scroll)}]"
         }.getOrDefault("semanticsReceipt=unavailable")
@@ -59,12 +90,19 @@ class LookupSaveFooterUiTest {
         fun cards()=runBlocking {desk.dao.cards().first().filter(::matches)}
         assertTrue("The fixture card must not already exist",cards().isEmpty())
         try {
-            ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performScrollTo().performClick()
+            tapLessonButton("Học thử bài mẫu cục bộ")
             ui.waitUntil(15000) {ui.runOnIdle {
                 desk.page=="watch" && !desk.busy && desk.video?.id==Sample.id &&
                     Playback.running.value?.source?.id==Sample.id
             }}
-            ui.runOnIdle {desk.pick(cue,2)}
+            tapLessonButton("Bật chế độ Học")
+            ui.waitUntil(5000) {ui.runOnIdle {desk.learning}}
+            // Pin the six-sense fixture to the real lesson UI. Do not open the lookup via Desk.pick.
+            ui.runOnIdle {Playback.running.value!!.listen(cue,false)}
+            ui.waitUntil(5000) {ui.runOnIdle {
+                Playback.running.value?.let {it.studied==cue && !it.engine.playWhenReady}==true
+            }}
+            tapLessonButton("voice")
             ui.waitUntil(15000) {ui.runOnIdle { !desk.lookupBusy && desk.entries.size>=5 }}
             val meaning=ui.runOnIdle {desk.entries.first().gloss}
             assertTrue(meaning.isNotBlank())
@@ -78,6 +116,11 @@ class LookupSaveFooterUiTest {
                 throw AssertionError("Lookup dialog did not show the primary meaning and both footer controls together: "+
                     "primary=${primary.isDisplayed()} save=${save.isDisplayed()} close=${close.isDisplayed()} "+
                     footerReceipt(desk,meaning),e)
+            }
+            // A frame can look correct just before an auto-focused editor opens the IME.
+            // Typing has not been requested: keep the initial definition visible.
+            if(ui.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused){false}) {
+                throw AssertionError("Untouched lookup unexpectedly focused its editor: "+footerReceipt(desk,meaning))
             }
             primary.assertIsDisplayed()
             close.assertIsDisplayed()
