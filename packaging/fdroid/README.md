@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 8712fc1](https://github.com/thuongtin/OpenLearnTube/commit/8712fc124737db4a721c7e59090923e3455bba95) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 1c4a8ba](https://github.com/thuongtin/OpenLearnTube/commit/1c4a8ba68b3582a10e63f9ca4652a0365bc38a7e) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
 Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
@@ -11,7 +11,9 @@ fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
 
-**Lượt kiểm từ `8712fc1`.** Cả bốn lệnh thoát 0 với fdroidserver 2.4.6 và JDK 17. APK cục bộ unsigned: `ccd0dda7064ed84739c0a58a8f5550b8eb43ff1237910b0b0cd8f1b6520e46c5`. Bộ dựng checkout đúng commit và cây mã, giữ bài mẫu audio/video, TTML EN/VI và từ điển ngoại tuyến. Cả 7 văn bản giấy phép/thông báo phụ thuộc mới đều khớp byte với bản đối chiếu ở PR #119. Package và versionCode giữ nguyên, minSdk 24, targetSdk 35, tắt backup, không xin quyền micro. Không gửi duyệt, ký hoặc cài APK này.
+**Lượt kiểm từ `1c4a8ba`.** Cả bốn lệnh đều thoát 0, gồm quét nguồn và APK. APK unsigned `398a60952e214043e7626e2556cbade52292bfe37b05f96b210ffd69c0d84754`; 18/18 asset nguồn giống bản CI debug, gồm 7/7 notice phụ thuộc. Hai tệp baseline profile được sinh riêng ở bản unsigned. Vẫn versionCode 1; không ký, cài hoặc gửi duyệt. [Biên bản](../../docs/evidence/handoff-1c4a8ba.md).
+
+**Lượt kiểm trước từ `8712fc1`.** Cả bốn lệnh thoát 0 với fdroidserver 2.4.6 và JDK 17. APK cục bộ unsigned: `ccd0dda7064ed84739c0a58a8f5550b8eb43ff1237910b0b0cd8f1b6520e46c5`. Bộ dựng checkout đúng commit và cây mã, giữ bài mẫu audio/video, TTML EN/VI và từ điển ngoại tuyến. Cả 7 văn bản giấy phép/thông báo phụ thuộc mới đều khớp byte với bản đối chiếu ở PR #119. Package và versionCode giữ nguyên, minSdk 24, targetSdk 35, tắt backup, không xin quyền micro. Không gửi duyệt, ký hoặc cài APK này.
 
 **Đối chiếu build sạch cùng commit.** Gradle Home trống, JDK 17 và SDK 36: 137/137 tác vụ, 33 unit test đạt, một ca live opt-in bỏ qua; Android Lint không có lỗi. APK release unsigned từ Gradle và APK unsigned từ F-Droid khớp 18 asset nguồn, DEX và baseline profile sinh tự động. Chỉ nội dung mục `META-INF/version-control-info.textproto` khác trong ZIP; không tuyên bố hai APK giống từng byte.
 

@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Bàn giao alpha `1c4a8ba`:** [APK CI, build sạch và F-Droid unsigned](evidence/handoff-1c4a8ba.md). Hai lượt chức năng trên đúng APK đạt 4/4 pha, 0 packet đi từ UID app khi học gói với mạng bật. P95 tra trên AVD: 540,186 ms và 256,809 ms; giữ cả kết quả vượt và dưới ngưỡng. Không thay nghiệm thu Pad hoặc nghiên cứu 5 người.
+
 **Bàn giao alpha `3eea7c5`:** [Cặp APK CI, build từ checkout sạch và kiểm ngoại tuyến](evidence/handoff-3eea7c5.md). README ghim cùng commit với APK tải về. Hai pha dùng fixture HTTPS và mở lại ở chế độ máy bay đều đạt trên AVD API 36. Không thay các phép Pad hoặc nghiên cứu 5 người.
 
 **Snapshot `a9c9467`:** [APK CI, build sạch, HTTPS và YouTube](evidence/candidate-a9c9467.md). Đúng APK CI trên AOSP API 36 đạt 5/5 pha ngoại tuyến, có đối chứng mạng, 0 packet từ UID app khi học hai gói qua mở lạnh và p95 238,954 ms trên 30 lượt. Tìm và phát TED có track hình/tiếng. Một ca YouTube live qua Android Share đi hết: phụ đề EN/VI, nghe một câu, tra và lưu, chấm SM-2, quay lại đúng câu. Chưa thay máy thật, đo loa hoặc nghiên cứu 5 người.
