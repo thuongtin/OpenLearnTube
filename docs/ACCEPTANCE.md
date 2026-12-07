@@ -1,5 +1,7 @@
 # Nghiệm thu OpenLearnTube Android
 
+**Alpha sau PR #149:** [Snapshot và checksum `52c6bdd`](evidence/handoff-52c6bdd.md). Đầu vào build khớp checkout CI, không phải toàn cây Git. Đúng cặp APK CI đạt 7/7 ca giao diện trên AVD ở lượt đã ghi; G1/G2/G4 trên Pad và nghiên cứu 5 người vẫn mở.
+
 ## Trạng thái nghiệm thu theo PRD 2.0
 
 Bảng này tách kết quả kỹ thuật theo môi trường. **Bản alpha chưa đủ bằng chứng phát hành.** Các mục cũ phía dưới là lịch sử từng phép, không phải kết quả đã chạy lại trên cùng bản hoặc cùng thiết bị.

@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Alpha sau PR #149:** [Snapshot và checksum `52c6bdd`](docs/evidence/handoff-52c6bdd.md). Đầu vào build khớp checkout CI, không phải toàn cây Git. Đúng cặp APK CI đạt 7/7 ca giao diện trên AVD ở lượt đã ghi; G1/G2/G4 trên Pad và nghiên cứu 5 người vẫn mở.
+
 **G4, hồi quy gói tách hình/tiếng:** [CI x86_64 API 36 của PR #145](https://github.com/thuongtin/OpenLearnTube/actions/runs/47785155682/job/146513440997) kiểm riêng video ghép từ hai tệp: cả hai pha đạt, 1 GET hình và 2 GET tiếng, tệp khớp byte nguồn. Sau đóng/mở ở chế độ máy bay, cả hai gói phát được; xóa tệp tiếng của gói ghép khiến app từ chối riêng gói đó, vẫn giữ gói chỉ âm thanh, thẻ và lịch ôn. Đây là fixture HTTPS của dự án, không phải tải YouTube hay phép trên Pad.
 
 **Tiền kiểm học liệu nghiên cứu:** [Đúng APK alpha `ab76cb3`](docs/evidence/learner-material-ab76cb3.md) xác nhận TED có cả EN và VI, nhưng dòng VI tại mốc 44.123 ms khác nghĩa với câu EN trên UI. Không chọn làm bài song ngữ. Stanford EN-only cùng APK lưu đúng cụm và mở lại từ thẻ ôn tại đúng 35.559 ms; giữ riêng lượt đầu dừng do công cụ. Đây là AVD chuẩn bị, chưa chốt bài, không liên hệ người học và chưa có kết quả của nhóm 5 người.

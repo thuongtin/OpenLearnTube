@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit ab76cb3](https://github.com/thuongtin/OpenLearnTube/commit/ab76cb3ad08c9e8270c2f2945ac384c7391d4882) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 52c6bdd](https://github.com/thuongtin/OpenLearnTube/commit/52c6bdd242655ef378d0a0e8068b7e9f634c2280) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
 Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
@@ -10,6 +10,8 @@ fdroid rewritemeta -l org.openlearntube.android
 fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
+
+**Lượt kiểm từ `52c6bdd`.** Cả bốn lệnh đạt trên pin mới; [checksum unsigned và đối chiếu 18 asset](../../docs/evidence/handoff-52c6bdd.md).
 
 **Lượt kiểm từ `ab76cb3`.** Lint, rewritemeta, scanner và build có scan nhị phân đều thoát 0; 18/18 asset khớp cây mã và APK CI, gồm 7 notice phụ thuộc. APK unsigned SHA-256 `43f5ec699bd2c28e19ff0620e86240657c228c420c6cd58a5132fb483127d1f7`, chưa ký, cài hoặc gửi duyệt. [Biên bản](../../docs/evidence/handoff-ab76cb3.md).
 
