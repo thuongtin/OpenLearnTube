@@ -176,7 +176,12 @@ class PartialTransferUiTest {
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.audio==origin.url}}
     }
     private fun startPartial(origin:PartialTlsOrigin,mode:PartialTlsOrigin.Mode):PartialTlsOrigin.Exchange {
-        val ex=origin.expect(mode); click("Tải chỉ âm thanh")
+        val ex=origin.expect(mode)
+        val audio=hasText("Tải chỉ âm thanh") and hasClickAction()
+        // Study management follows the lazy transcript. Reveal the real button
+        // before starting the transfer; a node outside composition cannot be clicked.
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(audio)
+        ui.onNode(audio).assertIsDisplayed().assertIsEnabled().performClick()
         until {
             origin.healthy()
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
