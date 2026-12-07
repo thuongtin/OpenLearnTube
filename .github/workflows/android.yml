@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [partial, hard-space, process-loss, player-errors, voice-lookup, caption-states, chunked, chunked-webm, chunked-webm-stream]
+        scenario: [partial, hard-space, process-loss, player-errors, voice-lookup, caption-states, chunked, chunked-webm, chunked-webm-stream, split-streams]
         include:
           - scenario: voice-lookup
             runner: tools/voice-lookup-avd.sh
@@ -104,6 +104,14 @@ jobs:
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - name: Provide FFmpeg for the split-stream fixture
+        if: matrix.scenario == 'split-streams'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
