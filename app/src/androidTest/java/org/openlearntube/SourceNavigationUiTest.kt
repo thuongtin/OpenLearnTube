@@ -1,14 +1,19 @@
 package org.openlearntube
 
+import android.content.ComponentName
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.viewModelScope
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -82,9 +87,16 @@ class SourceNavigationUiTest {
         val sample = Sample.read(context)
         val prior = sample.copy(id = "PriorSource-$id")
         val next = sample.copy(id = id, title = "Resolved fixture")
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        // Host the same App in a fresh window. Reusing the singleTask MainActivity
+        // can expose its original Desk's semantics while the fixture content attaches.
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             lateinit var desk: Desk
+            lateinit var host: ComponentActivity
+            lateinit var connection: ListenableFuture<MediaController>
             scenario.onActivity { activity ->
+                host = activity
+                val token = SessionToken(context, ComponentName(context, Playback::class.java))
+                connection = MediaController.Builder(context, token).buildAsync()
                 desk = Desk(activity.application, resolveSource = { requested ->
                     check(requested == id)
                     started.countDown()
@@ -94,7 +106,10 @@ class SourceNavigationUiTest {
                 activity.setContent { App(desk) }
             }
             try {
-                await("the app window and its service") { root() != null && Playback.running.value != null }
+                connection.get(15, TimeUnit.SECONDS)
+                await("the fixture window and its service") {
+                    onMain { host.hasWindowFocus() && Playback.running.value != null } && root() != null
+                }
                 val service = onMain { checkNotNull(Playback.running.value) }
                 clickTopLevel("Tìm")
                 await("the search window before opening") {
@@ -128,6 +143,7 @@ class SourceNavigationUiTest {
                 onMain {
                     desk.viewModelScope.cancel()
                     Playback.running.value?.engine?.pause()
+                    MediaController.releaseFuture(connection)
                 }
             }
         }
