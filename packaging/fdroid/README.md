@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 1c4a8ba](https://github.com/thuongtin/OpenLearnTube/commit/1c4a8ba68b3582a10e63f9ca4652a0365bc38a7e) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit c9c40ac](https://github.com/thuongtin/OpenLearnTube/commit/c9c40ac5259c20b6c6930d0bb69f0c96799181df) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
 Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
@@ -10,6 +10,8 @@ fdroid rewritemeta -l org.openlearntube.android
 fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
+
+**Lượt kiểm từ `c9c40ac`.** Cả bốn lệnh đều thoát 0. Tất cả 18 asset nguồn, gồm 7 notice phụ thuộc, khớp byte với APK CI. Package và versionCode giữ nguyên, minSdk 24, targetSdk 35, tắt backup, không có quyền micro. APK unsigned SHA-256 `1d47e6aef9a4dc50a4fa6a0c1fb1f8acb5f122f680ab2c4254d4b2cdd648a1d4`. Không ký, cài hoặc gửi duyệt. [Biên bản](../../docs/evidence/handoff-f701d4e.md).
 
 **Lượt kiểm từ `1c4a8ba`.** Cả bốn lệnh đều thoát 0, gồm quét nguồn và APK. APK unsigned `398a60952e214043e7626e2556cbade52292bfe37b05f96b210ffd69c0d84754`; 18/18 asset nguồn giống bản CI debug, gồm 7/7 notice phụ thuộc. Hai tệp baseline profile được sinh riêng ở bản unsigned. Vẫn versionCode 1; không ký, cài hoặc gửi duyệt. [Biên bản](../../docs/evidence/handoff-1c4a8ba.md).
 
