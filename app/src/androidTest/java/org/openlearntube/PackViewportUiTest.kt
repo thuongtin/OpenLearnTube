@@ -1,11 +1,18 @@
 package org.openlearntube
 
+import android.os.Build
 import android.os.FileObserver
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.media3.common.C
 import java.io.File
@@ -13,17 +20,96 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
 
 class PackViewportUiTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    private fun await(label: String, timeoutMs: Long = 15_000, probe: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        do {
+            if (probe()) return
+            SystemClock.sleep(50)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        throw AssertionError("Timed out waiting for $label")
+    }
+
+    private class LibraryWindow(private val packageName: String, private val packTitle: String) {
+        private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+        private fun nodes(node: AccessibilityNodeInfo, depth: Int = 0): Sequence<AccessibilityNodeInfo> =
+            sequence {
+                yield(node)
+                if (depth < 20) for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { yieldAll(nodes(it, depth + 1)) }
+                }
+            }
+
+        private fun visible(): List<AccessibilityNodeInfo> {
+            if (Build.VERSION.SDK_INT >= 33) automation.clearCache()
+            return automation.rootInActiveWindow
+                ?.takeIf { it.packageName?.toString() == packageName }
+                ?.let { nodes(it).filter { n -> n.isVisibleToUser }.toList() }.orEmpty()
+        }
+
+        private fun AccessibilityNodeInfo.hasLabel(label: String) =
+            text?.toString() == label || contentDescription?.toString() == label
+
+        fun has(label: String) = visible().count { it.hasLabel(label) } == 1
+
+        private fun button(nodes: List<AccessibilityNodeInfo>, label: String) =
+            nodes.filter { it.hasLabel(label) }.mapNotNull { n ->
+                generateSequence(n) { it.parent }.take(5).firstOrNull { it.isClickable && it.isVisibleToUser }
+            }.distinct().singleOrNull()
+
+        fun tab() = button(visible(), "Thư viện")?.takeIf { it.isEnabled }
+
+        fun row(status: String, enabled: Boolean): AccessibilityNodeInfo? {
+            val nodes = visible()
+            if (nodes.count { it.hasLabel(packTitle) } != 1 || nodes.count { it.hasLabel(status) } != 1) return null
+            return button(nodes, "Học gói")?.takeIf { it.isEnabled == enabled }
+        }
+
+        fun packIsOffscreen() = visible().none { it.hasLabel("Học gói") }
+
+        fun scrollTo(label: String, direction: Int) {
+            val deadline = SystemClock.elapsedRealtime() + 20_000
+            do {
+                val nodes = visible()
+                if (nodes.count { it.hasLabel(label) } == 1) return
+                val scroll = nodes.singleOrNull { it.isScrollable && it.actionList.any { a -> a.id == direction } }
+                if (scroll?.performAction(direction) == true) SystemClock.sleep(400)
+                else SystemClock.sleep(50)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            val labels = visible().mapNotNull { it.text ?: it.contentDescription }.take(20)
+            throw AssertionError("Could not scroll to $label, visible fixture labels=$labels")
+        }
+    }
+
+    private fun composeRoots(view: View): Sequence<RootForTest> = sequence {
+        if (view is RootForTest) yield(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(composeRoots(view.getChildAt(i)))
+    }
+
+    private fun semanticsTree(node: SemanticsNode): Sequence<SemanticsNode> = sequence {
+        yield(node)
+        node.children.forEach { yieldAll(semanticsTree(it)) }
+    }
+
+    // Read the existing semantics directly on main; do not ask Compose Test to drive measure/layout.
+    private fun capturePackAction(activity: MainActivity, tag: String): () -> Boolean {
+        val content = activity.findViewById<View>(android.R.id.content)
+        val node = composeRoots(content).flatMap { semanticsTree(it.semanticsOwner.rootSemanticsNode) }
+            .single { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+        check(SemanticsProperties.Disabled !in node.config)
+        return checkNotNull(node.config[SemanticsActions.OnClick].action)
+    }
 
     @Suppress("DEPRECATION") // FileObserver(File,mask) requires API 29.
     @Test fun completedPackValidationSurvivesOffscreenRow() {
         assumeTrue(InstrumentationRegistry.getArguments().containsKey("g4Viewport"))
-        check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
-        val ctx=ui.activity.applicationContext
+        check(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val ctx=instrumentation.targetContext.applicationContext
         val dao=StudyDb.get(ctx).dao()
         val repo=DownloadRepository(ctx,dao)
         val source=Sample.read(ctx).copy(id="g4-viewport-fixture")
@@ -45,69 +131,79 @@ class PackViewportUiTest {
         }
         observer.startWatching()
         try {
-            ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
-            val list=ui.onNode(hasScrollAction())
-            val open=hasTestTag("offline-pack-open-audio-"+source.id)
-            ui.waitUntil(10000){ui.onAllNodesWithText("G4 history 39",substring=true).fetchSemanticsNodes().size==1}
-            fun packAtViewport() {
-                list.performScrollToIndex(historyCount+3)
-                ui.waitUntil(15000){ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
-                ui.onNode(open).assertIsDisplayed()
-            }
-            packAtViewport()
-            Log.i("OLT-PackViewport","atViewport manifest="+manifest.get()+" media="+media.get())
-            ui.waitUntil(8000){manifest.get()>=1 && media.get()>=1}
-            // Wait for prior inotify callbacks before measuring a new viewport.
-            SystemClock.sleep(250)
-            val before=manifest.get()
-            val mediaBefore=media.get()
-            list.performScrollToIndex(0)
-            ui.onNode(open).assertDoesNotExist()
-            packAtViewport()
-            Log.i("OLT-PackViewport","atViewport manifest="+manifest.get()+" media="+media.get())
-            SystemClock.sleep(250)
-            val after=manifest.get()
-            val mediaAfter=media.get()
-            Log.i("OLT-PackViewport","manifestBefore=$before manifestAfter=$after mediaBefore=$mediaBefore mediaAfter=$mediaAfter")
-            assertEquals("A completed validation should not re-read the exact same manifest on scroll",before,after)
-            assertEquals("A completed validation should not re-hash the exact same media on scroll",mediaBefore,mediaAfter)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val title = "${pack.title} · âm thanh"
+                val ready = "Sẵn sàng học offline"
+                val broken = "Gói hỏng hoặc thiếu file"
+                val window = LibraryWindow(ctx.packageName, title)
+                val top = "G4 history ${historyCount - 1} · 0s"
+                await("Library tab") { window.tab() != null }
+                assertTrue(checkNotNull(window.tab()).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                await("latest fixture history") { window.has(top) }
 
-            observer.stopWatching()
-            val audio=File(path,"audio")
-            val original=audio.readBytes()
-            packAtViewport()
-            val cachedOpen=checkNotNull(ui.onNode(open and isEnabled()).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
-            audio.writeBytes(byteArrayOf(1,2,3))
-            // Run the action captured from a ready row, even if lazy relayout has since recycled it.
-            ui.runOnIdle { assertTrue(cachedOpen()) }
-            ui.waitUntil(10000){ui.onAllNodesWithText("Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn.")
-                .fetchSemanticsNodes().size==1}
-            assertNull(Playback.activeSource.value)
-            // The visible action must reflect a rejected full check without scrolling off and back.
-            try {
-                ui.waitUntil(6000){ui.onAllNodesWithText("Gói hỏng hoặc thiếu file").fetchSemanticsNodes().size==1}
-            } catch (e:ComposeTimeoutException) {
-                val ready=ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size
-                throw AssertionError("Rejected open did not invalidate the visible ready action: enabled=$ready",e)
+                fun packAtViewport(status: String, enabled: Boolean) {
+                    // Leave room for the error banner above the list without moving the ready row afterward.
+                    window.scrollTo("Xóa toàn bộ thẻ và lịch ôn", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    await("visible pack $status (enabled=$enabled)") { window.row(status, enabled) != null }
+                }
+
+                fun movePackOffscreen() {
+                    window.scrollTo(top, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                    assertTrue("The pack action must leave the viewport", window.packIsOffscreen())
+                }
+
+                packAtViewport(ready, true)
+                Log.i("OLT-PackViewport", "atViewport manifest=${manifest.get()} media=${media.get()}")
+                await("initial manifest and media reads", 8_000) { manifest.get() >= 1 && media.get() >= 1 }
+                // Wait for prior inotify callbacks before measuring a new viewport.
+                SystemClock.sleep(250)
+                val before = manifest.get()
+                val mediaBefore = media.get()
+                movePackOffscreen()
+                packAtViewport(ready, true)
+                Log.i("OLT-PackViewport", "atViewport manifest=${manifest.get()} media=${media.get()}")
+                SystemClock.sleep(250)
+                val after = manifest.get()
+                val mediaAfter = media.get()
+                Log.i("OLT-PackViewport", "manifestBefore=$before manifestAfter=$after mediaBefore=$mediaBefore mediaAfter=$mediaAfter")
+                assertEquals("A completed validation should not re-read the exact same manifest on scroll", before, after)
+                assertEquals("A completed validation should not re-hash the exact same media on scroll", mediaBefore, mediaAfter)
+
+                observer.stopWatching()
+                val audio = File(path, "audio")
+                val original = audio.readBytes()
+                lateinit var cachedOpen: () -> Boolean
+                scenario.onActivity { cachedOpen = capturePackAction(it, "offline-pack-open-audio-${source.id}") }
+                audio.writeBytes(byteArrayOf(1, 2, 3))
+                // Invoke the exact closure from the ready row, not a fresh accessibility action.
+                instrumentation.runOnMainSync { assertTrue(cachedOpen()) }
+                await("rejected open message", 10_000) {
+                    window.has("Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn.")
+                }
+                assertNull(Playback.activeSource.value)
+                // Do not scroll before observing the invalidated visible action.
+                await("visible disabled pack following rejected full check", 6_000) {
+                    window.row(broken, false) != null
+                }
+                Log.i("OLT-PackViewport", "rejectedOpenChangedVisibleRow=true withoutScroll=true")
+                movePackOffscreen()
+                packAtViewport(broken, false)
+                movePackOffscreen()
+                audio.writeBytes(original)
+                packAtViewport(ready, true)
+                assertTrue(checkNotNull(window.row(ready, true)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                await("selected local audio playing") {
+                    var playing = false
+                    instrumentation.runOnMainSync {
+                        val player = Playback.running.value
+                        playing = player?.source?.id == source.id && player.source?.audio?.startsWith("file:") == true &&
+                            player.engine.isPlaying &&
+                            player.engine.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                    }
+                    playing
+                }
+                Log.i("OLT-PackViewport", "playbackRecheckedCorruption=true corruptRowDisabled=true restoredPackLocalAudio=true")
             }
-            ui.onNode(open).assertIsDisplayed().assertIsNotEnabled()
-            Log.i("OLT-PackViewport","rejectedOpenChangedVisibleRow=true withoutScroll=true")
-            list.performScrollToIndex(0)
-            ui.onNode(open).assertDoesNotExist()
-            list.performScrollToIndex(historyCount+3)
-            ui.waitUntil(15000){ui.onAllNodesWithText("Gói hỏng hoặc thiếu file").fetchSemanticsNodes().size==1}
-            ui.onNode(open).assertIsNotEnabled()
-            list.performScrollToIndex(0)
-            audio.writeBytes(original)
-            packAtViewport()
-            ui.onNode(open).performClick()
-            ui.waitUntil(15000){ui.runOnIdle {
-                val player=Playback.running.value
-                player?.source?.id==source.id && player.source?.audio?.startsWith("file:")==true &&
-                    player.engine.isPlaying &&
-                    player.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
-            }}
-            Log.i("OLT-PackViewport","playbackRecheckedCorruption=true corruptRowDisabled=true restoredPackLocalAudio=true")
         } finally {
             observer.stopWatching()
             runBlocking(kotlinx.coroutines.Dispatchers.IO) {
