@@ -69,9 +69,22 @@ class ShareRouteUiTest {
     }
 
     @Test fun mixedShareOpensLocalPackForFirstSupportedVideoLink() {
-        assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         val id = "OLTFixture1"
-        val shared = "Article: https://example.invalid/story\nVideo: https://youtu.be/$id"
+        assertSharePlaysLocalPack(id,"Article: https://example.invalid/story\nVideo: https://youtu.be/$id")
+    }
+
+    @Test fun wrappedShareOpensLocalPack() {
+        val id = "OLTFixture2"
+        assertSharePlaysLocalPack(id,"Article: https://example.invalid/story\nVideo: (https://youtu.be/$id).")
+    }
+
+    @Test fun singleQuotedShareOpensLocalPack() {
+        val id = "OLTFixture3"
+        assertSharePlaysLocalPack(id,"Watch: 'https://youtu.be/$id'.")
+    }
+
+    private fun assertSharePlaysLocalPack(id:String,shared:String) {
+        assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         val desk = ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
         val context = ui.activity.applicationContext
         val sample = Sample.read(context).copy(id=id)
@@ -85,13 +98,14 @@ class ShareRouteUiTest {
             ui.waitUntil(15_000) {
                 ui.runOnIdle {
                     val player = Playback.running.value
-                    desk.query==shared && player?.source?.id==id &&
-                        player.source?.audio?.startsWith("file:")==true && player.engine.isPlaying
+                    desk.query==shared && (desk.message.isNotEmpty() ||
+                        (player?.source?.id==id &&
+                            player.source?.audio?.startsWith("file:")==true && player.engine.isPlaying))
                 }
             }
             ui.runOnIdle {
+                assertEquals("Unexpected source message for a local pack", "", desk.message)
                 assertEquals("watch",desk.page)
-                assertEquals("",desk.message)
             }
         } finally {
             ui.runOnIdle {

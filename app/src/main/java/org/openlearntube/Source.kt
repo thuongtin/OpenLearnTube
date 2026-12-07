@@ -64,12 +64,37 @@ object YoutubeSource : VideoSource {
         })
     }
     private val key = Regex("[A-Za-z0-9_-]{11}")
+    // Share text may delimit a standalone URL with prose or quote marks.
+    // Do not look inside arbitrary tokens (for example, another URL's query).
+    private fun sharedUrlToken(token:String):String {
+        fun closing(open:Char):Char? = when(open) {
+            '(' -> ')'
+            '[' -> ']'
+            '<' -> '>'
+            '"' -> '"'
+            '\'' -> '\''
+            '“' -> '”'
+            '‘' -> '’'
+            else -> null
+        }
+        if(token.isEmpty() || closing(token.first())==null) return token
+        var start=0
+        var end=token.length
+        while(end>0 && token[end-1] in ".,;:!?") end--
+        while(end-start>1) {
+            val last=closing(token[start]) ?: break
+            if(token[end-1]!=last) return token
+            start++
+            end--
+        }
+        return token.substring(start,end)
+    }
     fun id(input: String): String? {
         val raw = input.trim()
         if (key.matches(raw)) return raw
         // Android Share can include unrelated links before the video link.
         return raw.splitToSequence(Regex("\\s+")).firstNotNullOfOrNull { token ->
-            val url = token.toHttpUrlOrNull() ?: return@firstNotNullOfOrNull null
+            val url = sharedUrlToken(token).toHttpUrlOrNull() ?: return@firstNotNullOfOrNull null
             when(url.host) {
                 "youtu.be" -> url.pathSegments.firstOrNull()
                 "youtube.com","www.youtube.com","m.youtube.com" -> if(url.encodedPath=="/watch") url.queryParameter("v")
