@@ -1,10 +1,14 @@
 package org.openlearntube
 
 import android.content.Intent
+import android.os.Build
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -64,11 +68,52 @@ class ShareRouteUiTest {
         }
     }
 
-    private fun deliverShare(invalid:String) {
+    @Test fun mixedShareOpensLocalPackForFirstSupportedVideoLink() {
+        assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val id = "OLTFixture1"
+        val shared = "Article: https://example.invalid/story\nVideo: https://youtu.be/$id"
+        val desk = ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
+        val context = ui.activity.applicationContext
+        val sample = Sample.read(context).copy(id=id)
+        val db = StudyDb.get(context)
+        val pack = runBlocking(Dispatchers.IO) {
+            check(db.dao().lesson(id)==null && db.dao().forId(id).isEmpty())
+            desk.downloads.download(sample,"audio",false) {}
+        }
+        try {
+            deliverShare(shared)
+            ui.waitUntil(15_000) {
+                ui.runOnIdle {
+                    val player = Playback.running.value
+                    desk.query==shared && player?.source?.id==id &&
+                        player.source?.audio?.startsWith("file:")==true && player.engine.isPlaying
+                }
+            }
+            ui.runOnIdle {
+                assertEquals("watch",desk.page)
+                assertEquals("",desk.message)
+            }
+        } finally {
+            ui.runOnIdle {
+                Playback.running.value?.takeIf { it.source?.id==id }?.engine?.pause()
+            }
+            runBlocking(Dispatchers.IO) {
+                desk.downloads.remove(pack)
+                db.runInTransaction {
+                    val sql = db.openHelper.writableDatabase
+                    sql.execSQL("DELETE FROM Cue WHERE source=?", arrayOf(id))
+                    sql.execSQL("DELETE FROM CaptionTrack WHERE source=?", arrayOf(id))
+                    sql.execSQL("DELETE FROM Lesson WHERE id=?", arrayOf(id))
+                }
+            }
+        }
+    }
+
+    private fun deliverShare(text:String) {
         ui.runOnIdle {
             val activity=ui.activity
             activity.startActivity(Intent(Intent.ACTION_SEND).setClass(activity,MainActivity::class.java)
-                .setType("text/plain").putExtra(Intent.EXTRA_TEXT,invalid))
+                .setType("text/plain").putExtra(Intent.EXTRA_TEXT,text))
         }
     }
 }
