@@ -20,7 +20,13 @@ Không tạo tài khoản, ghi âm, chụp màn hình, lưu câu trả lời t�
   lạnh. **Chưa chốt bài song ngữ**: VI ở cue đầu lệch nghĩa. Chốt cue/bài
   có lời phù hợp hoặc cấu hình EN-only thống nhất đã kiểm rồi mới điền
   [phiếu khóa bài](setup.blank.md). Không trả lời trước cách thao tác trong app.
-- **Ứng viên chỉ phụ đề EN đã kiểm kỹ thuật:** [Stanford trên cùng APK](../../docs/evidence/learner-stanford-en-only-rc78.md), cue [35.559, 41.559) ms, cụm `graduated from college`, nghĩa dự kiến “tốt nghiệp đại học”. Tra EN→VI và lưu nghĩa riêng vẫn là nhiệm vụ. Một lượt mở chậm, nên giữ nguyên đồng hồ từ lúc trao link cho tất cả, không mở sẵn nguồn và không trộn với cấu hình TED/song ngữ. Đây là ứng viên, chưa khóa bài.
+- **Ứng viên chỉ phụ đề EN:** [Stanford trên APK CI có cùng cây Git với main `46a77bc`](../../docs/evidence/learner-stanford-ui-46a77bc.md).
+  Cue [35.559, 41.559) ms, cụm `graduated from college`, nghĩa dự kiến
+  “tốt nghiệp đại học”. Track EN thủ công, tra nghĩa VI từ đơn và lưu nghĩa
+  riêng cho cụm; sau mở lạnh, trở lại đúng câu từ thẻ Ôn. Đây là tiền kiểm
+  AVD, chưa khóa bài hoặc thử với người học. [Lượt cũ trên PR #78](../../docs/evidence/learner-stanford-en-only-rc78.md)
+  có một lần mở nguồn chậm; tính thời gian từ lúc trao link, không mở sẵn
+  nguồn và không trộn với cấu hình TED/song ngữ.
 - Dùng một không gian app sạch, riêng cho mỗi mã thử; chỉ mở màn hình đầu.
   Buổi sau giữ đúng bản cài và dữ liệu của mã đó. Không khôi phục bản sao,
   đưa thẻ vào sẵn, bật phân tích từ xa, thay giờ hoặc mở sẵn màn ôn.

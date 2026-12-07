@@ -68,6 +68,8 @@
 
 **Chuẩn bị nghiên cứu:** [Tiền kiểm Stanford](evidence/learner-stanford-preflight-rc78.md) nhận 244 đoạn EN thủ công, nguồn không quảng bá VI trong lượt đo. Chưa chọn bài song ngữ, chưa đo người học. [Tiền kiểm trên đúng APK CI](evidence/learner-stanford-en-only-rc78.md) tra được nghĩa VI, lưu đúng cụm và về đúng 35.559 ms sau mở lạnh với lời chỉ EN. Lượt mở ban đầu chờ nhiều; chưa khóa bài hoặc đo người học.
 
+**Chuẩn bị nghiên cứu, cây mã main 46a77bc:** [Tiền kiểm UI Stanford trên đúng APK CI](evidence/learner-stanford-ui-46a77bc.md): hai lần cuộn tìm cue, nghe một lần, tra EN→VI, lưu cụm và về đúng 35.559 ms từ thẻ Ôn sau mở lạnh. Đây là AVD cùng ngày, không đo 180 giây với người học, không thay Pad hoặc nghiệm thu nghiên cứu.
+
 **G2, phân định phụ đề TED:** [DOM kiểm TTML trước parser](evidence/g2-live-ttml-before-parser.md) khớp 476/476 khoảng với parser. VI ở hai mốc đầu đã sớm 8.496 ms trong đầu vào; không suy offset toàn bài hoặc đóng G2.
 
 [Tiền kiểm cụm cho nghiên cứu](evidence/learner-phrase-preflight-rc78.md) đạt lưu nghĩa riêng và quay từ thẻ Ôn về đúng cue trên AVD. Phụ đề VI ở cue này không cùng nghĩa với EN; chưa chốt bài thử song ngữ, chưa đo người học.

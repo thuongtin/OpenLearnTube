@@ -2,12 +2,20 @@ package org.openlearntube
 
 import android.net.ConnectivityManager
 import android.os.Process
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.WindowRecomposerFactory
+import androidx.compose.ui.platform.WindowRecomposerPolicy
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.C
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.security.MessageDigest
@@ -20,6 +28,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 
 /** Three distinct processes. The harness supplies source metadata, never writes cards or pack rows/files. */
 class PartialTransferUiTest {
@@ -29,8 +39,34 @@ class PartialTransferUiTest {
             check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         }
     }
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    private val scenarioRule = ActivityScenarioRule(MainActivity::class.java)
     private val phase get()=InstrumentationRegistry.getArguments().getString("g4Partial")
+    private val hardSpaceWindow get() = phase == "hardSpace" || phase == "hardSpaceRetry"
+
+    // Keep semantics and gestures from Compose testing, but launch this real-media
+    // activity with Android's normal window recomposer. The virtual test dispatcher
+    // can otherwise drive the View tree on a Room query thread (or Room on main).
+    @OptIn(InternalComposeUiApi::class)
+    private val realWindow = TestRule { base, description ->
+        val activity = scenarioRule.apply(base, description)
+        object : Statement() {
+            override fun evaluate() {
+                if (hardSpaceWindow) {
+                    WindowRecomposerPolicy.withFactory(WindowRecomposerFactory.LifecycleAware) {
+                        activity.evaluate()
+                    }
+                } else {
+                    activity.evaluate()
+                }
+            }
+        }
+    }
+
+    @get:Rule val ui = AndroidComposeTestRule(realWindow) {
+        lateinit var current: MainActivity
+        scenarioRule.scenario.onActivity { current = it }
+        current
+    }
     private val ctx get()=ui.activity.applicationContext
     private val db get()=StudyDb.get(ctx).dao()
     private val root get()=File(ctx.noBackupFilesDir,"packs")
@@ -43,6 +79,42 @@ class PartialTransferUiTest {
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    // The bounded preflight tap uses real uptime on the real activity window.
+    private fun pressInRealWindow(node: SemanticsNodeInteraction) {
+        node.assertIsDisplayed().assertIsEnabled()
+        // The default window uses real frames; a semantics assertion alone can
+        // observe a moving target immediately after scrolling.
+        var last = node.fetchSemanticsNode().boundsInWindow
+        var stable = 0
+        val deadline = SystemClock.uptimeMillis() + 1_000
+        while (stable < 4 && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(32)
+            val current = node.fetchSemanticsNode().boundsInWindow
+            stable = if (current == last && !current.isEmpty) stable + 1 else 0
+            last = current
+        }
+        assertEquals("Download control must settle before tapping", 4, stable)
+        val center = last.center
+        val origin = ui.runOnIdle {
+            val content = ui.activity.findViewById<View>(android.R.id.content)
+            val screen = IntArray(2).also(content::getLocationOnScreen)
+            val window = IntArray(2).also(content::getLocationInWindow)
+            (screen[0] - window[0]) to (screen[1] - window[1])
+        }
+        val input = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            if (action == MotionEvent.ACTION_UP) SystemClock.sleep(45)
+            val event = MotionEvent.obtain(
+                down, SystemClock.uptimeMillis(), action, center.x + origin.first, center.y + origin.second, 0,
+            ).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            try {
+                assertTrue("Real-window touch was not accepted", input.injectInputEvent(event, true))
+            } finally {
+                event.recycle()
+            }
+        }
+    }
     private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
         if(!node.isDisplayed())node.performScrollTo()
         node.assertIsDisplayed()
@@ -83,7 +155,14 @@ class PartialTransferUiTest {
         watch.performScrollToNode(ticket)
         ui.onNode(ticket).assertIsDisplayed().performClick()
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
-        ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick();until{runBlocking{db.cards().first().size==1}}
+        ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
+        until { runBlocking { db.cards().first().size == 1 } }
+        // Persistence completes before the lookup dialog is removed from the real window.
+        if (hardSpaceWindow) {
+            until { present("Đã lưu vào sổ từ.") && !present("Đóng bảng tra") }
+            ui.onNode(hasText("Đóng") and hasClickAction()).assertIsDisplayed().performClick()
+            until { !present("Đã lưu vào sổ từ.") }
+        }
     }
     private fun attach(origin:PartialTlsOrigin){
         ui.runOnIdle {
@@ -100,7 +179,15 @@ class PartialTransferUiTest {
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
                 ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].transfer?.bytes==PartialTlsOrigin.PREFIX.toLong()}
         }
-        assertVisibleOrScroll(ui.onNodeWithText("Đang tải: 8 KiB",substring=true))
+        val progress = ui.onNodeWithText("Đang tải: 8 KiB", substring = true)
+        if (hardSpaceWindow) {
+            // The disk and Desk checkpoints can complete before the real window
+            // has rendered the next frame. Wait for the same on-screen assertion.
+            until { progress.isDisplayed() }
+            progress.assertIsDisplayed()
+        } else {
+            assertVisibleOrScroll(progress)
+        }
         assertTrue(rows().none{it.kind=="audio"})
         log("$mode HTTP200 prefix=${PartialTlsOrigin.PREFIX}/${origin.media.size} stage=8192 progress=8KiB audioRows=0")
         return ex
@@ -331,8 +418,23 @@ class PartialTransferUiTest {
             val free=root.usableSpace
             // Known-length asset: the original usableSpace check must reject it before copying.
             withReserve(524288){ _->
-                click("Tải chỉ âm thanh")
-                until{present("Không đủ dung lượng.")}
+                val audio = ui.onNode(hasText("Tải chỉ âm thanh") and hasClickAction())
+                val viewport = ui.onNode(hasScrollToIndexAction())
+                viewport.performScrollToIndex(0)
+                viewport.performScrollToNode(hasText("Tải chỉ âm thanh") and hasClickAction())
+                audio.assertIsDisplayed().assertIsEnabled()
+                // Move the button away from the navigation inset before tapping it.
+                viewport.performTouchInput { swipeUp(startY = height * .85f, endY = height * .62f, durationMillis = 450) }
+                pressInRealWindow(audio)
+                try {
+                    until { present("Không đủ dung lượng.") }
+                } catch (e: ComposeTimeoutException) {
+                    val diagnostic = ui.runOnIdle {
+                        val desk = ViewModelProvider(ui.activity)[Desk::class.java]
+                        "message=${desk.message} transfer=${desk.transfer != null} free=${root.usableSpace}"
+                    }
+                    throw AssertionError("Expected preflight rejection; $diagnostic", e)
+                }
                 ui.onNodeWithText("Không đủ dung lượng.").assertIsDisplayed()
                 libraryOnlyVideo()
                 log("preflight capacity=${root.totalSpace} baselineFree=$free available=${root.usableSpace} needGreaterThan=${s.media.size+1048576} ready=video stage=0 snapshotEqual=true")
