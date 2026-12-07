@@ -64,22 +64,29 @@ class PlayerStudyRefreshUiTest {
 
         fun has(label: String) = visibleNodes().count { it.hasLabel(label) } == 1
 
-        fun click(label: String, scroll: Int = 0) = await("Android action $label", 12_000) {
-            val visible = visibleNodes()
-            val button = visible.asSequence().filter { it.hasLabel(label) }.mapNotNull { node ->
-                generateSequence(node) { it.parent }.take(5)
-                    .firstOrNull { it.isClickable && it.isEnabled && it.isVisibleToUser }
-            }.distinct().singleOrNull()
-            if (button != null) {
-                // Retry observation/scroll only, never dispatch the click twice.
-                assertTrue("Android rejected $label", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                true
-            } else {
-                if (scroll != 0) {
-                    val list = visible.singleOrNull { it.isScrollable && it.actionList.any { action -> action.id == scroll } }
-                    if (list?.performAction(scroll) == true) SystemClock.sleep(350)
+        fun click(label: String, scroll: Int = 0) {
+            var direction = scroll
+            await("Android action $label", 12_000) {
+                val visible = visibleNodes()
+                val button = visible.asSequence().filter { it.hasLabel(label) }.mapNotNull { node ->
+                    generateSequence(node) { it.parent }.take(5)
+                        .firstOrNull { it.isClickable && it.isEnabled && it.isVisibleToUser }
+                }.distinct().singleOrNull()
+                if (button != null) {
+                    // Retry observation/scroll only, never dispatch the click twice.
+                    assertTrue("Android rejected $label", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    true
+                } else {
+                    if (direction != 0) {
+                        // Enabling study reflows this same list. The old viewport may now
+                        // be below the listening controls; search back at the list boundary.
+                        val list = visible.singleOrNull { it.isScrollable && it.actionList.any { action -> action.id == direction } }
+                        if (list?.performAction(direction) == true) SystemClock.sleep(350)
+                        else direction = if (direction == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    }
+                    false
                 }
-                false
             }
         }
     }
