@@ -1,6 +1,8 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**Alpha sau PR #149:** [Snapshot và checksum `52c6bdd`](docs/evidence/handoff-52c6bdd.md). Đầu vào build khớp checkout CI, không phải toàn cây Git. Đúng cặp APK CI đạt 7/7 ca giao diện trên AVD ở lượt đã ghi; G1/G2/G4 trên Pad và nghiên cứu 5 người vẫn mở.
+**Ứng viên alpha sau PR #152:** [Nguồn APK, checksum và kết quả F3 tại `30fa5ee`](docs/evidence/handoff-30fa5ee.md). Bản sửa giữ nghĩa đầu trong vùng nhìn trước khi người dùng chọn nhập trên AVD API 24. TalkBack ở cỡ chữ 200% được kiểm riêng trên AVD API 36 bằng APK build từ main. Chưa nghiệm thu G5, Pad hoặc nghiên cứu người học.
+
+**Lịch sử sau PR #149:** [Snapshot và checksum `52c6bdd`](docs/evidence/handoff-52c6bdd.md). Đầu vào build khớp checkout CI, không phải toàn cây Git. Đúng cặp APK CI đạt 7/7 ca giao diện trên AVD ở lượt đã ghi; G1/G2/G4 trên Pad và nghiên cứu 5 người vẫn mở.
 
 **G4, hồi quy gói tách hình/tiếng:** [CI x86_64 API 36 của PR #145](https://github.com/thuongtin/OpenLearnTube/actions/runs/47785155682/job/146513440997) kiểm riêng video ghép từ hai tệp: cả hai pha đạt, 1 GET hình và 2 GET tiếng, tệp khớp byte nguồn. Sau đóng/mở ở chế độ máy bay, cả hai gói phát được; xóa tệp tiếng của gói ghép khiến app từ chối riêng gói đó, vẫn giữ gói chỉ âm thanh, thẻ và lịch ôn. Đây là fixture HTTPS của dự án, không phải tải YouTube hay phép trên Pad.
 

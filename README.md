@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug CI cho snapshot `52c6bdd`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47816589277/artifacts/16058751228) · [checksum và biên bản](docs/evidence/handoff-52c6bdd.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot trước `ab76cb3`](docs/evidence/handoff-ab76cb3.md).
+**Tải để thử:** [APK debug CI cho snapshot `30fa5ee`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47822195124/artifacts/16061321278) · [checksum và biên bản](docs/evidence/handoff-30fa5ee.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot trước `52c6bdd`](docs/evidence/handoff-52c6bdd.md).
 
 ## Build và cài từ checkout sạch
 
@@ -13,7 +13,7 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 ```sh
 # In a clean clone, select the source of this snapshot:
 git fetch origin main
-git switch --detach 52c6bdd242655ef378d0a0e8068b7e9f634c2280
+git switch --detach 30fa5ee550676db7af2991c758c8ec0cf15e05a3
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -31,7 +31,7 @@ Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đ
 
 ### Kiểm APK tải từ CI
 
-Chọn ZIP debug và ZIP instrumentation **cùng một CI run** theo [biên bản bàn giao](docs/evidence/handoff-52c6bdd.md), rồi giải nén vào chung một thư mục mới. Tính SHA-256 của hai APK đã giải nén:
+Chọn ZIP debug và ZIP instrumentation **cùng một CI run** theo [biên bản bàn giao](docs/evidence/handoff-30fa5ee.md), rồi giải nén vào chung một thư mục mới. Tính SHA-256 của hai APK đã giải nén:
 
 ```sh
 shasum -a 256 app-debug.apk app-debug-androidTest.apk
