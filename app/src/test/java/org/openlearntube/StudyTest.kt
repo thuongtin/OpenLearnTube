@@ -73,6 +73,13 @@ class StudyTest {
         assertNull(YoutubeSource.id("https://youtu.be/not-a-video-id"))
     }
 
+    @Test fun asciiSingleQuotedVideoLinkKeepsPriority() {
+        assertEquals("jNQXAC9IVRw", YoutubeSource.id(
+            "Xem: 'https://youtu.be/jNQXAC9IVRw'. https://youtu.be/UF8uR6Z6KLc"
+        ))
+        assertNull(YoutubeSource.id("'https://youtu.be/jNQXAC9IVRw"))
+    }
+
     @Test fun mixedShareUsesFirstSupportedVideoLink() {
         val first = "jNQXAC9IVRw"
         val second = "UF8uR6Z6KLc"

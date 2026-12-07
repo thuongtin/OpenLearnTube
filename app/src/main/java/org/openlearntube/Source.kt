@@ -72,6 +72,7 @@ object YoutubeSource : VideoSource {
             '[' -> ']'
             '<' -> '>'
             '"' -> '"'
+            '\'' -> '\''
             '“' -> '”'
             '‘' -> '’'
             else -> null

@@ -78,6 +78,11 @@ class ShareRouteUiTest {
         assertSharePlaysLocalPack(id,"Article: https://example.invalid/story\nVideo: (https://youtu.be/$id).")
     }
 
+    @Test fun singleQuotedShareOpensLocalPack() {
+        val id = "OLTFixture3"
+        assertSharePlaysLocalPack(id,"Watch: 'https://youtu.be/$id'.")
+    }
+
     private fun assertSharePlaysLocalPack(id:String,shared:String) {
         assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         val desk = ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
