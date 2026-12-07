@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug bản tích hợp `a9c9467`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47697037010/artifacts/16007606688) · [checksum và biên bản](docs/evidence/candidate-a9c9467.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot cũ `51cf804`](docs/evidence/integrated-main-51cf804.md).
+**Tải để thử:** [APK debug bản tích hợp `3eea7c5`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47719429361/artifacts/16017475503) · [checksum và biên bản](docs/evidence/handoff-3eea7c5.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot cũ `51cf804`](docs/evidence/integrated-main-51cf804.md).
 
 ## Build và cài từ checkout sạch
 
@@ -13,7 +13,7 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 ```sh
 # In a clean clone, select the source of this snapshot:
 git fetch origin main
-git switch --detach 51cf804b52f20566180443eece8fec849d8ea88e
+git switch --detach 3eea7c5eb8b0535380606b676303fd53468b9cdc
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 ```

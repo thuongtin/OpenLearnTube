@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Bàn giao alpha `3eea7c5`:** [Cặp APK CI, build từ checkout sạch và kiểm ngoại tuyến](docs/evidence/handoff-3eea7c5.md). README ghim cùng commit với APK tải về. Hai pha dùng fixture HTTPS và mở lại ở chế độ máy bay đều đạt trên AVD API 36. Không thay các phép Pad hoặc nghiên cứu 5 người.
+
 **Đóng gói sau sửa thread Media3 (`8712fc1`):** [công thức F-Droid](packaging/fdroid/README.md) đã ghim đúng mã đã review và tích hợp; bốn lệnh lint, kiểm định dạng, quét nguồn và build kèm quét APK đều đạt. Đủ 7/7 văn bản giấy phép/thông báo và 18/18 asset nguồn; Gradle Home trống chạy 137/137 tác vụ, 33 unit test đạt, một ca live opt-in bỏ qua. APK unsigned chỉ kiểm cục bộ; không thay bằng chứng trên Pad hay nghiên cứu 5 người.
 
 **F2, thread đọc vị trí của Media3:** [CI process-loss của PR #120](https://github.com/thuongtin/OpenLearnTube/actions/runs/47712248333/job/146280406000) dừng trước mốc kill vì vòng cập nhật phụ đề đọc playhead sai thread. Trên AVD API 36, phép đối chứng gọi từ dispatcher nền tái hiện Media3 đòi thread main; bản sửa đọc trên main và trả đúng cue. Ca UI riêng xác nhận lời EN/VI tiến theo video, tra và đóng bảng rồi phát tiếp. Không đổi nhịp lấy mẫu 100 ms, runner G4 hoặc điều kiện nghiệm thu Pad/người học.
