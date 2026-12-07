@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Snapshot alpha `ab76cb3`:** [Bàn giao](docs/evidence/handoff-ab76cb3.md) ghim đúng cây Git của CI 14/14, có build sạch, checksum cặp APK và F-Droid unsigned. Đúng cặp APK CI đã tải hai gói mẫu qua HTTPS trên AOSP API 36. Phát, tra, lưu, ôn và quiz qua mở lạnh ở chế độ máy bay; phép học bằng gói cục bộ khi mạng bật có 0 gói tin đi từ UID ứng dụng. P95 tới frame trên AVD là 219,987 ms/30 lượt, không thay phép đo trên Pad. Không phát hành.
+
 **Snapshot alpha `a17d381`:** [Bàn giao](./docs/evidence/handoff-a17d381.md) ghi cặp APK CI, checkout sạch, 5/5 Android Share ngoại tuyến và công thức F-Droid đã kiểm. Một Android Share live có link trong ngoặc vào PLAYING trên AVD không GMS, có timestamp trình chiếu và AudioTrack. Chưa phát hành và giữ nguyên các gate ngoài AVD.
 
 **F1, rời màn hình khi video đang mở:** Trên AVD AOSP API 36 với nguồn mẫu trả chậm, bản cũ bật video mới và ghi lịch sử dù người dùng đã bấm Quay lại hoặc chuyển sang Thư viện. Bản sửa bỏ kết quả chưa được nhận khi rời màn hình, giữ nguyên video đang phát và không ghi bài đã bỏ; nếu người dùng đợi, video mới vẫn mở và ghi lịch sử. Ba ca chạy qua cửa sổ Android thật với bộ phân giải mẫu, không gọi YouTube; không thay G1 trên Pad.

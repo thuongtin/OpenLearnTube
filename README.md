@@ -4,7 +4,7 @@
 
 **Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
 
-**Tải để thử:** [APK debug bản tích hợp `a17d381`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47753731676/artifacts/16031721814) · [checksum và biên bản](docs/evidence/handoff-a17d381.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot trước `60e70f7`](docs/evidence/handoff-60e70f7.md).
+**Tải để thử:** [APK debug bản tích hợp `ab76cb3`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47760802464/artifacts/16033658868) · [checksum và biên bản](docs/evidence/handoff-ab76cb3.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot trước `a17d381`](docs/evidence/handoff-a17d381.md).
 
 ## Build và cài từ checkout sạch
 
@@ -13,7 +13,7 @@ Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đ
 ```sh
 # In a clean clone, select the source of this snapshot:
 git fetch origin main
-git switch --detach a17d381150b617d741efca8955705bd77ee323b7
+git switch --detach ab76cb3ad08c9e8270c2f2945ac384c7391d4882
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 ```
