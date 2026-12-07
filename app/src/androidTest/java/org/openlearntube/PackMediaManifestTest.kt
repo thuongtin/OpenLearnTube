@@ -34,6 +34,60 @@ class PackMediaManifestTest {
         assertTrue("Audio pack accepted a video file as its playback source",rejected)
     }
 
+    @Test fun audioFileMustNotContainVideo() = withPack("audio") { repo, pack, dir, dao ->
+        val sample=Sample.read(ctx)
+        val audio=File(dir,"audio")
+        val original=sha(audio)
+        assertNull(repo.open(pack).video)
+        val published=runCatching { repo.download(sample.copy(audio=sample.video),"audio",true){} }.isSuccess
+        val entries=dao.forId(pack.source)
+        val preserved=entries==listOf(pack) && audio.isFile && sha(audio)==original
+        val target=if (published) entries.single() else pack
+        try {
+            val folder=File(ctx.noBackupFilesDir,"packs/${target.directory}")
+            val payload=File(folder,"audio")
+            val manifest=File(folder,"lesson.json")
+            copySample("video.mp4",payload)
+            manifest.writeText(JSONObject(manifest.readText()).put("audio",sha(payload)).toString())
+            val reopened=runCatching { repo.open(target) }.getOrNull()
+            assertTrue("wrong-role audio was accepted: published=$published reopened=${reopened!=null}",
+                !published && reopened==null)
+            assertTrue("Failed download replaced the existing audio pack",preserved)
+            assertEquals(listOf(pack),dao.forId(pack.source))
+        } finally {
+            if (target!=pack) repo.remove(target)
+        }
+    }
+
+    @Test fun splitPictureFileMustNotContainAnotherAudioTrack() = withPack("video") { repo, pack, dir, dao ->
+        val sample=Sample.read(ctx)
+        val video=File(dir,"video")
+        val original=sha(video)
+        assertFalse(repo.open(pack).split)
+        val published=runCatching { repo.download(sample.copy(split=true),"video",true){} }.isSuccess
+        val entries=dao.forId(pack.source)
+        val preserved=entries==listOf(pack) && video.isFile && sha(video)==original
+        val target=if (published) entries.single() else pack
+        try {
+            val folder=File(ctx.noBackupFilesDir,"packs/${target.directory}")
+            val audio=File(folder,"audio")
+            if (!audio.isFile) copySample("audio.m4a",audio)
+            val manifest=File(folder,"lesson.json")
+            manifest.writeText(JSONObject(manifest.readText()).put("audio",sha(audio)).put("split",true).toString())
+            val reopened=runCatching { repo.open(target) }.getOrNull()
+            assertTrue("wrong-role split video was accepted: published=$published reopened=${reopened!=null}",
+                !published && reopened==null)
+            assertTrue("Failed download replaced the existing video pack",preserved)
+            assertEquals(listOf(pack),dao.forId(pack.source))
+        } finally {
+            if (target!=pack) repo.remove(target)
+        }
+    }
+
+    private fun copySample(name:String,file:File) {
+        ctx.assets.open("sample/$name").use { input -> file.outputStream().use { input.copyTo(it) } }
+    }
+
     @Test fun muxedVideoPackMustContainAudioEvenIfItsChecksumMatches() =
         withPack("video") { repo, pack, dir, dao ->
             val original = repo.open(pack)

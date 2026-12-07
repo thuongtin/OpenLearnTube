@@ -159,7 +159,16 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
     }
     private fun requireMediaTracks(file:File,key:String,muxed:Boolean) {
         val media=tracks(file)
-        check(key in media && (!muxed || "audio" in media)) { "Tệp thiếu track hình/tiếng." }
+        val sound="audio" in media
+        val picture="video" in media
+        // Media3 discovers tracks inside each file, not just those named in the manifest.
+        // A split picture file must not compete with the separate audio source.
+        val matches=when(key) {
+            "audio" -> sound && !picture
+            "video" -> picture && sound==muxed
+            else -> false
+        }
+        check(matches) { "Track hình/tiếng không khớp loại gói." }
     }
 
     suspend fun download(v:Video,kind:String,includeVi:Boolean,report:suspend (Transfer)->Unit):OfflinePack = withContext(Dispatchers.IO) { lock.withLock {

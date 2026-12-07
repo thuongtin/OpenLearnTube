@@ -19,3 +19,19 @@ test: [PackMediaManifestTest](../../app/src/androidTest/java/org/openlearntube/P
 Đây là phép thử mở gói ở tầng dùng chung của Thư viện và trình phát,
 không phải thu âm hoặc đo tải end-to-end trên Pad. Bộ gói dùng bài mẫu
 của dự án, không gọi YouTube hay thay dữ liệu máy thật.
+
+
+## Tệp có thêm track sai vai trò
+
+Trên AVD AOSP API 36 không mạng, main `0a09568` vẫn chốt và mở được
+hai gói có manifest đúng hình thức và SHA-256 đúng, nhưng nội dung sai:
+gói chỉ âm thanh chứa MP4 có cả hình và tiếng; gói video tách luồng có
+thêm tiếng trong tệp dành riêng cho hình. Hai ca này khác với trường hợp
+manifest khai thêm tệp hoặc video chung tệp thiếu tiếng ở trên.
+
+Cả lúc tải và lúc mở lại đều đối chiếu vai trò track: audio chỉ có tiếng,
+nhánh hình của gói split chỉ có hình, video chung tệp có cả hình và tiếng.
+Đối chứng giữ được cả ba cấu hình hợp lệ. Khi tải bản thay thế sai,
+gói tốt cũ vẫn có đúng hàng Room và đúng hash tệp; lần mở gói sai không
+xóa hàng. Bốn ca kiểm manifest/track và sáu ca lưu trữ đạt trên AVD.
+Bài mẫu cục bộ, không thay nghiệm thu tải và phát trên Pad.

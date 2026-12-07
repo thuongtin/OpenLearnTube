@@ -217,6 +217,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 
 **[G4, loại track khi mở lại gói](docs/evidence/g4-offline-media-manifest.md):** AVD ngoại tuyến tái hiện hai gói sai cấu hình được chấp nhận dù hash khớp, gồm video chỉ có hình. Bản sửa từ chối gói sai, vẫn mở được ba cấu hình hợp lệ và giữ thẻ/lịch ôn; không thay bằng chứng tải từ UI trên Pad.
 
+**[G4, track sai vai trò](docs/evidence/g4-offline-media-manifest.md#tệp-có-thêm-track-sai-vai-trò):** gói chỉ âm thanh không nhận tệp có hình; tệp hình của gói tách luồng không nhận thêm tiếng. Kiểm cả tải lẫn mở offline và đối chiếu hash gói tốt trước đó sau một lượt tải bị từ chối. Chỉ đo trên AVD riêng.
+
 **G4, WebM chunked:** [Đối chứng và hồi quy trên AVD](docs/evidence/g4-chunked-webm.md) chặn gói chỉ có 8192/22857 byte khi Segment khai báo lớn hơn EOF; lượt đủ mở file cục bộ và phát trong chế độ máy bay. Chưa thay nghiệm thu tải UI trên Pad.
 
 **G4, WebM Segment không có độ dài:** [Đối chứng trên AVD](docs/evidence/g4-chunked-webm.md#segment-không-khai-báo-độ-dài-cluster-vẫn-khai-báo) cho thấy app cũ đánh dấu sẵn sàng 8.192/22.857 byte dù còn giữa Cluster. Bản sửa chặn trước commit và vẫn phát gói đủ từ file khi máy bay. Đây chỉ là kiểm ranh giới có khai báo, không thay phép tải qua UI trên Pad.
