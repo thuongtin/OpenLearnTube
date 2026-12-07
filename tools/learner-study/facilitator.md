@@ -25,15 +25,14 @@ Không tạo tài khoản, ghi âm, chụp màn hình, lưu câu trả lời t�
   hai dòng xuất hiện nhưng khác nghĩa ở khoảng 44 giây. Có track VI
   hoặc hai cue chồng thời gian chưa đủ để dùng song ngữ. Không trộn cấu
   hình EN-only vào nhóm đã bắt đầu với bài khác.
-- **Ứng viên chỉ phụ đề EN:** [Stanford trên APK CI có cùng cây Git với main `46a77bc`](../../docs/evidence/learner-stanford-ui-46a77bc.md).
-  Cue [35.559, 41.559) ms, cụm `graduated from college`, nghĩa dự kiến
-  “tốt nghiệp đại học”. Track EN thủ công, tra nghĩa VI từ đơn và lưu nghĩa
-  riêng cho cụm; sau mở lạnh, trở lại đúng câu từ thẻ Ôn. Đây là tiền kiểm
-  AVD, chưa khóa bài hoặc thử với người học. [Trên alpha `ab76cb3`](../../docs/evidence/learner-material-ab76cb3.md)
-  đã lưu được đúng cụm, chưa kiểm được bước mở lạnh vì công cụ dừng.
-  Không lấy phép mở lạnh của bản trước làm kết quả bản này. [Lượt cũ trên PR #78](../../docs/evidence/learner-stanford-en-only-rc78.md)
-  có một lần mở nguồn chậm; tính thời gian từ lúc trao link, không mở sẵn
-  nguồn và không trộn với cấu hình TED/song ngữ.
+- **Ưu tiên ứng viên chỉ phụ đề EN trên alpha hiện tại:** [Stanford
+  trên đúng APK CI `ab76cb3`](../../docs/evidence/learner-material-ab76cb3.md),
+  `UF8uR6Z6KLc`, cue [35.559, 41.559) ms, cụm `graduated from college`,
+  nghĩa dự kiến “tốt nghiệp đại học”. Đã kiểm lưu cụm và mở đúng câu từ
+  thẻ Ôn sau mở lạnh trên AVD. [Lượt cũ](../../docs/evidence/learner-stanford-ui-46a77bc.md)
+  là bằng chứng riêng. Đây vẫn chỉ là ứng viên: kiểm nguồn ngay trước khi
+  khóa bài, không mở sẵn video trên máy người học. Tính giờ từ lúc trao link
+  và không trộn cấu hình này với bài song ngữ hoặc bản cài khác.
 - Dùng một không gian app sạch, riêng cho mỗi mã thử; chỉ mở màn hình đầu.
   Buổi sau giữ đúng bản cài và dữ liệu của mã đó. Không khôi phục bản sao,
   đưa thẻ vào sẵn, bật phân tích từ xa, thay giờ hoặc mở sẵn màn ôn.

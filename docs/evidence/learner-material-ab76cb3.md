@@ -29,7 +29,7 @@ phân biệt dữ liệu nhận từ nguồn và parser; phép này không ướ
 lưu từ đơn và ôn qua TED](g1-f2-live-alpha-ab76cb3.md) vẫn là bằng chứng kỹ
 thuật riêng, không chứng minh bài này phù hợp cho nghiên cứu song ngữ.
 
-## Stanford: EN-only, lưu cụm đạt, đường mở lạnh chưa đo trên alpha này
+## Stanford: ứng viên EN-only đã qua tiền kiểm lưu và mở lạnh
 
 Trong AVD API 36 riêng, sạch, không GMS, trên cùng APK kiểm SHA lúc cài,
 dùng một Share cho `UF8uR6Z6KLc` và một lần bật Học. Đây là [lựa chọn EN-only
@@ -40,10 +40,21 @@ không phải sai số loa). Qua UI mở rộng thành `graduated from college`,
 nghĩa thử không dấu rồi lưu một thẻ. Room xác nhận nguồn, câu, span và nghĩa
 thử đúng; lịch ở revision 0.
 
-Sau lệnh đóng tiến trình, công cụ kiểm `pidof` lại xử lý trạng thái không tìm
-thấy tiến trình như một ngoại lệ và thoát 1. Không mở lại app, không gọi
-lại nguồn trong phiên và không suy ra lỗi khôi phục của app. Đã dọn AVD. Phép
-mở lạnh đạt ở [snapshot cũ](learner-stanford-ui-46a77bc.md) vẫn tách riêng.
-Trước khi khóa bài EN-only trên alpha hiện tại, kiểm lại đường mở lạnh trong
-lượt chuẩn bị độc lập, dùng đúng bản cài cho cả hai buổi và giữ nguyên tiêu
-chí 4/5 người. Không dùng thời gian chạy script làm thời gian người học.
+Lượt đầu công cụ xử lý mã thoát 1 của `pidof` sau khi đóng app như ngoại
+lệ, nên chưa kiểm bước mở lại ở lượt này. Không coi đó là lỗi khôi phục của
+app. AVD lượt đầu đã dọn; giữ kết quả dừng riêng.
+
+Sau khi sửa bộ điều khiển để đối chiếu tiến trình bằng danh sách PID, một AVD
+sạch khác trên đúng APK thực hiện một Share và một lần bật Học cho cùng ID,
+không có gói offline. Lại nhận 244 cue EN; dừng nghe một lần ở 41.588 ms
+(+29 ms theo MediaSession), lưu đúng duy nhất một thẻ, lịch revision 0.
+Xác minh tiến trình cũ đã dừng và tiến trình mới khác PID. Qua Ôn, lật thẻ,
+bấm **Nghe lại đoạn gốc** rồi đồng ý mở nguồn một lần: MediaSession PLAYING
+đúng ID và đúng **35.559 ms** (+0 ms so với đầu cue). Sau đó Room vẫn giữ
+lịch và chưa có sự kiện ôn; không đổi đồng hồ. Verifier thoát 0; AVD đã dọn.
+
+Stanford là **ứng viên EN-only đã qua tiền kiểm kỹ thuật trên alpha**, không
+phải kết quả ngày hai của người học. Chỉ khóa bài khi người điều phối xác
+nhận đúng bản cài, nguồn, thiết bị được phép và đồng thuận; giữ nguyên tiêu
+chí cùng 4/5 người đạt hai bước. Không dùng thời gian công cụ làm kết quả
+người học, không dùng đồng hồ media để suy ra âm thanh thực tế.

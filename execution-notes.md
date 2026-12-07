@@ -1,6 +1,6 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
-**Tiền kiểm học liệu nghiên cứu:** [Đúng APK alpha `ab76cb3`](docs/evidence/learner-material-ab76cb3.md) xác nhận TED có cả EN và VI, nhưng dòng VI tại mốc 44.123 ms khác nghĩa với câu EN trên UI. Không chọn làm bài song ngữ. Ca Stanford EN-only cùng APK lưu đúng cụm nhưng công cụ dừng trước mở lạnh. Đây là AVD chuẩn bị, chưa chốt bài, không liên hệ người học và chưa có kết quả của nhóm 5 người.
+**Tiền kiểm học liệu nghiên cứu:** [Đúng APK alpha `ab76cb3`](docs/evidence/learner-material-ab76cb3.md) xác nhận TED có cả EN và VI, nhưng dòng VI tại mốc 44.123 ms khác nghĩa với câu EN trên UI. Không chọn làm bài song ngữ. Stanford EN-only cùng APK lưu đúng cụm và mở lại từ thẻ ôn tại đúng 35.559 ms; giữ riêng lượt đầu dừng do công cụ. Đây là AVD chuẩn bị, chưa chốt bài, không liên hệ người học và chưa có kết quả của nhóm 5 người.
 
 **Snapshot alpha `ab76cb3`:** [Bàn giao](docs/evidence/handoff-ab76cb3.md) ghim đúng cây Git của CI 14/14, có build sạch, checksum cặp APK và F-Droid unsigned. Đúng cặp APK CI đã tải hai gói mẫu qua HTTPS trên AOSP API 36. Phát, tra, lưu, ôn và quiz qua mở lạnh ở chế độ máy bay; phép học bằng gói cục bộ khi mạng bật có 0 gói tin đi từ UID ứng dụng. P95 tới frame trên AVD là 219,987 ms/30 lượt, không thay phép đo trên Pad. Không phát hành.
 
