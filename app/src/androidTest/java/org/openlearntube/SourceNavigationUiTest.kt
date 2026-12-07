@@ -35,7 +35,8 @@ class SourceNavigationUiTest {
             if (check()) return
             SystemClock.sleep(40)
         } while (SystemClock.elapsedRealtime() < deadline)
-        error("Timed out waiting for $label")
+        val visible = root()?.let { descendants(it).mapNotNull { node -> node.text?.toString() }.take(16).toList() }
+        error("Timed out waiting for $label; visible labels=$visible")
     }
 
     private fun root(): AccessibilityNodeInfo? {
@@ -95,19 +96,20 @@ class SourceNavigationUiTest {
             try {
                 await("the app window and its service") { root() != null && Playback.running.value != null }
                 val service = onMain { checkNotNull(Playback.running.value) }
+                clickTopLevel("Tìm")
+                await("the search window before opening") {
+                    onMain { desk.page == "search" } && matches("Tìm video").any()
+                }
                 onMain { service.open(prior, 250) }
                 await("the original media playing") { onMain { service.source === prior && service.engine.isPlaying } }
                 val job = onMain {
                     val scope = checkNotNull(desk.viewModelScope.coroutineContext[Job])
                     val before = scope.children.toSet()
-                    desk.receiveSharedText(id)
+                    desk.open(id)
                     scope.children.single { it !in before }
                 }
                 assertTrue("The delayed resolver was entered", started.await(8, TimeUnit.SECONDS))
                 if (leave != null) {
-                    // Submit is disabled while resolving. Use the visible search heading, not
-                    // a disabled node which can be omitted by the accessibility bridge.
-                    await("the search window") { matches("Tìm video").any() }
                     leave()
                     await("navigation to $expectedPage") { onMain { desk.page == expectedPage } }
                 }
