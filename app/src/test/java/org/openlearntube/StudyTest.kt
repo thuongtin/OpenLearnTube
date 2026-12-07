@@ -56,4 +56,19 @@ class StudyTest {
         assertEquals("jNQXAC9IVRw",YoutubeSource.id("Watch: https://youtu.be/jNQXAC9IVRw?t=1"))
         assertNull(YoutubeSource.id("https://example.org/watch?v=jNQXAC9IVRw"))
     }
+
+    @Test fun mixedShareUsesFirstSupportedVideoLink() {
+        val first = "jNQXAC9IVRw"
+        val second = "UF8uR6Z6KLc"
+        val watch = "https://www.youtube.com/watch?v=$first"
+        val short = "https://youtu.be/$first?t=3"
+        assertEquals(first, YoutubeSource.id("Article: https://example.invalid/story\nVideo: $watch"))
+        assertEquals(first, YoutubeSource.id("Channel: https://youtube.com/@example\nWatch: $short"))
+        assertEquals(first, YoutubeSource.id("https://youtu.be/not-a-video-id $short https://youtu.be/$second"))
+        assertEquals(second, YoutubeSource.id("https://youtu.be/$second $watch"))
+        assertEquals(first, YoutubeSource.id(first))
+        assertNull(YoutubeSource.id("https://youtube.com.example.invalid/watch?v=$first"))
+        assertNull(YoutubeSource.id("https://example.invalid/redirect?next=$watch"))
+        assertNull(YoutubeSource.id("https://youtube.com@other.invalid/watch?v=$first"))
+    }
 }

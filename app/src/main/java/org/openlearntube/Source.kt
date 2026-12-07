@@ -67,13 +67,16 @@ object YoutubeSource : VideoSource {
     fun id(input: String): String? {
         val raw = input.trim()
         if (key.matches(raw)) return raw
-        val url = raw.split(Regex("\\s+")).firstNotNullOfOrNull { it.toHttpUrlOrNull() } ?: return null
-        return when(url.host) {
-            "youtu.be" -> url.pathSegments.firstOrNull()
-            "youtube.com","www.youtube.com","m.youtube.com" -> if(url.encodedPath=="/watch") url.queryParameter("v")
-                else url.pathSegments.takeIf { it.size==2 && it[0] in setOf("shorts","live","embed") }?.last()
-            else -> null
-        }?.takeIf(key::matches)
+        // Android Share can include unrelated links before the video link.
+        return raw.splitToSequence(Regex("\\s+")).firstNotNullOfOrNull { token ->
+            val url = token.toHttpUrlOrNull() ?: return@firstNotNullOfOrNull null
+            when(url.host) {
+                "youtu.be" -> url.pathSegments.firstOrNull()
+                "youtube.com","www.youtube.com","m.youtube.com" -> if(url.encodedPath=="/watch") url.queryParameter("v")
+                    else url.pathSegments.takeIf { it.size==2 && it[0] in setOf("shorts","live","embed") }?.last()
+                else -> null
+            }?.takeIf(key::matches)
+        }
     }
     private inline fun <T> operation(name:String,block: () -> T): T {
         val op=SourceOp(name)
