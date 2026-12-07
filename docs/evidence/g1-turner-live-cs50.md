@@ -1,4 +1,6 @@
-# G1 trên Xiaomi Pad Mini: phiên CS50 ngày 07/12/2026
+# G1 trên Xiaomi Pad Mini: hai phiên CS50 ngày 07/12/2026
+
+## Phiên 1: phát dài, chưa xác nhận nghe
 
 **Đạt phần kỹ thuật trên QA cũ:** cùng một phiên YouTube có 60 phút 12,55 giây phát theo cặp mẫu hợp lệ. Mở lại từ Thư viện lệch 2 ms so với lúc tạm dừng (ngưỡng ≤2.000 ms). **Nghe thực tế chưa xác nhận:** người có mặt không để ý tiếng từ loa hoặc tai nghe. AudioTrack hoạt động không chứng minh người nghe thấy tiếng, cũng không có nghĩa là mất tiếng.
 
@@ -15,3 +17,19 @@
 Kết quả chỉ thuộc bản QA nêu trên, không phải APK chính hay ứng viên `ab76cb3`. Không lấy xác nhận nghe của phiên fixture offline hoặc số đo AVD để đóng G1. Các phép còn thiếu trên Pad của G2/G4/G5 và nghiên cứu 5 người giữ nguyên trạng thái trong [ma trận nghiệm thu](../ACCEPTANCE.md).
 
 Đối chiếu nguồn cục bộ trước khi trích: SHA-256 của `RESULT.md` là `ea56c42cf1cbaf94f71b49b761464941f58c1985eefeed50ffd759a9f78b1983`; của `aggregate.json` là `42cc70f216c3960c550940e2227be6d72c6ce7d5ce75dbff199b535c045712fe`.
+
+## Phiên 2: xác nhận nghe trước khi tua
+
+Lúc **18:37:35 (UTC+7)**, bài CS50 đã phát từ hàng lịch sử trên cùng bản QA cũ `d8f1c77`. Có khung hình chuyển động và một AudioTrack QA hoạt động. **Người nghe xác nhận nghe thấy tiếng trước khi tua**; không xác định âm thanh ra loa hay tai nghe.
+
+Tại vị trí lịch sử, thời lượng còn lại chưa đủ một giờ. Ứng dụng tua một lần tới 02:00 trong cùng MediaSession, không mở lại nguồn. Đo từ sau khi đóng màn hình ảo; không tính đoạn trước tua.
+
+| Phép đo sau tua | Kết quả phiên 2 |
+|---|---|
+| Phát nền | 18:40:40 đến 19:00:19: đồng hồ của Pad tiến 1.178,92 giây. Tổng 125 cặp mẫu hợp lệ là **1.133,66 giây (18 phút 53,66 giây)**. Mỗi cặp cách nhau ≤19 giây: ở cả hai đầu, đúng bài đang PLAYING, một AudioTrack QA và không có track khác đang phát, service còn hoạt động, không còn task QA và vị trí tiến. Không cộng khoảng chồng thao tác pause/play. |
+| Khóa và điều khiển | 15 mẫu cho thấy màn hình vật lý tự tắt và khóa bảo mật đang hiện. Pause qua hệ thống giữ vị trí 1.053.572 ms; play tiếp ở 1.053.577 ms, màn hình vẫn tắt và khóa. |
+| Nhường thiết bị | Đã dừng đúng MediaSession; lúc 19:00:43 trạng thái NONE, không còn AudioTrack QA hoạt động. Không mở lại từ Thư viện **sau khi dừng**, nên phiên này không có số đo sai lệch khôi phục. |
+
+**G1 vẫn mở.** Phiên 2 có xác nhận nghe trước tua, không phải xác nhận nghe trong cửa sổ đo sau tua. Phiên này chưa đủ 60 phút; không cộng với thời lượng, lấy mốc khôi phục của phiên 1 hay gán xác nhận nghe ngược về phiên 1.
+
+Nguồn tổng hợp riêng của phiên 2, SHA-256: `RESULT.md` `21fd9706b827b5b5e027447ef6a00524024c610e0e4ef7462b748644db75f794`; `aggregate.json` `813e7d90440ba9256ba8b4d6e33927f73c0098615d14093efd4070e248dce6cf`.
