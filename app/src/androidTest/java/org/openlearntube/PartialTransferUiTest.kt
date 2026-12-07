@@ -51,7 +51,10 @@ class PartialTransferUiTest {
         val activity = scenarioRule.apply(base, description)
         object : Statement() {
             override fun evaluate() {
-                if (hardSpaceWindow) {
+                // Cold recovery traverses the Library while real Android frames arrive.
+                // Keep it on the lifecycle recomposer instead of interleaving the test
+                // dispatcher with a native draw. Hold and the offline assertions are unchanged.
+                if (hardSpaceWindow || phase == "recoverProcessLoss") {
                     WindowRecomposerPolicy.withFactory(WindowRecomposerFactory.LifecycleAware) {
                         activity.evaluate()
                     }
