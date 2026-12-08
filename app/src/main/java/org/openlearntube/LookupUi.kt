@@ -102,8 +102,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 @Composable private fun LookupActions(m:Desk,close:()->Unit,modifier:Modifier=Modifier) {
     Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-        StudyButton("Lưu từ và câu",AppIcons.BookmarkBorder,Emphasis.Filled,!m.lookupBusy,Modifier.weight(1f),m::save)
-        StudyButton("Đóng bảng tra",null,Emphasis.Outlined,true,Modifier.weight(1f),close)
+        StudyButton("Lưu từ và câu",AppIcons.BookmarkBorder,Emphasis.Filled,!m.lookupBusy,Modifier.weight(1f),onClick=m::save)
+        StudyButton("Đóng bảng tra",null,Emphasis.Outlined,true,Modifier.weight(1f),onClick=close)
     }
 }
 

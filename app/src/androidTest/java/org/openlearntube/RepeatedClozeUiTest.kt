@@ -29,8 +29,11 @@ class RepeatedClozeUiTest {
 
     @After fun clean() = runBlocking { owned?.let { dao.delete(it) }; Unit }
 
-    private fun press(label: String) =
+    // Today offers a review only once Room reports the seeded card as due.
+    private fun press(label: String) {
+        ui.waitUntil(10_000) { ui.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+    }
 
     private fun assertConcealed() {
         fun count(s: String) = ui.onAllNodesWithText(s).fetchSemanticsNodes().size

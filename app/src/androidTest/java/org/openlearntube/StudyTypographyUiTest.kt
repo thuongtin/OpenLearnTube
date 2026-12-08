@@ -33,6 +33,8 @@ class StudyTypographyUiTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 val ui=NativeQuizFixtureUi(ctx.packageName)
                 it.onActivity(ui::observeActivityWindow)
+                // Today may place the Quiz row below a short screen; scroll like a screen reader would.
+                ui.reveal("Quiz từ câu đã lưu")
                 ui.click("Quiz từ câu đã lưu")
                 ui.waitForLabel("Please […].")
                 ui.type("dont stop")
@@ -133,6 +135,16 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
     }
 
     fun waitForLabel(label:String)=await(label){nodes().singleOrNull { matches(it,label) }}
+
+    /** Scrolls the page forward through accessibility actions until [label] is on screen. */
+    fun reveal(label:String)=await("revealed $label"){
+        if(nodes().any { matches(it,label) }) true
+        else {
+            nodes().firstOrNull { n -> n.actionList.any { it.id==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+                ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            null
+        }
+    }
 
     fun click(label:String) {
         var evidence=""

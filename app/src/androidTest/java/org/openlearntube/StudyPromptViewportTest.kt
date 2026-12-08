@@ -51,7 +51,11 @@ class StudyPromptViewportTest {
     }
 
     private fun button(label: String) = ui.onNode(hasText(label) and hasClickAction())
-    private fun press(label: String) = button(label).performScrollTo().performClick()
+    // Today offers a review only once Room reports the seeded cards as due.
+    private fun press(label: String) {
+        ui.waitUntil(10_000) { ui.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        button(label).performScrollTo().performClick()
+    }
     private fun offset() = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
         .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
     private fun waitForCard(card: Card) = ui.waitUntil(12000) {

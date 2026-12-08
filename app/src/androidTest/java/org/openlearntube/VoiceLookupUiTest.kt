@@ -174,7 +174,8 @@ class VoiceLookupUiTest {
         until("airplane mode"){ctx.getSystemService(ConnectivityManager::class.java).activeNetwork==null}
         val dao=StudyDb.get(ctx).dao()
         phase("open-sample")
-        click("Học thử bài mẫu cục bộ")
+        // A card saved by an earlier mode adds the review row above the sample on Today.
+        click("Học thử bài mẫu cục bộ",forward)
         phase("enable-study")
         click("Bật chế độ Học")
         phase("scroll-to-cue")

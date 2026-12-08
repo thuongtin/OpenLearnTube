@@ -69,6 +69,8 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     emphasis:Emphasis=Emphasis.Outlined,
     enabled:Boolean=true,
     modifier:Modifier=Modifier,
+    /** What screen readers hear when it says more than the visible label, such as the lesson to resume. */
+    semantic:String=label,
     onClick:()->Unit,
 ) {
     val scheme=MaterialTheme.colorScheme
@@ -80,7 +82,7 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     val shown=if(enabled) content else scheme.onSurface.copy(alpha=.38f)
     val shape=RoundedCornerShape(20.dp)
     Row(
-        modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
+        modifier.buttonSemantics(semantic,enabled,remember { ButtonFocus() },onClick=onClick)
             .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
             .clip(shape)
             .background(if(enabled || fill==Color.Transparent) fill else scheme.onSurface.copy(alpha=.12f))
@@ -400,7 +402,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
             Icon(AppIcons.Headphones,null,Modifier.size(26.dp),tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
         }
         Text("Nghe một lần",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
-    } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),a.listen)
+    } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),onClick=a.listen)
 }
 
 /** The fixed study footer. With large text only the main control stays here. */
