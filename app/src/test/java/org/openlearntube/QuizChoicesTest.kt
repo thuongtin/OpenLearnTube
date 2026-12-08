@@ -1,0 +1,157 @@
+package org.openlearntube
+
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.map
+import io.kotest.property.arbitrary.set
+import io.kotest.property.checkAll
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class QuizChoicesTest {
+    // Excerpts of the bundled EN-VI senses (en-vi-72c1f2a1), copied verbatim.
+    private val bundled = mapOf(
+        "train" to listOf("Xe lửa.", "Đoàn; đoàn tuỳ tùng.", "Dòng, dãy, chuỗi, hạt.", "Dạy, dạy dỗ, rèn luyện, huấn luyện; đào tạo.", "Đi xe lửa."),
+        "ticket" to listOf("Vé.", "Giấy (giấy phép, giấy mời... ).", "Bông, phiếu.", "Thẻ, biển.", "Phát vé, phát phiếu."),
+        "water" to listOf("Nước.", "Tặng nước (cho động vật).", "Như pee, đi đái."),
+        "car" to listOf("Xe ô tô; xe.", "Toa (xe lửa, xe điện).", "Buồng thang máy.", "Xe, xa."),
+        "automobile" to listOf("Xe ô tô."),
+        "big" to listOf("To, lớn.", "Quan trọng.", "Hào hiệp, phóng khoáng, rộng lượng."),
+        "large" to listOf("Rộng, lớn, to.", "Rộng rãi.", "Rộng lượng, hào phóng."),
+        "cat" to listOf("Con mèo.", "Thú thuộc giống mèo (sư tử, hổ, báo...)."),
+        "sister" to listOf("Chị, em gái.", "Nữ tu sĩ, ni cô."),
+        "apple" to listOf("Quả táo, quả táo tây. [từ thế kỷ IX]", "Thứ gì đó giống với quả táo (tây), như quả địa cầu, quả bóng hay bầu ngực."),
+    )
+    private val lookups = mutableListOf<String>()
+    private val dictionary: suspend (String) -> List<String>? = { lookups += it; bundled[it].orEmpty() }
+    private var next = 1L
+    private fun card(word: String, gloss: String, sentence: String = "Say $word now.") =
+        sentence.indexOf(word).let { Card(id = next++, source = "s", title = "t", start = 0, end = 1, sentence = sentence,
+            lo = it, hi = it + word.length, gloss = gloss, createdDay = 0) }
+    private fun choices(target: Card, all: List<Card>, senses: suspend (String) -> List<String>? = dictionary) =
+        runBlocking { QuizChoices.choices(target, all, senses) }
+
+    @Test fun learnerGlossesForUnrelatedWordsMakeAQuestion() {
+        val pickUp = card("pick up", "đón (ai đó)", "I'll pick up my sister at the station at six.")
+        val ticket = card("ticket", "vé"); val train = card("train", "tàu hỏa"); val apple = card("apple", "quả táo")
+        val got = choices(pickUp, listOf(pickUp, ticket, train, apple))
+        assertEquals(3, got.size)
+        assertTrue(pickUp.gloss in got)
+        assertEquals(got, choices(pickUp, listOf(apple, train, ticket, pickUp)))
+    }
+
+    @Test fun synonymsAndSharedWordsAreNeverDistractors() {
+        val car = card("car", "xe hơi"); val automobile = card("automobile", "ô tô")
+        val big = card("big", "to"); val large = card("large", "rộng")
+        val water = card("water", "nước"); val cat = card("cat", "con mèo")
+        // "ô tô" repeats a bundled sense of car word for word, and "rộng" one of big's ("rộng lượng").
+        assertEquals(setOf(car.gloss, water.gloss, cat.gloss), choices(car, listOf(car, automobile, water, cat)).toSet())
+        assertEquals(setOf(big.gloss, water.gloss, cat.gloss), choices(big, listOf(big, large, water, cat)).toSet())
+        assertTrue(choices(car, listOf(car, automobile, water)).isEmpty())
+        // A distractor that repeats a whole word of the answer is rejected; a shared letter run is not.
+        val train = card("train", "Xe lửa."); val bus = card("bus", "xe"); val coach = card("coach", "xe buýt")
+        assertTrue(choices(train, listOf(train, bus, water)).isEmpty())
+        assertEquals(setOf(train.gloss, coach.gloss, water.gloss), choices(train, listOf(train, coach, water)).toSet())
+        val carriage = card("carriage", "toa tàu")
+        assertEquals(setOf(big.gloss, carriage.gloss, cat.gloss), choices(big, listOf(big, carriage, cat)).toSet())
+    }
+
+    @Test fun twoGlossesOfTheSameWordOrMeaningAreNotBothOffered() {
+        val ticket = card("ticket", "Vé.")
+        val train = card("train", "Xe lửa."); val trainAlternate = card("train", "Tàu hỏa.")
+        val water = card("water", "Nước."); val drink = card("drink", "nước uống")
+        assertTrue(choices(ticket, listOf(ticket, train, trainAlternate)).isEmpty())
+        assertTrue(choices(ticket, listOf(ticket, water, drink)).isEmpty())
+        assertEquals(setOf(ticket.gloss, train.gloss, water.gloss), choices(ticket, listOf(ticket, train, trainAlternate, water)).toSet())
+        // The same word with different case or spacing is the target, never its own distractor.
+        val other = card("Ticket", "phiếu", "Ticket please.")
+        assertTrue(choices(ticket, listOf(ticket, other, train)).isEmpty())
+    }
+
+    @Test fun blankUnreadableOrSelfOverlappingInputsFallBackToFillIn() {
+        val water = card("water", "Nước."); val cat = card("cat", "Con mèo.")
+        for (gloss in listOf("", "  ", "...", "[ghi chú]")) {
+            val blank = card("ticket", gloss)
+            assertTrue(gloss, choices(blank, listOf(blank, water, cat)).isEmpty())
+            assertTrue(gloss, choices(water, listOf(water, blank, cat)).isEmpty())
+        }
+        val ticket = card("ticket", "vé hoặc nước.")
+        assertTrue(choices(ticket, listOf(ticket, water, cat)).isEmpty())
+        val plain = card("ticket", "Vé.")
+        assertTrue(choices(plain, listOf(plain, water, cat)) { null }.isEmpty())
+        assertTrue(choices(plain, listOf(plain, water, cat)) { if (it == "cat") null else bundled[it] }.isEmpty())
+    }
+
+    @Test fun savedLabelsStayVerbatimAndDecomposedTextStillMatches() {
+        val ticket = card("ticket", "  Vé.  ")
+        val train = card("train", "Xe lửa."); val water = card("water", "Nước.")
+        assertEquals(setOf(ticket.gloss, train.gloss, water.gloss), choices(ticket, listOf(ticket, train, water)).toSet())
+        val confused = card("apple", "Quả táo, quả táo tây. [từ thế kỷ IX]"); val ball = card("ball", "Quả bóng.")
+        assertTrue(choices(confused, listOf(confused, ball, water)).isEmpty())
+        assertEquals(3, choices(confused, listOf(confused, train, water)).size)
+    }
+
+    @Test fun aLargeNotebookIsLookedUpOnlyUpToTheCap() {
+        val target = card("ticket", "vé")
+        val noise = (1..500).map { card("w$it", "xe") }
+        lookups.clear()
+        assertTrue(choices(target, listOf(target) + noise).isEmpty())
+        // The first "xe" is vetted; every later duplicate is dropped before any dictionary read.
+        assertEquals(2, lookups.size)
+        val many = (1..500).map { card("w$it", "nghĩa số $it") }
+        lookups.clear()
+        assertEquals(3, choices(target, listOf(target) + many).size)
+        assertTrue(lookups.size <= 1 + QuizChoices.MAX_CANDIDATES)
+    }
+
+    private val pieces = listOf("xe", "lửa", "vé", "nước", "to", "lớn", "rộng", "con", "mèo", "quả", "táo", "đón", "chị", "em", "gái", "tàu")
+    private val glossArb = Arb.list(Arb.element(pieces), 0..3).map { it.joinToString(" ") }
+        .let { one -> Arb.list(one, 1..2).map { it.joinToString(", ") } }
+
+    @Test fun propertyEveryOfferedQuestionHasExactlyOneDefensibleAnswer(): Unit = runBlocking {
+        val words = (1..8).map { "w$it" }
+        var offered = 0; var fillIn = 0
+        checkAll(400, PropTestConfig(seed = 20261209),
+            Arb.list(Arb.element(words), 3..12), Arb.list(glossArb, 12..12), Arb.list(Arb.set(glossArb, 0..3), 8..8), Arb.long(1L..12L)) { owners, glosses, senseSets, pick ->
+            val dict = words.zip(senseSets).toMap()
+            val cards = owners.mapIndexed { i, w -> Card(id = i + 1L, source = "s", title = "t", start = 0, end = 1,
+                sentence = "$w.", lo = 0, hi = w.length, gloss = glosses[i], createdDay = 0) }
+            val target = cards[((pick - 1) % cards.size).toInt()]
+            val senses: suspend (String) -> List<String>? = { dict[it]?.toList() }
+            val got = QuizChoices.choices(target, cards, senses)
+            assertEquals(got, QuizChoices.choices(target, cards.reversed(), senses))
+            if (got.isEmpty()) { fillIn++; return@checkAll }
+            offered++
+            assertEquals(3, got.size)
+            assertEquals(1, got.count { it == target.gloss })
+            val byGloss = cards.filter { it.word() != target.word() }
+            val targetMeanings = QuizChoices.fragments(target.gloss) + dict[target.word()].orEmpty().flatMap { QuizChoices.fragments(it) }
+            val distractors = got.filter { it != target.gloss }
+            distractors.forEach { d ->
+                assertFalse(QuizChoices.conflict(QuizChoices.fragments(d), targetMeanings))
+                assertTrue(byGloss.filter { it.gloss == d }.any { owner ->
+                    val ownerMeanings = QuizChoices.fragments(d) + dict[owner.word()].orEmpty().flatMap { QuizChoices.fragments(it) }
+                    !QuizChoices.conflict(QuizChoices.fragments(target.gloss), ownerMeanings)
+                })
+            }
+            assertFalse(QuizChoices.conflict(QuizChoices.fragments(distractors[0]), QuizChoices.fragments(distractors[1])))
+        }
+        // Both outcomes must actually occur, or the property says nothing.
+        println("offered=$offered fillIn=$fillIn")
+        assertTrue(offered >= 20 && fillIn >= 20)
+    }
+
+    @Test fun propertyFragmentsAreNormalizedAndOverlapIsSymmetric(): Unit = runBlocking {
+        checkAll(300, PropTestConfig(seed = 7), glossArb, glossArb) { a, b ->
+            QuizChoices.fragments(a).forEach { assertEquals(it, collapseStudyWhitespace(normalizeStudyText(it))); assertTrue(it.isNotEmpty()) }
+            assertEquals(QuizChoices.fragments(a), QuizChoices.fragments(a.uppercase()))
+            val fa = QuizChoices.fragments(a); val fb = QuizChoices.fragments(b)
+            assertEquals(QuizChoices.conflict(fa, fb), QuizChoices.conflict(fb, fa))
+            if (fa.isNotEmpty()) assertTrue(QuizChoices.conflict(fa, fa))
+        }
+    }
+}

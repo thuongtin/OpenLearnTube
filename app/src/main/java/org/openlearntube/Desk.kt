@@ -282,6 +282,13 @@ class Desk internal constructor(
         dismissResume(request)
         openRequest(request.id,request.position,null,true,true,request.position!=null,null,request.cue)
     }
+    /** Meaning choices for [card] vetted against the bundled dictionary; empty means fill-in only. */
+    internal suspend fun quizChoices(card:Card,cards:List<Card>):List<String> =
+        QuizChoices.choices(card,cards) { word ->
+            try { lookupSource(dictionary,word).map { it.gloss } }
+            catch(e:CancellationException) { throw e }
+            catch(e:Exception) { null }
+        }
     fun playQuizSample(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
         openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.QUIZ))
