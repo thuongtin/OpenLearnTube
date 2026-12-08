@@ -11,6 +11,14 @@ fdroid scanner --exit-code org.openlearntube.android:1
 fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:1
 ```
 
+### Tái lập APK (reproducible build)
+
+- **Không có dịch vụ Google hay blob lạ trong cây phụ thuộc:** không Play Services, Firebase, quảng cáo hoặc analytics. Thư viện native duy nhất là `libandroidx.graphics.path.so` của AndroidX (Apache-2.0, từ Google Maven); F-Droid đã quét DEX và signing block ở các lượt trên.
+- **Hai build sạch cùng commit trùng byte:** ngày 08/12/2026, hai clone mới ở hai đường dẫn khác nhau, `./gradlew --no-daemon --no-build-cache :app:assembleRelease` tại `a7c7734`, cho cùng APK unsigned SHA-256 `410d42a7f36858f26418802850e52c0fe908b8f5efb8744f1bd8346b2d28479a`, kể cả `assets/dexopt/baseline.prof`.
+- **VCS info:** AGP 8.13 nhúng `META-INF/version-control-info.textproto` chứa SHA commit. Hai commit chỉ khác docs vẫn cho APK khác byte ở mục này. Theo [hướng dẫn Reproducible Builds của F-Droid](https://f-droid.org/docs/Reproducible_Builds/), giữ `vcsInfo` và luôn build bản ký từ cây sạch tại **đúng commit** ghim trong công thức; không tắt vcsInfo.
+- **Dependency metadata:** khóa release được ký ngoài Gradle bằng `apksigner`, nên APK không có khối dependency info mã hóa của AGP. Nếu sau này thêm `signingConfig` vào Gradle, phải đặt `dependenciesInfo { includeInApk = false; includeInBundle = false }` trước.
+- **Ký của nhà phát triển:** chưa dùng `Binaries:`/`AllowedAPKSigningKeys`, vì chưa có URL phát hành công khai. Khi có, chứng thư release ổn định của dự án là `e75399391448d7fdf99bd8baccebf27ee41c59cb2d46f309a573bdcc26a075a4`.
+
 **Lượt kiểm từ `30fa5ee`.** Lint, định dạng metadata, scanner và build có scan APK unsigned đều đạt; [checksum và đối chiếu asset](../../docs/evidence/handoff-30fa5ee.md).
 
 **Lượt kiểm từ `52c6bdd`.** Cả bốn lệnh đạt trên pin mới; [checksum unsigned và đối chiếu 18 asset](../../docs/evidence/handoff-52c6bdd.md).

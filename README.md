@@ -2,21 +2,72 @@
 
 Ứng dụng Android học tiếng Anh theo câu cho người Việt. Không tài khoản, không Play Services. Mở một liên kết YouTube hoặc chọn **Học thử bài mẫu cục bộ**, bật Học, chạm từ, mở rộng thành cụm, chọn nghĩa rồi lưu. Từ Hôm nay, lật và chấm thẻ đến hạn. Thư viện quản lý thẻ, bài tải và lịch sử độc lập.
 
-**Trạng thái:** bản alpha để kiểm thử, chưa nghiệm thu MVP. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md).
+**Trạng thái:** bản alpha `0.1.0-alpha` (versionCode 1) để kiểm thử, **chưa nghiệm thu MVP và chưa phát hành công khai**: chưa có tag, GitHub Release hay bản trên F-Droid. [PRD 2.0](docs/PRD-OpenLearnTube.md) · [G1-G6](docs/ACCEPTANCE.md) · [Ma trận phát hành](execution-notes.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Ghi công](docs/ATTRIBUTION.md) · [Công thức F-Droid](packaging/fdroid/README.md).
 
-**Tải để thử:** [APK debug CI cho snapshot `30fa5ee`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47822195124/artifacts/16061321278) · [checksum và biên bản](docs/evidence/handoff-30fa5ee.md). Có thể cần đăng nhập GitHub. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác. Chỉ dùng thiết bị thử được chọn; không cài đè lên Pad. [Snapshot trước `52c6bdd`](docs/evidence/handoff-52c6bdd.md).
+## Tính năng
 
-## Build và cài từ checkout sạch
+- **Xem và tiếp tục:** tìm video, mở liên kết hoặc nhận Android Share; phát nền với điều khiển hệ thống; mở lại đúng vị trí.
+- **Học theo câu:** chạm một câu để tua, nghe một lần hoặc lặp, đổi tốc độ, ẩn lời để tự nghe; dòng tiếng Việt khi có track phù hợp.
+- **Tra và lưu:** từ điển Anh-Việt đóng gói trong APK, tra ngay cả khi không có mạng; lưu từ hoặc cụm cùng câu, nguồn và mốc phát.
+- **Sổ từ và ôn:** lịch SM-2 (Quên/Khó/Nhớ), nút **Nghe nguồn** trở về đúng câu gốc; quiz điền từ không làm đổi lịch ôn.
+- **Gói bài offline:** tải chỉ âm thanh hoặc video có tiếng kèm lời EN (và VI nếu có), kiểm đủ thành phần trước khi báo sẵn sàng; học được sau khi khởi động lại ở chế độ máy bay.
+- **Khôi phục dữ liệu học cục bộ:** nhập bản sao qua trình chọn tệp Android, xem [LOCAL-RESTORE](docs/LOCAL-RESTORE.md).
 
-Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đặt ANDROID_HOME và JAVA_HOME. Wrapper Gradle 8.13, AGP 8.13.2, Kotlin 2.1.0; minSdk 24, targetSdk 35. Lần đầu cần mạng tải plugin/dependency từ Google, Maven Central, JitPack. Từ điển nằm trong Git, không cần Git LFS hay tải thêm lúc cài.
+## Cài đặt
+
+Hiện chưa có kênh phát hành công khai. Ba loại APK có mục đích khác nhau, đừng trộn lẫn:
+
+| Loại | Package | Chữ ký | Dùng cho |
+| --- | --- | --- | --- |
+| **Debug** (`app-debug.apk`, CI hoặc build cục bộ) | `org.openlearntube.android` | Debug key của máy build hoặc runner CI | Kiểm thử, instrumentation trên AVD hoặc máy thử đã được đồng ý |
+| **Release unsigned** (`app-release-unsigned.apk`) | `org.openlearntube.android` | Không ký, Android từ chối cài | Đối chiếu với bản build của F-Droid; F-Droid tự ký bằng khóa của F-Droid |
+| **Release ký** | `org.openlearntube.android` | Khóa release ổn định của dự án, giữ riêng | Bản cài thử không debuggable; chỉ phân phối qua kênh được duyệt |
+
+Android chỉ cho cập nhật tại chỗ khi APK mới **cùng chữ ký** với bản đã cài. Bản debug, bản ký khóa dự án và bản F-Droid đều khác chữ ký nhau. Nếu `adb install -r` báo `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, hãy dừng: **đừng gỡ bản cũ** để cài bản khác chữ ký, vì gỡ sẽ xóa thẻ, lịch ôn và gói bài. Muốn đổi kênh, sao lưu dữ liệu trước và diễn tập khôi phục trên máy thử.
+
+Với APK nhận được ngoài cửa hàng, kiểm SHA-256 và chữ ký trước khi cài:
 
 ```sh
-# In a clean clone, select the source of this snapshot:
-git fetch origin main
-git switch --detach 30fa5ee550676db7af2991c758c8ec0cf15e05a3
+shasum -a 256 OpenLearnTube.apk
+"$ANDROID_HOME"/build-tools/35.0.0/apksigner verify --print-certs OpenLearnTube.apk
+adb devices -l
+adb -s SERIAL install -r OpenLearnTube.apk
+```
+
+Yêu cầu Android 7.0 (API 24) trở lên, không cần Google Play Services.
+
+## Build từ checkout sạch
+
+Cần JDK 17, Android SDK platform 36, build-tools 35.0.0 và platform-tools. Đặt `ANDROID_HOME` và `JAVA_HOME`. Wrapper Gradle 8.13, AGP 8.13.2, Kotlin 2.1.0; minSdk 24, targetSdk 35. Lần đầu cần mạng tải plugin/dependency từ Google, Maven Central, JitPack. Từ điển nằm trong Git, không cần Git LFS hay tải thêm lúc cài.
+
+```sh
+export JAVA_HOME=$(/usr/libexec/java_home -v 17)   # macOS; on Linux point to a JDK 17
+export ANDROID_HOME=$HOME/Library/Android/sdk       # or your SDK path
+git clone https://github.com/thuongtin/OpenLearnTube.git && cd OpenLearnTube
+git switch --detach COMMIT_SHA                      # pin the exact commit you verify
 ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
 shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### Release unsigned và tự ký
+
+```sh
+./gradlew --no-build-cache :app:assembleRelease
+shasum -a 256 app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+Gradle không chứa cấu hình ký release, không có khóa hay mật khẩu trong repo. Để có bản cài được, ký APK unsigned bằng keystore **của bạn** (APK từ AGP đã zipalign; không ký v4):
+
+```sh
+apksigner sign --ks /path/to/your.keystore --ks-key-alias YOUR_ALIAS \
+  --v4-signing-enabled false --out OpenLearnTube-signed.apk \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --print-certs OpenLearnTube-signed.apk
+```
+
+Bản tự ký này khác chữ ký với mọi bản khác, nên không cập nhật đè lên chúng được (xem mục Cài đặt). Không commit keystore, mật khẩu hoặc tệp `keystore.properties`.
+
+### Instrumentation trên AVD
 
 Dùng emulator riêng hoặc thiết bị thử đã được đồng ý, luôn kiểm model và serial trước khi cài. Những lệnh sau dành cho **hai APK build cùng một lượt trên máy này**, trong AVD dùng một lần:
 
@@ -31,13 +82,37 @@ Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đ
 
 ### Kiểm APK tải từ CI
 
-Chọn ZIP debug và ZIP instrumentation **cùng một CI run** theo [biên bản bàn giao](docs/evidence/handoff-30fa5ee.md), rồi giải nén vào chung một thư mục mới. Tính SHA-256 của hai APK đã giải nén:
+Chọn ZIP debug và ZIP instrumentation **cùng một CI run**, rồi giải nén vào chung một thư mục mới. Snapshot alpha đã ghi biên bản: [APK debug CI cho `30fa5ee`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47822195124/artifacts/16061321278) ([checksum và biên bản](docs/evidence/handoff-30fa5ee.md); có thể cần đăng nhập GitHub). Tính SHA-256 của hai APK đã giải nén:
 
 ```sh
 shasum -a 256 app-debug.apk app-debug-androidTest.apk
 ```
 
-Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SHA-256 sau giải nén** của biên bản. Nếu chỉ cần APK debug, chạy `shasum -a 256 -c SHA256SUMS` trong thư mục giải nén ZIP debug. File này không bao gồm APK instrumentation.
+Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SHA-256 sau giải nén** của biên bản. Nếu chỉ cần APK debug, chạy `shasum -a 256 -c SHA256SUMS` trong thư mục giải nén ZIP debug. File này không bao gồm APK instrumentation. Nếu artifact hết hạn, build lại từ commit trong biên bản; APK local có thể có checksum và chữ ký khác.
+
+## F-Droid
+
+[Công thức F-Droid](packaging/fdroid/README.md) build từ mã nguồn, không dùng APK hay khóa của dự án; mô tả EN/VI và changelog ở [`fastlane/metadata/android`](fastlane/metadata/android). Anti-feature **NonFreeNet**: tìm kiếm và phát trực tuyến dựa vào YouTube; bài mẫu, gói đã tải, tra từ và ôn chạy được khi không có mạng. Không có thư viện Google Play Services, Firebase, quảng cáo hay analytics. Chưa gửi duyệt; quyết định đưa vào kho là của F-Droid.
+
+## Giới hạn đã biết
+
+- **Nguồn YouTube không ổn định theo thời gian:** NewPipeExtractor ghim `v0.27.1`. YouTube có thể đổi cách trả dữ liệu; khi đó tìm kiếm, phát hoặc lấy phụ đề có thể lỗi đến khi nâng Extractor. App báo lỗi nguồn và cho thử lại, không tự đổi danh tính.
+- **Phụ đề phụ thuộc video:** không phải video nào cũng có lời EN; thiếu EN thì vẫn xem được nhưng không học theo câu. App không tự dịch hay chạy nhận dạng giọng nói.
+- **Chưa nghiệm thu trọn PRD:** các gate G1, G2, G4, G5 còn phép đo trên máy thật và G6 còn nghiên cứu người học; xem [ma trận nghiệm thu](docs/ACCEPTANCE.md). Độ trễ tra từ và biên âm thanh chưa được đo trên thiết bị tham chiếu.
+- **Không ghi âm, không đồng bộ đám mây, không thông báo nhắc ôn.** Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
+- **Chỉ từ điển Anh-Việt**, chạy hoàn toàn trong máy; không có VI→EN.
+
+## Quyền riêng tư
+
+- Không tài khoản, không telemetry, không quảng cáo do app chèn, không Google Play Services hay YouTube Official API.
+- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và `WAKE_LOCK`. Không xin micro, vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
+- Kết nối mạng chỉ xảy ra khi bạn tìm, phát hoặc tải bài trực tuyến, và đi tới nhà cung cấp nội dung (YouTube) qua HTTPS; không cho phép cleartext. Tra từ, lưu, ôn và quiz không gửi từ, câu hay âm thanh lên mạng.
+- Thẻ, lịch ôn và lịch sử lưu trong bộ nhớ riêng của app. Android Auto Backup bị tắt. Gỡ app sẽ xóa toàn bộ dữ liệu này.
+- Màn **Quyền riêng tư và giấy phép** trong app đọc giấy phép từ APK, không cần mạng.
+
+## Giấy phép
+
+Mã ứng dụng phát hành theo **GNU GPL-3.0** (xem [LICENSE](LICENSE)). Từ điển Anh-Việt theo CC BY-SA 4.0 (Wiktionary tiếng Việt qua Enjoy); NewPipeExtractor GPL-3.0-or-later; các thư viện khác và bài mẫu Flite xem [ATTRIBUTION](docs/ATTRIBUTION.md). Chỉ tải nội dung bạn có quyền lưu.
 
 ## Spike online có chủ đích
 
@@ -45,7 +120,7 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 OLT_LIVE=1 ./gradlew testDebugUnitTest --tests '*SourceLiveTest' --rerun-tasks
 ```
 
-Đo kết quả search và khả năng lấy metadata/stream/TTML của 3 ID cố định, không thay được kiểm phát trên thiết bị. Khi nguồn lỗi, chọn thủ công thử lại, hoặc mở gói đã tải; app không tự chuyển danh tính. Chỉ tải nội dung bạn có quyền lưu. Xem ATTRIBUTION cho nguồn từ điển; tra cứu, ôn và quiz không gửi câu/từ lên mạng.
+Đo kết quả search và khả năng lấy metadata/stream/TTML của 3 ID cố định, không thay được kiểm phát trên thiết bị. Khi nguồn lỗi, chọn thủ công thử lại, hoặc mở gói đã tải; app không tự chuyển danh tính.
 
 ## Test ngoại tuyến qua ranh giới tiến trình
 
