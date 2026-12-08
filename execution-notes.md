@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Chuẩn bị phát hành `f29df8b`:** [Build sạch, bản ký và diễn tập nâng cấp trên AVD](docs/evidence/release-f29df8b.md). Hai build Gradle sạch và build fdroidserver cho cùng APK unsigned từng byte; bản ký cùng chứng thư release `e7539939…` nâng cấp từ `cee4012` giữ dữ liệu trên AVD. Chữ ký cần ký lại với `--alignment-preserved` trước khi bật `Binaries:` của F-Droid. Chưa tag, Release hay gửi duyệt.
+
 **Ứng viên cuối `1feabfe`:** [Build sạch, Field QA và luồng học trên AVD](docs/evidence/candidate-1feabfe.md). Clone sạch đạt 37 unit test (1 bỏ qua) và 74/74 instrumentation trên AVD API 36. Luồng chọn, lặp, tra, lưu, quiz, ôn và Nghe nguồn đạt trên AVD; không cần sửa mã. APK Field QA cùng chứng chỉ với tệp G4 của Pad nhưng chưa cài lên Pad.
 
 **Ứng viên alpha sau PR #152:** [Nguồn APK, checksum và kết quả F3 tại `30fa5ee`](docs/evidence/handoff-30fa5ee.md). Bản sửa giữ nghĩa đầu trong vùng nhìn trước khi người dùng chọn nhập trên AVD API 24. TalkBack ở cỡ chữ 200% được kiểm riêng trên AVD API 36 bằng APK build từ main. Chưa nghiệm thu G5, Pad hoặc nghiên cứu người học.

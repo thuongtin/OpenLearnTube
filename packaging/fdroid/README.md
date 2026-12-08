@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit 30fa5ee](https://github.com/thuongtin/OpenLearnTube/commit/30fa5ee550676db7af2991c758c8ec0cf15e05a3) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
+Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit f29df8b](https://github.com/thuongtin/OpenLearnTube/commit/f29df8b806e1217a500e40a80ec731c2623667fd) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
 Đã thử lại 07/12/2026 trên Mac, fdroidserver 2.4.6, Gradle 8.13, JDK 17. Trong thư mục fdroiddata riêng, copy duy nhất tệp YAML vào metadata/. Dùng config danh mục và anti-feature của fdroiddata (lượt kiểm dùng `40eed57bcb910e4835d7cb8192275c91dfe9dc72`), đặt sdk_path và gradle cục bộ; không cần cấu hình phát hành hoặc ký.
 
@@ -18,6 +18,9 @@ fdroid build --test --stop --no-tarball --scan-binary org.openlearntube.android:
 - **VCS info:** AGP 8.13 nhúng `META-INF/version-control-info.textproto` chứa SHA commit. Hai commit chỉ khác docs vẫn cho APK khác byte ở mục này. Theo [hướng dẫn Reproducible Builds của F-Droid](https://f-droid.org/docs/Reproducible_Builds/), giữ `vcsInfo` và luôn build bản ký từ cây sạch tại **đúng commit** ghim trong công thức; không tắt vcsInfo.
 - **Dependency metadata:** khóa release được ký ngoài Gradle bằng `apksigner`, nên APK không có khối dependency info mã hóa của AGP. Nếu sau này thêm `signingConfig` vào Gradle, phải đặt `dependenciesInfo { includeInApk = false; includeInBundle = false }` trước.
 - **Ký của nhà phát triển:** chưa dùng `Binaries:`/`AllowedAPKSigningKeys`, vì chưa có URL phát hành công khai. Khi có, chứng thư release ổn định của dự án là `e75399391448d7fdf99bd8baccebf27ee41c59cb2d46f309a573bdcc26a075a4`.
+- **Ký giữ căn lề:** từ build-tools 35, `apksigner sign` mặc định ghi lại padding căn lề, nên F-Droid không chép được chữ ký sang APK unsigned của mình (apksigcopier báo không verify). Bản ký dành cho `Binaries:` phải dùng `apksigner sign --alignment-preserved`; đã đối chứng bằng khóa thử ở [biên bản `f29df8b`](../../docs/evidence/release-f29df8b.md). Bản ký `cee4012` và `f29df8b` hiện có chưa dùng cờ này.
+
+**Lượt kiểm từ `f29df8b`.** Bốn lệnh đều thoát 0, gồm quét DEX và signing block. APK unsigned SHA-256 `c09b8402019391bfc2ab7adc65263cbb8db5014b57ff99809ce3a4bb3b2f923c`, **trùng từng byte** với hai build Gradle sạch cùng commit. Bản ký bằng khóa release và diễn tập nâng cấp trên AVD ở [biên bản](../../docs/evidence/release-f29df8b.md). Chưa gửi duyệt.
 
 **Lượt kiểm từ `30fa5ee`.** Lint, định dạng metadata, scanner và build có scan APK unsigned đều đạt; [checksum và đối chiếu asset](../../docs/evidence/handoff-30fa5ee.md).
 
