@@ -1,6 +1,6 @@
 # Công thức chuẩn bị F-Droid, chưa gửi duyệt
 
-> **Ngày 08/12/2026, chủ sở hữu quyết định không gửi F-Droid** vì app chỉ dùng cá nhân. Công thức và các lượt kiểm dưới đây giữ làm tham khảo, không cập nhật tiếp; bản ký mới nhất ở [biên bản `2ca6736`](../../docs/evidence/release-2ca6736.md).
+> **Ngày 08/12/2026, chủ sở hữu quyết định không gửi F-Droid** vì app chỉ dùng cá nhân. Công thức và các lượt kiểm dưới đây giữ làm tham khảo, không cập nhật tiếp; bản ký mới nhất ở [biên bản `d00a8cd`](../../docs/evidence/release-d00a8cd.md).
 
 Công thức [metadata](metadata/org.openlearntube.android.yml) trỏ tới mã ứng dụng public tại [commit f29df8b](https://github.com/thuongtin/OpenLearnTube/commit/f29df8b806e1217a500e40a80ec731c2623667fd) trên main, không dùng APK đã ký của dự án, khóa riêng hoặc dịch vụ Google Play. VersionCode 1, 0.1.0-alpha, package org.openlearntube.android. Không lấy versionCode này để tự phát hành bản thay thế. Metadata EN/VI ở fastlane; [giấy phép và dữ liệu](../../docs/ATTRIBUTION.md) tách GPL của mã, CC BY-SA của từ điển, notice Flite/fixture. Nhãn NonFreeNet khai báo phụ thuộc YouTube cho phần mạng.
 
