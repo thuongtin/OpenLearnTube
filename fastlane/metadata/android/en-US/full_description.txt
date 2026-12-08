@@ -1,1 +1,18 @@
-Replay a caption, look up a word or phrase in the bundled English-Vietnamese dictionary, then review its original context offline. No account, advertising SDK or analytics.
+OpenLearnTube helps Vietnamese learners study English one sentence at a time from videos they choose.
+
+<b>Features</b>
+<ul>
+<li>Open a YouTube link, search, or share a link from another app; play in the background with system media controls and resume where you left off.</li>
+<li>Study mode shows the current English caption; tap a sentence to seek, play it once or loop it, change the speed, or hide the text to listen first. A Vietnamese line appears when a matching track exists.</li>
+<li>Tap a word or extend the selection to a phrase and look it up in the bundled English-Vietnamese dictionary, which works without a network connection.</li>
+<li>Save the word with its sentence, source and timestamp. Review due cards with SM-2 scheduling and jump back to the original sentence with Listen to source.</li>
+<li>Short fill-in quizzes from saved sentences that never change the review schedule.</li>
+<li>Download a lesson as audio only or video with sound plus captions, then study it offline after a restart in airplane mode.</li>
+<li>Restore study data from a local document through the Android file picker.</li>
+</ul>
+
+<b>Privacy</b>: no account, advertising SDK, analytics or Google Play Services. Lookups, saving, review and quizzes stay on the device. Network requests only happen when you search, play or download online content. Android Auto Backup is disabled.
+
+<b>Limitations</b>: this is an alpha. Online search and playback depend on YouTube through NewPipeExtractor and can break when YouTube changes. Not every video has English captions. The dictionary is English to Vietnamese only.
+
+The app code is GPL-3.0. The dictionary data comes from Vietnamese Wiktionary contributors via the Enjoy project under CC BY-SA 4.0.

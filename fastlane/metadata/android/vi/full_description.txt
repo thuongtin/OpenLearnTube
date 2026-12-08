@@ -1,1 +1,18 @@
-Chọn câu từ một video, nghe lại, tra từ hoặc cụm và lưu nguyên ngữ cảnh. Dùng gói bài cục bộ để ôn khi không có mạng. Không tài khoản hoặc quảng cáo do ứng dụng chèn.
+OpenLearnTube giúp người Việt học tiếng Anh theo từng câu từ video do chính mình chọn.
+
+<b>Tính năng</b>
+<ul>
+<li>Mở liên kết YouTube, tìm kiếm hoặc chia sẻ liên kết từ ứng dụng khác; phát nền với điều khiển hệ thống và mở lại đúng vị trí.</li>
+<li>Chế độ Học hiện câu tiếng Anh đang phát; chạm một câu để tua, nghe một lần hoặc lặp, đổi tốc độ, ẩn lời để tự nghe. Có dòng tiếng Việt khi video có track phù hợp.</li>
+<li>Chạm một từ hoặc mở rộng thành cụm để tra từ điển Anh-Việt đóng gói sẵn, dùng được khi không có mạng.</li>
+<li>Lưu từ cùng câu, nguồn và mốc phát. Ôn thẻ đến hạn theo lịch SM-2 và bấm Nghe nguồn để trở về đúng câu gốc.</li>
+<li>Quiz điền từ ngắn từ câu đã lưu, không làm thay đổi lịch ôn.</li>
+<li>Tải bài dạng chỉ âm thanh hoặc video có tiếng kèm phụ đề, học ngoại tuyến cả sau khi khởi động lại ở chế độ máy bay.</li>
+<li>Khôi phục dữ liệu học từ tài liệu cục bộ qua trình chọn tệp Android.</li>
+</ul>
+
+<b>Quyền riêng tư</b>: không tài khoản, không SDK quảng cáo, analytics hay Google Play Services. Tra từ, lưu, ôn và quiz chỉ diễn ra trên máy. Ứng dụng chỉ kết nối mạng khi bạn tìm, phát hoặc tải nội dung trực tuyến. Android Auto Backup bị tắt.
+
+<b>Giới hạn</b>: đây là bản alpha. Tìm kiếm và phát trực tuyến dựa vào YouTube qua NewPipeExtractor, có thể lỗi khi YouTube thay đổi. Không phải video nào cũng có phụ đề tiếng Anh. Từ điển chỉ có chiều Anh-Việt.
+
+Mã ứng dụng theo GPL-3.0. Dữ liệu từ điển lấy từ cộng tác viên Wiktionary tiếng Việt qua dự án Enjoy, theo CC BY-SA 4.0.

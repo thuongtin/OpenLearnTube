@@ -1,0 +1,1 @@
+First alpha: sentence study from YouTube captions, offline English-Vietnamese lookup, saved cards with SM-2 review and Listen to source, quizzes, offline lesson packs and local restore of study data.
