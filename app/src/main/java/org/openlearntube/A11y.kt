@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.focused
@@ -45,12 +46,15 @@ internal fun Modifier.buttonSemantics(
     enabled:Boolean,
     focus:ButtonFocus,
     role:Role=Role.Button,
+    /** A second visible line, such as a result's channel, read after the label. */
+    detail:String?=null,
     onClick:()->Unit,
 ):Modifier = focusRequester(focus.requester)
     .onFocusChanged { focus.focused=it.isFocused }
     .clearAndSetSemantics {
         this.role=role
-        text=AnnotatedString(label)
+        if(detail.isNullOrBlank()) text=AnnotatedString(label)
+        else set(SemanticsProperties.Text,listOf(AnnotatedString(label),AnnotatedString(detail)))
         onClick { if(enabled) onClick(); enabled }
         if(enabled) {
             focused=focus.focused

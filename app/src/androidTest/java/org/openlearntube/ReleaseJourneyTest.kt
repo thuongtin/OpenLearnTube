@@ -144,7 +144,7 @@ class ReleaseJourneyTest {
         }
         if(offline) {
             waitFor {runBlocking {db.cards().first().size==1}}
-            nav("Hôm nay"); click("Ôn thẻ đến hạn"); click("Lật thẻ"); click("Nhớ")
+            nav("Hôm nay"); waitFor { present("Ôn thẻ đến hạn") }; click("Ôn thẻ đến hạn"); click("Lật thẻ"); click("Nhớ")
             waitFor {runBlocking {db.reviewed(today()).first()==1}}
         }
         nav("Hôm nay"); click("Quiz từ câu đã lưu")

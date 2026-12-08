@@ -95,6 +95,8 @@ class LearningUiTest {
         val saved=checkNotNull(fixture())
         ownedId=saved.id;expectedCard=saved
         mark("saved");ui.openTab("Hôm nay")
+        // Today offers a review only once Room reports the saved card as due.
+        ui.waitUntil(10000){ui.onAllNodesWithText("Ôn thẻ đến hạn").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithText("Ôn thẻ đến hạn").performScrollTo().performClick()
         val initial=checkNotNull(runBlocking{db.schedule(saved.id)})
         ui.onNodeWithText("Lật thẻ").performClick()

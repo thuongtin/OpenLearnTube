@@ -74,6 +74,15 @@ class Desk internal constructor(
         get()=status.text
         set(value) { status=Status(value,status.serial+1) }
     internal val messageSerial get()=status.serial
+    /** True when the banner reports a failure, which the design shows in the error colours. */
+    internal val messageIsError get()=status.error
+    private fun fail(text:String) { status=Status(text,status.serial+1,error=true) }
+    /** The last source request failed for lack of a network route, not because the source refused it. */
+    var offline by mutableStateOf(false); private set
+    /** The submitted search has run and the source returned nothing for it. */
+    var noHits by mutableStateOf(false); private set
+    /** A typed search is running, as opposed to opening a video. */
+    internal val searching get()=busy && retryRequest?.submittedQuery!=null
     var busy by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null); private set
     private var returnPage:String?=null
@@ -163,7 +172,7 @@ class Desk internal constructor(
         val generation=++loadGeneration
         loadJob?.cancel(); retryRequest=RetryRequest(submittedQuery,retry)
         loadJob=viewModelScope.launch {
-            busy=true; message=""
+            busy=true; message=""; offline=false
             try {
                 action(generation)
                 if(generation==loadGeneration)retryRequest=null
@@ -177,7 +186,9 @@ class Desk internal constructor(
                     retryRequest=null
                 }
                 val causes=generateSequence<Throwable>(e){it.cause}
-                message=when {
+                offline=e !is SourceDenied && causes.any { it is UnknownHostException || it is java.net.SocketTimeoutException ||
+                    it is ConnectException || it is NoRouteToHostException }
+                fail(when {
                     e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
                     causes.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
@@ -185,7 +196,7 @@ class Desk internal constructor(
                         "Không kết nối được tới nguồn. Kiểm tra đường truyền rồi thử lại."
                     e is ContentNotAvailableException -> "Video không khả dụng."
                     else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
-                }
+                })
             } finally {
                 // A blocking extractor call may return after a newer request has started.
                 if(generation==loadGeneration)busy=false
@@ -204,41 +215,43 @@ class Desk internal constructor(
     private fun retireLoad() {
         ++loadGeneration
         loadJob?.cancel();loadJob=null
-        busy=false;retryRequest=null
+        busy=false;retryRequest=null;offline=false
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
         resumeAsk=null
         page="search"
         query=text
-        hits=emptyList()
+        hits=emptyList();noHits=false
         val id=YoutubeSource.id(text)
         if(id!=null) {
             open(id)
         } else {
             // Invalid input still supersedes the old request and its retry action.
             retireLoad()
-            message="Liên kết chia sẻ không phải video YouTube."
+            fail("Liên kết chia sẻ không phải video YouTube.")
         }
     }
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
         // Hits belong to the submitted query, not to this screen across requests.
-        hits=emptyList()
+        hits=emptyList();noHits=false
         val id=YoutubeSource.id(text)
         if(id!=null) { open(id); return }
         if(text.contains("://")) {
             retireLoad()
-            message="Hãy dùng liên kết video YouTube."
+            fail("Hãy dùng liên kết video YouTube.")
             return
         }
         searchSubmittedQuery(text)
     }
     private fun searchSubmittedQuery(text:String) {
-        hits=emptyList()
+        hits=emptyList();noHits=false
         load({searchSubmittedQuery(text)},submittedQuery=text) {
             hits=withContext(Dispatchers.IO) { searchSource(text) }
-            if(hits.isEmpty()) message="Không tìm thấy video."
+            // The search page shows its own empty state; the message is still announced.
+            noHits=hits.isEmpty()
+            if(noHits) message=NO_HITS
         }
     }
     internal fun dismissResume(request:ResumeRequest) {
@@ -445,7 +458,7 @@ class Desk internal constructor(
                 }
                 message="Gói đã tải và kiểm tra đủ thành phần."
             } catch(e:CancellationException) { message="Đã hủy tải."; throw e }
-            catch(e:Exception) { message=if(e is IOException) "Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói." else e.message?.take(120) ?: "Gói chưa hoàn chỉnh." }
+            catch(e:Exception) { fail(if(e is IOException) "Tải bị gián đoạn hoặc hết chỗ. Chưa lưu gói." else e.message?.take(120) ?: "Gói chưa hoàn chỉnh.") }
             finally { activeDownload=null }
         }
     }
@@ -454,4 +467,6 @@ class Desk internal constructor(
     }
 }
 
-private data class Status(val text:String,val serial:Int)
+private data class Status(val text:String,val serial:Int,val error:Boolean=false)
+/** The search result message, which the search page shows as its empty state. */
+internal const val NO_HITS="Không tìm thấy video phù hợp."

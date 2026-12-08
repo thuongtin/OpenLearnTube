@@ -163,7 +163,7 @@ class SplitStreamJourneyTest {
         waitFor{ui.runOnIdle{desk.gloss=="Vé."}}
         ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         waitFor{cardRows().size==1}
-        nav("Hôm nay");click("Ôn thẻ đến hạn");click("Lật thẻ");click("Nhớ")
+        nav("Hôm nay");waitFor{present("Ôn thẻ đến hạn")};click("Ôn thẻ đến hạn");click("Lật thẻ");click("Nhớ")
         val card=cardRows().single()
         waitFor{runBlocking{db.schedule(card.id)?.revision==1}}
         val stored=runBlocking{db.schedule(card.id)}

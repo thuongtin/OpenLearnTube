@@ -18,7 +18,8 @@ data class Track(val language: String, val auto: Boolean, val lines: List<Line>)
 data class Video(val id: String, val title: String, val video: String?, val audio: String?, val split: Boolean,
                  val en: Track?, val vi: Track?, val unloadedCaptions: Set<String> = emptySet(), val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList(),
                  val rateLimitedCaptions:Set<String> = emptySet(), val savedCaptions:Set<String> = emptySet())
-data class Hit(val id: String, val title: String)
+/** One search result. Channel and length come with the result page, so showing them needs no extra request. */
+data class Hit(val id: String, val title: String, val channel: String = "", val seconds: Long = -1)
 interface VideoSource { fun search(query: String): List<Hit>; fun resolve(id: String): Video }
 class SourceDenied internal constructor(val httpStatus:Int): IOException("Source denied access")
 private class SourceOp(val name:String) {
@@ -119,7 +120,7 @@ object YoutubeSource : VideoSource {
     override fun search(query: String) = operation("SEARCH") {
         val x = YouTube.getSearchExtractor(query,listOf("videos"),"")
         x.fetchPage()
-        x.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item -> id(item.url)?.let { Hit(it,item.name) } }
+        x.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item -> id(item.url)?.let { Hit(it,item.name,item.uploaderName.orEmpty(),item.duration) } }
     }
     override fun resolve(id: String) = operation("RESOLVE") {
         require(key.matches(id))

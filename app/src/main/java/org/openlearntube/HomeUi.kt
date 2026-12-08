@@ -1,0 +1,364 @@
+package org.openlearntube
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.openlearntube.ui.AppIcons
+import org.openlearntube.ui.Dimens
+import org.openlearntube.ui.LocalWidthClass
+import org.openlearntube.ui.WidthClass
+import org.openlearntube.ui.rememberKeptScrollState
+
+/** Side padding of a top-level page: the design uses 24 on expanded windows and 16 elsewhere. */
+@Composable private fun pagePadding():Dp = if(LocalWidthClass.current==WidthClass.Expanded) 24.dp else Dimens.gutter
+
+/** The top bar title of a destination. */
+@Composable internal fun PageTitle(text:String) {
+    val expanded=LocalWidthClass.current==WidthClass.Expanded
+    Box(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar),contentAlignment=Alignment.CenterStart) {
+        Text(text,Modifier.semantics { heading() },
+            style=if(expanded) MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold)
+            else MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** A rounded, outlined section card. */
+@Composable internal fun SectionCard(modifier:Modifier=Modifier,padding:Dp=16.dp,content:@Composable ColumnScope.()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=scheme.surfaceContainerLowest,
+        border=BorderStroke(1.dp,scheme.outlineVariant)) {
+        Column(Modifier.padding(padding),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+    }
+}
+
+@Composable private fun SectionTitle(text:String) =
+    Text(text,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
+
+/**
+ * A tappable list row with a tinted icon tile, a title and a supporting line.
+ * Screen readers hear the title, then the supporting line, as one button.
+ */
+@Composable internal fun ListRow(title:String,detail:String,icon:ImageVector,onClick:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().buttonSemantics(title,true,remember { ButtonFocus() },detail=detail,onClick=onClick)
+            .heightIn(min=64.dp).clickable(onClick=onClick).padding(horizontal=16.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(scheme.secondaryContainer),contentAlignment=Alignment.Center) {
+            Icon(icon,null,Modifier.size(22.dp),tint=scheme.onSecondaryContainer)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold))
+            Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+        }
+        Icon(AppIcons.ChevronRight,null,tint=scheme.onSurfaceVariant)
+    }
+}
+
+/** A plain link row: icon, label and chevron. */
+@Composable private fun LinkRow(label:String,icon:ImageVector,onClick:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=52.dp).clip(MaterialTheme.shapes.medium).clickable(onClick=onClick).padding(horizontal=8.dp,vertical=6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(icon,null,tint=scheme.onSurfaceVariant)
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+        Icon(AppIcons.ChevronRight,null,tint=scheme.onSurfaceVariant)
+    }
+}
+
+/** The page column: scrolls, keeps its offset and limits its width on medium windows. */
+@Composable private fun PageColumn(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
+    val pad=pagePadding()
+    val medium=LocalWidthClass.current==WidthClass.Medium
+    Box(modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
+        Column(
+            (if(medium) Modifier.widthIn(max=Dimens.secondaryMax) else Modifier).fillMaxWidth()
+                .verticalScroll(rememberKeptScrollState()).padding(start=pad,end=pad,bottom=pad),
+            verticalArrangement=Arrangement.spacedBy(16.dp),content=content,
+        )
+    }
+}
+
+/**
+ * Today: the review summary, the last lesson, shortcuts and links.
+ *
+ * [cards] and [due] are null until the database answers, so a full notebook does not flash the
+ * empty state on launch.
+ */
+@Composable internal fun TodayPage(
+    m:Desk,history:List<Lesson>,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,openTab:(String)->Unit,
+) {
+    val expanded=LocalWidthClass.current==WidthClass.Expanded
+    Column(Modifier.fillMaxSize()) {
+        PageColumn(Modifier.weight(1f)) {
+            PageTitle("Hôm nay")
+            val review=@Composable { ReviewCard(m,cards,due,reviewed,day) }
+            val resume=@Composable { history.firstOrNull()?.let { ResumeCard(m,it) } }
+            val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
+            val links=@Composable {
+                Column {
+                    LinkRow("Khôi phục dữ liệu học",AppIcons.History) { m.navigate("restore") }
+                    LinkRow("Quyền riêng tư và giấy phép",AppIcons.Shield) { m.navigate("licenses") }
+                }
+            }
+            if(expanded) Row(horizontalArrangement=Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { review();resume() }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { shortcuts();links() }
+            } else { review();resume();shortcuts();links() }
+        }
+        m.video?.let { MiniPlayer(m,it) }
+    }
+}
+
+@Composable private fun ReviewCard(m:Desk,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long) = SectionCard {
+    SectionTitle("Ôn tập hôm nay")
+    when {
+        cards==null || due==null -> Unit
+        cards.isEmpty() -> {
+            Text("Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên.",style=MaterialTheme.typography.bodyMedium,
+                color=MaterialTheme.colorScheme.onSurfaceVariant)
+            StudyButton("Học thử bài mẫu cục bộ",AppIcons.MenuBook,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) {
+                m.open(Sample.id,fresh=true)
+            }
+        }
+        else -> {
+            val fresh=cards.count { it.createdDay==day }
+            Stats(due.size,reviewed,fresh)
+            // PRD: with nothing due, Today reports the day as done instead of offering a review.
+            if(due.isEmpty()) InlineBanner("Đã hết thẻ đến hạn.",AppIcons.EventAvailable)
+            else StudyButton("Ôn thẻ đến hạn",AppIcons.Style,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { m.navigate("review") }
+        }
+    }
+}
+
+/** Three counters read as one sentence by screen readers. */
+@Composable private fun Stats(due:Int,reviewed:Int,fresh:Int) {
+    val summary="$due thẻ đến hạn · $reviewed lượt đã ôn · $fresh thẻ mới hôm nay"
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(summary) },horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        listOf(due to "Thẻ đến hạn",reviewed to "Lượt đã ôn",fresh to "Thẻ mới hôm nay").forEach { (value,label) ->
+            Column(Modifier.weight(1f)) {
+                Text("$value",style=MaterialTheme.typography.headlineMedium.copy(fontSize=30.sp,fontWeight=FontWeight.SemiBold))
+                Text(label,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable private fun ResumeCard(m:Desk,lesson:Lesson) = SectionCard {
+    SectionTitle("Tiếp tục bài gần nhất")
+    Text(lesson.title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),maxLines=2,overflow=TextOverflow.Ellipsis)
+    // Lessons store the stop position only; the length is known once the source opens.
+    Text("Dừng ở ${clock(lesson.position)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    StudyButton("Tiếp tục",Icons.Filled.PlayArrow,Emphasis.Tonal,semantic="Tiếp tục: ${lesson.title}") { m.open(lesson.id) }
+}
+
+@Composable private fun Shortcuts(m:Desk,cards:List<Card>?,openTab:(String)->Unit) =
+    SectionCard(padding=0.dp) {
+        Column(Modifier.padding(vertical=8.dp)) {
+            if(cards?.isEmpty()==true) ListRow("Tìm video","Tìm bằng từ khóa hoặc dán liên kết YouTube.",Icons.Outlined.Search) { openTab("search") }
+            ListRow("Quiz từ câu đã lưu","Điền từ hoặc chọn nghĩa. Không đổi lịch ôn.",AppIcons.HelpOutline) { m.navigate("quiz") }
+            if(cards?.isEmpty()!=true) ListRow("Học thử bài mẫu cục bộ","Có sẵn trong máy, không cần mạng.",AppIcons.MenuBook) {
+                m.open(Sample.id,fresh=true)
+            }
+        }
+    }
+
+/** The open lesson, kept one tap away from Today. */
+@Composable private fun MiniPlayer(m:Desk,video:Video) {
+    val scheme=MaterialTheme.colorScheme
+    var position by remember(video.id) { mutableLongStateOf(-1L) }
+    LaunchedEffect(video.id) {
+        while(true) {
+            position=Playback.running.value?.takeIf { it.source?.id==video.id }
+                ?.let { runCatching { it.engine.currentPosition }.getOrNull() } ?: -1L
+            delay(1000)
+        }
+    }
+    Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),shape=MaterialTheme.shapes.large,
+        color=scheme.inverseSurface,contentColor=scheme.inverseOnSurface) {
+        Row(Modifier.padding(start=16.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Đang mở",style=MaterialTheme.typography.labelSmall)
+                Text(if(position>=0) "${video.title} · ${clock(position)}" else video.title,
+                    style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            CompositionLocalProvider(LocalContentColor provides scheme.inversePrimary) {
+                InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.navigate("watch") }
+            }
+        }
+    }
+}
+
+/** A text button drawn in the surrounding content colour, for banners and the dark strip. */
+@Composable internal fun InlineAction(label:String,icon:ImageVector?=null,onClick:()->Unit) {
+    val color=LocalContentColor.current
+    Row(
+        Modifier.buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch).clip(RoundedCornerShape(20.dp))
+            .clickable(onClick=onClick).padding(horizontal=12.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
+    ) {
+        Text(label,style=MaterialTheme.typography.labelLarge,color=color)
+        if(icon!=null) Icon(icon,null,Modifier.size(18.dp),tint=color)
+    }
+}
+
+/**
+ * The shared status banner under the top bar. Failures use the error colours; a retry is
+ * offered only when the request may be sent again.
+ */
+@Composable internal fun StatusBanner(text:String,error:Boolean,offline:Boolean,retry:(()->Unit)?,dismiss:()->Unit,modifier:Modifier=Modifier) {
+    val scheme=MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,
+        color=if(error) scheme.errorContainer else scheme.secondaryContainer,
+        contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer) {
+        Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {
+            Row(Modifier.padding(end=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Icon(when { offline -> AppIcons.WifiOff; error -> AppIcons.ErrorOutline; else -> Icons.Outlined.Info },null,Modifier.size(20.dp))
+                Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+            }
+            Row(Modifier.align(Alignment.End)) {
+                if(retry!=null) CompositionLocalProvider(LocalContentColor provides if(error) scheme.error else scheme.primary) {
+                    InlineAction("Thử lại",onClick=retry)
+                }
+                InlineAction("Đóng",onClick=dismiss)
+            }
+        }
+    }
+}
+
+/** Search: the query field, its note, and the loading, result, empty and offline states. */
+@Composable internal fun SearchPage(m:Desk,finishSearchInput:()->Unit,openTab:(String)->Unit) {
+    val expanded=LocalWidthClass.current==WidthClass.Expanded
+    val submit={ finishSearchInput();m.search() }
+    PageColumn {
+        PageTitle("Tìm video")
+        Column(Modifier.widthIn(max=Dimens.secondaryMax),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(m.query,{ m.query=it },Modifier.fillMaxWidth(),
+                label={ Text("Từ khóa hoặc liên kết YouTube") },
+                leadingIcon={ Icon(Icons.Outlined.Search,null) },
+                singleLine=true,shape=MaterialTheme.shapes.medium,
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                keyboardActions=KeyboardActions(onSearch={ if(!m.busy) submit() }))
+            StudyButton("Tìm hoặc mở",Icons.Outlined.Search,if(m.busy) Emphasis.Outlined else Emphasis.Filled,
+                enabled=!m.busy,modifier=Modifier.fillMaxWidth(),onClick=submit)
+            Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.",
+                style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            m.searching -> {
+                Text("Đang tìm…",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                repeat(4) { SkeletonRow() }
+            }
+            m.hits.isNotEmpty() -> {
+                SectionTitle("Kết quả")
+                val columns=if(expanded) 2 else 1
+                Column {
+                    m.hits.chunked(columns).forEach { row ->
+                        Row(horizontalArrangement=Arrangement.spacedBy(32.dp)) {
+                            row.forEach { hit -> Box(Modifier.weight(1f)) { ResultRow(hit) { finishSearchInput();m.open(hit.id) } } }
+                            repeat(columns-row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+            m.noHits && !m.busy -> EmptyState(Icons.Outlined.Search,NO_HITS,
+                "Thử từ khóa tiếng Anh ngắn hơn hoặc dán liên kết YouTube của bài.")
+            // The banner above names the failure and holds the retry; this explains what still works.
+            m.offline && m.retry!=null -> EmptyState(AppIcons.WifiOff,"Thiết bị không có kết nối mạng.",
+                "Tìm video cần mạng. Gói đã tải, sổ từ và bài mẫu cục bộ vẫn dùng được.") {
+                StudyButton("Mở Thư viện",AppIcons.Folder,Emphasis.Tonal) { openTab("library") }
+            }
+        }
+    }
+}
+
+/** Length in the result list: m:ss, or h:mm:ss for long videos. */
+internal fun duration(seconds:Long):String =
+    if(seconds>=3600) "%d:%02d:%02d".format(seconds/3600,seconds/60%60,seconds%60) else "%d:%02d".format(seconds/60,seconds%60)
+
+/** One search result. No thumbnail is fetched, so browsing results sends no image requests. */
+@Composable private fun ResultRow(hit:Hit,onClick:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    val detail=listOfNotNull(hit.channel.takeIf { it.isNotBlank() },hit.seconds.takeIf { it>0 }?.let(::duration)).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().buttonSemantics(hit.title,true,remember { ButtonFocus() },detail=detail,onClick=onClick)
+            .heightIn(min=84.dp).clip(MaterialTheme.shapes.medium).clickable(onClick=onClick).padding(vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(120.dp,68.dp).clip(MaterialTheme.shapes.medium).background(scheme.inverseSurface),contentAlignment=Alignment.Center) {
+            Icon(AppIcons.Videocam,null,tint=scheme.inverseOnSurface)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(hit.title,style=MaterialTheme.typography.titleSmall.copy(fontSize=15.sp),maxLines=2,overflow=TextOverflow.Ellipsis)
+            if(detail.isNotEmpty()) Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable private fun SkeletonRow() {
+    val block=MaterialTheme.colorScheme.surfaceContainerHigh
+    Row(Modifier.fillMaxWidth().heightIn(min=84.dp).clearAndSetSemantics { },verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(120.dp,68.dp).clip(MaterialTheme.shapes.medium).background(block))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth(.9f).height(14.dp).clip(CircleShape).background(block))
+            Box(Modifier.fillMaxWidth(.5f).height(12.dp).clip(CircleShape).background(block))
+        }
+    }
+}
+
+/** A centred empty or offline state with an icon disc, a title, a hint and optional actions. */
+@Composable private fun EmptyState(icon:ImageVector,title:String,hint:String,actions:@Composable RowScope.()->Unit={}) {
+    val scheme=MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(scheme.surfaceContainerHigh),contentAlignment=Alignment.Center) {
+            Icon(icon,null,Modifier.size(28.dp),tint=scheme.onSurfaceVariant)
+        }
+        Text(title,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        Text(hint,style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),content=actions)
+    }
+}

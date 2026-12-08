@@ -105,11 +105,12 @@ private fun contentMax(page:String)=when(page) {
         keyboard?.hide()
     }
     val history by remember(m){m.dao.history()}.collectAsState(emptyList())
-    val cards by remember(m){m.dao.cards()}.collectAsState(emptyList())
+    // Null until the database answers, so Today can tell an empty notebook from a loading one.
+    val cardsOrNull by remember(m){m.dao.cards()}.collectAsState(null)
     val packs by remember(m){m.dao.packs()}.collectAsState(emptyList())
     var day by remember { mutableLongStateOf(today()) }
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
-    val due by remember(day){m.dao.due(day)}.collectAsState(emptyList())
+    val dueOrNull by remember(day){m.dao.due(day)}.collectAsState(null)
     val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
     val view=LocalView.current
     // Speak each new status, including a repeat of the same text such as a second save.
@@ -158,7 +159,7 @@ private fun contentMax(page:String)=when(page) {
                                 bar -> WindowInsetsSides.Top+WindowInsetsSides.Horizontal
                                 else -> WindowInsetsSides.Vertical+WindowInsetsSides.Horizontal
                             }
-                            PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
+                            PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cardsOrNull,packs,dueOrNull,reviewed,day,pages,::finishSearchInput,::open)
                             if(bar) NavigationBar(Modifier.testTag("navigation-bar"),containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
                                 destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
                             }
@@ -208,13 +209,13 @@ private fun contentMax(page:String)=when(page) {
 )
 
 @Composable private fun navSemantics(m:Desk,d:Destination,open:()->Unit)=
-    Modifier.semantics { selected=m.page==d.page }.buttonSemantics(d.label,true,remember { ButtonFocus() },Role.Tab,open)
+    Modifier.semantics { selected=m.page==d.page }.buttonSemantics(d.label,true,remember { ButtonFocus() },Role.Tab,onClick=open)
 
 /** Shared status rows and the current page, with a back button on pushed pages. */
 @Composable private fun PageArea(
     m:Desk,modifier:Modifier,width:WidthClass,topLevel:Boolean,goBack:()->Unit,
-    history:List<Lesson>,cards:List<Card>,packs:List<OfflinePack>,due:List<Due>,reviewed:Int,day:Long,
-    pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,
+    history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,
+    pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.touch).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -222,55 +223,35 @@ private fun contentMax(page:String)=when(page) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
             }
         }
-        if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(m.busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         // Keep the running transfer outside every scrollable destination.
         m.activeDownload?.let { download ->
             Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
         }
-        if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
-            Text(m.message,Modifier.weight(1f))
-            m.retry?.let { retry ->
-                TextButton(onClick=retry,modifier=Modifier.buttonSemantics("Thử lại",true,remember { ButtonFocus() },onClick=retry)) {Text("Thử lại")}
-            }
-            val dismiss={m.message=""}
-            TextButton(onClick=dismiss,modifier=Modifier.buttonSemantics("Đóng",true,remember { ButtonFocus() },onClick=dismiss)){Text("Đóng")}
-        }
+        // An empty search result is shown by the search page itself; it is still announced.
+        val searchOwnsMessage=m.page=="search" && m.noHits && m.message==NO_HITS
+        if(m.message.isNotBlank() && !searchOwnsMessage)
+            StatusBanner(m.message,m.messageIsError,m.offline,m.retry,{ m.message="" },Modifier.padding(horizontal=12.dp,vertical=4.dp))
         val max=contentMax(m.page)?.takeIf { width!=WidthClass.Compact }
         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.TopCenter) {
             Box(if(max!=null) Modifier.widthIn(max=max).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,finishSearchInput) }
+                pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,finishSearchInput,openTab) }
             }
         }
     }
 }
 
 @Composable private fun Page(
-    m:Desk,history:List<Lesson>,cards:List<Card>,packs:List<OfflinePack>,due:List<Due>,reviewed:Int,day:Long,
-    finishSearchInput:()->Unit,
+    m:Desk,history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,
+    finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) = when(m.page) {
     "watch" -> Watch(m)
     "library" -> Library(m,packs,history)
-    "vocab" -> Vocab(m,cards)
-    "review" -> Review(m,due,cards)
-    "quiz" -> Quiz(m,cards)
+    "vocab" -> Vocab(m,cards.orEmpty())
+    "review" -> Review(m,due.orEmpty(),cards.orEmpty())
+    "quiz" -> Quiz(m,cards.orEmpty())
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
-    else -> Column(Modifier.verticalScroll(rememberKeptScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        if(m.page=="search") {
-            Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
-            Action("Tìm hoặc mở",!m.busy){finishSearchInput();m.search()}
-            Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.")
-            m.hits.forEach { Action(it.title){finishSearchInput();m.open(it.id)} }
-        } else {
-            Heading("Hôm nay")
-            Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
-            Action("Ôn thẻ đến hạn"){m.navigate("review")}
-            if(m.video!=null) Action("Về trình phát"){m.navigate("watch")}
-            history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
-            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
-            Action("Quiz từ câu đã lưu"){m.navigate("quiz")}
-            Action("Khôi phục dữ liệu học"){m.navigate("restore")}
-            Action("Quyền riêng tư và giấy phép"){m.navigate("licenses")}
-        }
-    }
+    "search" -> SearchPage(m,finishSearchInput,openTab)
+    else -> TodayPage(m,history,cards,due,reviewed,day,openTab)
 }
