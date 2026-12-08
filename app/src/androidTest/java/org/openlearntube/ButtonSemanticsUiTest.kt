@@ -2,6 +2,10 @@ package org.openlearntube
 
 import android.util.Log
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,8 +24,11 @@ import org.junit.Test
 class ButtonSemanticsUiTest {
     @get:Rule val ui=createComposeRule()
 
+    @OptIn(ExperimentalComposeUiApi::class)
     @Test fun actionIsOneButtonNodeWithItsOwnState() {
+        lateinit var input:InputModeManager
         ui.setContent {
+            input=LocalInputModeManager.current
             Column {
                 Action("Disabled action",enabled=false) {}
                 Action("Enabled action") {}
@@ -39,8 +46,11 @@ class ButtonSemanticsUiTest {
         // Input focus survives the semantics rewrite for keyboard and switch users. Buttons only
         // take focus outside touch mode, as with Material's own semantics.
         val instrumentation=InstrumentationRegistry.getInstrumentation()
-        instrumentation.setInTouchMode(false)
         try {
+            // Instrumentation.setInTouchMode only records the mode in the window manager on API 24;
+            // the open window picks it up at its next relayout, so the request below raced it.
+            // Keyboard input mode leaves touch mode through the view root at once on every API.
+            ui.runOnIdle { assertTrue("Keyboard input mode",input.requestInputMode(InputMode.Keyboard)) }
             ui.onNode(hasText("Enabled action")).performSemanticsAction(SemanticsActions.RequestFocus)
             ui.onNode(hasText("Enabled action")).assertIsFocused()
         } finally { instrumentation.setInTouchMode(true) }
