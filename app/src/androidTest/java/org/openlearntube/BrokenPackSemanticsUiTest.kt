@@ -48,8 +48,9 @@ class BrokenPackSemanticsUiTest {
         assertEquals(1,ui.onAllNodes(hasText("Học gói")).fetchSemanticsNodes().size)
         ui.onNode(hasText("Học gói") and action).assertIsNotEnabled()
 
-        val labels=A11yProbe().use { probe -> probe.nodes { it.label()=="Học gói" } }
-        assertTrue("Học gói must be exposed to accessibility",labels.isNotEmpty())
+        var windows=emptyList<String>()
+        val labels=A11yProbe().use { probe -> probe.nodes { it.label()=="Học gói" }.also { if(it.isEmpty()) windows=probe.windows() } }
+        assertTrue("Học gói must be exposed to accessibility: windows=$windows",labels.isNotEmpty())
         val report=labels.map { n ->
             generateSequence(n){it.parent}.take(3).joinToString(" > ") { it.describe() } +
                 " / children="+n.descendants().drop(1).map { it.describe() }.toList()

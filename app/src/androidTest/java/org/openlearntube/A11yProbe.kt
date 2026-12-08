@@ -43,13 +43,29 @@ internal class A11yProbe : AutoCloseable {
         var found=emptyList<AccessibilityNodeInfo>()
         while(SystemClock.elapsedRealtime()<deadline) {
             if(Build.VERSION.SDK_INT>=33) automation.clearCache()
-            val roots=automation.windows.mapNotNull { it.root }.ifEmpty { listOfNotNull(automation.rootInActiveWindow) }
-            found=roots.flatMap { it.descendants().filter(match).toList() }
+            found=roots().flatMap { it.descendants().filter(match).toList() }
             if(found.isNotEmpty()) break
             SystemClock.sleep(100)
         }
         return found
     }
+
+    /**
+     * Every window root plus the active window. Android 7.0 leaves a window out of the window
+     * list until its view root has registered with accessibility, and only rebuilds the list
+     * when windows change, so right after accessibility turns on the list can hold only the
+     * system bars. The active window is resolved on its own and is always searched.
+     */
+    private fun roots():List<AccessibilityNodeInfo> {
+        val listed=automation.windows.mapNotNull { it.root }
+        val active=automation.rootInActiveWindow?.takeIf { a -> listed.none { it.windowId==a.windowId } }
+        return listed+listOfNotNull(active)
+    }
+
+    /** The windows this probe can read, for failure messages. */
+    fun windows():List<String> =
+        automation.windows.map { "${it.type}/${it.id}:${it.root?.packageName}" } +
+            "active:${automation.rootInActiveWindow?.let { "${it.windowId}:${it.packageName}" }}"
 
     override fun close() { automation.setOnAccessibilityEventListener(null) }
 }
