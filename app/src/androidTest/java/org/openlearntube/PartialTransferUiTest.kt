@@ -164,7 +164,9 @@ class PartialTransferUiTest {
         val ticket=hasText("ticket") and hasClickAction()
         watch.performScrollToIndex(0)
         watch.performScrollToNode(ticket)
-        ui.onNode(ticket).assertIsDisplayed().performClick()
+        // The token sits inside the tall first item. The two-row status banner leaves a
+        // short compact viewport, so finish with the node's own scroll-into-view.
+        ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         until { runBlocking { db.cards().first().size == 1 } }
@@ -589,7 +591,9 @@ class PartialTransferUiTest {
         ui.onNode(translation).assertIsDisplayed()
         val ticket=hasText("ticket") and hasClickAction()
         watch.performScrollToNode(ticket)
-        ui.onNode(ticket).assertIsDisplayed().performClick()
+        // The token sits inside the tall first item. The two-row status banner leaves a
+        // short compact viewport, so finish with the node's own scroll-into-view.
+        ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()
