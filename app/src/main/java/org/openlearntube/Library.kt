@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import org.openlearntube.ui.rememberKeptScrollState
 
 private fun Card.contextLabel():String {
     val seconds=start/1000
@@ -220,7 +221,7 @@ internal class PackChecks(
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
     // Keep position for the same review across recreation, not for a different prompt.
-    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberScrollState()}
+    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberKeptScrollState()}
     Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Ôn theo ngữ cảnh")
         if(c==null || r==null) {
@@ -248,7 +249,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     var i by rememberSaveable{mutableIntStateOf(0)}
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
-    val scroll=key(c?.id,i){rememberScrollState()}
+    val scroll=key(c?.id,i){rememberKeptScrollState()}
     Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Quiz từ sổ từ")
         if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.navigate("search")};return@Column}
@@ -310,7 +311,7 @@ private val dependencyNotices=listOf(
             unavailableLink=url
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.verticalScroll(rememberKeptScrollState()).padding(16.dp)) {
         Heading("Quyền riêng tư")
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         Heading("Giấy phép")

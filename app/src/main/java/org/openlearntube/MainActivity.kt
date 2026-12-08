@@ -42,6 +42,7 @@ import org.openlearntube.ui.Dimens
 import org.openlearntube.ui.LocalWidthClass
 import org.openlearntube.ui.OpenLearnTubeTheme
 import org.openlearntube.ui.WidthClass
+import org.openlearntube.ui.rememberKeptScrollState
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
 import com.google.common.util.concurrent.ListenableFuture
@@ -254,7 +255,7 @@ private fun contentMax(page:String)=when(page) {
     "quiz" -> Quiz(m,cards)
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
-    else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    else -> Column(Modifier.verticalScroll(rememberKeptScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(m.page=="search") {
             Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
             Action("Tìm hoặc mở",!m.busy){finishSearchInput();m.search()}
