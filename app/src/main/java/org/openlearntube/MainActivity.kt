@@ -10,11 +10,13 @@ import androidx.activity.viewModels
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -127,26 +129,34 @@ private fun contentMax(page:String)=when(page) {
                 androidx.compose.material3.Surface(Modifier.fillMaxSize(),color=androidx.compose.material3.MaterialTheme.colorScheme.background) {
                     val topLevel=isTopLevel(m.page)
                     val insets=WindowInsets.safeDrawing
-                    if(width==WidthClass.Compact) Column(Modifier.fillMaxSize()) {
-                        // The bar steps aside while typing so the field and results keep the space.
-                        val bar=topLevel && !WindowInsets.isImeVisible
-                        val sides=if(bar) WindowInsetsSides.Top+WindowInsetsSides.Horizontal else WindowInsetsSides.Top+WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom
-                        PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
-                        if(bar) NavigationBar(containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
-                            destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
-                        }
-                    } else Row(Modifier.fillMaxSize()) {
-                        val rail=topLevel
+                    // One tree for every width: the page keeps its composition position when the
+                    // frame switches between bar and rail, so its saved state is restored in place.
+                    Row(Modifier.fillMaxSize()) {
+                        val rail=topLevel && width!=WidthClass.Compact
                         if(rail) NavigationRail(
-                            Modifier.width(Dimens.rail),
+                            Modifier.width(Dimens.rail).testTag("navigation-rail"),
                             containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
                             windowInsets=insets.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start),
                         ) {
-                            Spacer(Modifier.height(12.dp))
-                            destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
+                            // Short windows scroll the destinations so the last tab stays reachable.
+                            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(),horizontalAlignment=Alignment.CenterHorizontally) {
+                                Spacer(Modifier.height(12.dp))
+                                destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
+                            }
                         }
-                        val sides=if(rail) WindowInsetsSides.Vertical+WindowInsetsSides.End else WindowInsetsSides.Vertical+WindowInsetsSides.Horizontal
-                        PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            // The bar steps aside while typing so the field and results keep the space.
+                            val bar=topLevel && width==WidthClass.Compact && !WindowInsets.isImeVisible
+                            val sides=when {
+                                rail -> WindowInsetsSides.Vertical+WindowInsetsSides.End
+                                bar -> WindowInsetsSides.Top+WindowInsetsSides.Horizontal
+                                else -> WindowInsetsSides.Vertical+WindowInsetsSides.Horizontal
+                            }
+                            PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
+                            if(bar) NavigationBar(Modifier.testTag("navigation-bar"),containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
+                                destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
+                            }
+                        }
                     }
                 }
                 m.resumeAsk?.let { request ->
