@@ -18,7 +18,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextOverflow
@@ -228,9 +228,10 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                 }
                 val action=if(screenReader) "Nghe câu này một lần" else "Phát từ câu này"
                 // Clear before the clickable so its merged role does not add an unlabelled child.
+                // One text value: Android's node text takes only the first entry of a Text list.
                 Column(Modifier.fillMaxWidth().clearAndSetSemantics {
                     role=Role.Button
-                    this[SemanticsProperties.Text]=listOf(AnnotatedString(stamp),AnnotatedString(line.text))
+                    text=AnnotatedString("$stamp\n${line.text}")
                     onClick(action) { choose(); true }
                 }.clickable(onClick=choose).padding(vertical=8.dp)) {
                     Text(stamp,style=MaterialTheme.typography.caption)

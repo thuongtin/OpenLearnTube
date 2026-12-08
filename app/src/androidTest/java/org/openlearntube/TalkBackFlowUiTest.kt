@@ -127,11 +127,18 @@ class TalkBackFlowUiTest {
         ui.onNode(hasText("Hôm nay") and tab).assertIsSelected()
 
         openLesson()
-        val row=hasText(sentence) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
+        val row=hasText(sentence,substring=true) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
         ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(row)
         await(row)
         val label=ui.onNode(row).fetchSemanticsNode().config[SemanticsActions.OnClick].label
         assertEquals("Phát từ câu này",label)
+        // Android exposes only the first entry of a Text list, so the real node must carry the sentence.
+        A11yProbe().use { probe ->
+            val nodes=probe.nodes { it.isClickable && sentence in it.label().orEmpty().lines() }
+            Log.i("OLT-A11y","captionRow=${nodes.map { it.describe() }}")
+            assertEquals("One caption button speaks its time and sentence",1,nodes.size)
+            assertEquals("android.widget.Button",nodes.single().className)
+        }
 
         // Without a screen reader a caption tap keeps PRD F2: seek and play on.
         ui.onNode(row).performClick()
