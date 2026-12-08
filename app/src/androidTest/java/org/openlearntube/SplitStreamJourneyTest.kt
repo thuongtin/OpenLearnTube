@@ -37,7 +37,7 @@ class SplitStreamJourneyTest {
     private fun rows()=runBlocking{db.forId(Sample.id)}
     private fun cardRows()=runBlocking{db.cards().first()}
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
-    private fun nav(t:String)=ui.onNode(hasText(t) and hasClickAction()).performClick()
+    private fun nav(t:String)=ui.openTab(t)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(f:()->Boolean)=ui.waitUntil(20000,f)
     private fun log(s:String) {

@@ -129,7 +129,7 @@ class PartialTransferUiTest {
         if(!node.isDisplayed())node.performScrollTo()
         node.assertIsDisplayed()
     }
-    private fun nav(t:String)=ui.onNode(hasText(t) and hasClickAction()).performClick()
+    private fun nav(t:String)=ui.openTab(t)
     private fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
     private fun rows()=runBlocking{db.packs().first()}
     private fun parts()=root.listFiles().orEmpty().filter{it.name.endsWith(".part")}

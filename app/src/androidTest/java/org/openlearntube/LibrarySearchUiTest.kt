@@ -28,7 +28,7 @@ class LibrarySearchUiTest {
         val b=runBlocking { dao.save(add(other,"pass","thẻ ra vào")) }
         val originalRows=runBlocking { listOf(dao.card(a),dao.card(b),dao.schedule(a),dao.schedule(b)) }
         try {
-            ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
+            ui.openTab("Sổ từ")
             val list=ui.onNode(hasScrollToIndexAction())
             fun query(s:String) {
                 val field=hasSetTextAction() and hasText("Tìm từ, nghĩa hoặc câu")

@@ -81,7 +81,8 @@ class LibraryActionsUiTest {
         return snapshot().also{assertEquals("cold snapshot: $stage",r[2],digest(it))}
     }
     private fun until(f:()->Boolean)=ui.waitUntil(12000,f)
-    private fun library()=ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
+    private fun library()=ui.openTab("Thư viện")
+    private fun vocab()=ui.openTab("Sổ từ")
     private fun locate(m:SemanticsMatcher){
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(m)
     }
@@ -130,7 +131,7 @@ class LibraryActionsUiTest {
         checkpoint("seeded",s)
     }
     @Test fun edit() {
-        val before=resume("seeded");library();filter("platform");action("Sửa")
+        val before=resume("seeded");vocab();filter("platform");action("Sửa")
         contextLabel(A);inDialog(hasSetTextAction()).performTextReplacement("discard this");answer("Hủy")
         assertEquals(before,snapshot())
         action("Sửa");contextLabel(A);inDialog(hasSetTextAction()).performTextReplacement(EDITED);answer("Lưu")
@@ -138,8 +139,8 @@ class LibraryActionsUiTest {
         until{snapshot()==expected}
         filter("concert");action("Sửa");contextLabel(B);inDialog(hasSetTextAction()).assertTextContains(INITIAL);answer("Hủy")
         action("Xóa thẻ");contextLabel(B);dialogText("các lượt ôn");answer("Hủy")
-        action("Xóa lịch sử");dialogText(HISTORY);answer("Hủy")
-        action(BULK_ACTION);dialogText(BULK);answer("Hủy")
+        library();action("Xóa lịch sử");dialogText(HISTORY);answer("Hủy")
+        vocab();action(BULK_ACTION);dialogText(BULK);answer("Hủy")
         checkpoint("edited",expected) // The next process checks the cancelled operations again.
     }
     @Test fun clearHistory() {
@@ -291,7 +292,7 @@ class LibraryActionsUiTest {
             .transform("ReviewState"){it.filter{r->r[0]!=id}}.transform("ReviewEvent"){it.filter{r->r[1]!=id}}
         ActivityScenario.launch(MainActivity::class.java).use {
             val native = NativeLibraryUi(ctx.packageName)
-            native.click("Thư viện")
+            native.click("Sổ từ")
             native.filterNotebook("platform")
             val library = native.click("Xóa thẻ", scroll = true)
             val dialog = native.visible(A, otherThan = library.window, substring = true).windowId
@@ -319,7 +320,7 @@ class LibraryActionsUiTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 val native = NativeLibraryUi(ctx.packageName)
-                native.click("Thư viện")
+                native.click("Sổ từ")
                 native.waitFor("Room observer saw the original card") {
                     observedCount.get() == before.rows("Card").size
                 }
@@ -365,7 +366,7 @@ class LibraryActionsUiTest {
         }
         packAction.assertIsEnabled().assertIsDisplayed()
         Log.i("OLT-Library", "coldFinalPackReady=true")
-        ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+        ui.openTab("Hôm nay")
         ui.onNodeWithText("0 thẻ đến hạn · 0 lượt ôn · 0 thẻ mới").assertExists()
         checkpoint("coldFinal",s)
     }

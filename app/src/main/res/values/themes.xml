@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window colours match the Compose surface token so launch and resize never flash white. -->
+    <style name="Theme.OpenLearnTube" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/olt_surface</item>
+        <item name="android:colorBackground">@color/olt_surface</item>
+    </style>
+    <color name="olt_surface">#F8FAF9</color>
+</resources>

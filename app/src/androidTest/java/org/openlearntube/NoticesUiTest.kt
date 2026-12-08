@@ -69,6 +69,8 @@ class NoticesUiTest {
             "Protobuf" to "PROTOBUF-LICENSE.txt",
             "Android desugaring: giấy phép" to "DESUGAR-LICENSE.txt",
             "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
+            "Phông Be Vietnam Pro" to "BEVIETNAMPRO-OFL.txt",
+            "Phông Literata" to "LITERATA-OFL.txt",
         )
         val filter=IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") }
         val monitor=Instrumentation.ActivityMonitor(filter,Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true)
@@ -89,7 +91,7 @@ class NoticesUiTest {
             click("Ẩn giấy phép thư viện")
             ui.onNodeWithText("Đọc: Apache-2.0").assertDoesNotExist()
             ui.runOnIdle { assertEquals(0,monitor.hits) }
-            Log.i("OLT-Notices","dependencyTexts=7 noImplicitExternalIntent=true")
+            Log.i("OLT-Notices","dependencyTexts=${checks.size} noImplicitExternalIntent=true")
         } finally {
             instrumentation.removeMonitor(monitor)
         }

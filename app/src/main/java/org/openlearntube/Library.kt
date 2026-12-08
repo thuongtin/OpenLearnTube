@@ -114,21 +114,9 @@ internal class PackChecks(
     }
 }
 
-@Composable fun Library(m:Desk,cards:List<Card>,packs:List<OfflinePack>,history:List<Lesson>) {
+@Composable fun Library(m:Desk,packs:List<OfflinePack>,history:List<Lesson>) {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
-    var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
-    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
-    val searchIndex by remember(cards) {
-        lazy(LazyThreadSafetyMode.NONE) {
-            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
-        }
-    }
-    val shownCards=remember(cards,normalizedFilter) {
-        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
-            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
-        }
-    }
     val list=rememberLazyListState()
     val validationScope=rememberCoroutineScope()
     val checks=remember(m,packs,validationScope){
@@ -169,6 +157,28 @@ internal class PackChecks(
                 Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}}
             }
         }
+    }
+    ConfirmDelete(confirm){confirm=null}
+}
+@Composable private fun ConfirmDelete(confirm:Pair<String,()->Unit>?,dismiss:()->Unit) {
+    confirm?.let{(label,act)->AlertDialog(onDismissRequest=dismiss,text={Text(label,modifier=Modifier.verticalScroll(rememberScrollState()))},confirmButton={Action("Xóa"){act();dismiss()}},dismissButton={Action("Hủy",click=dismiss)})}
+}
+/** The vocabulary destination: saved cards with search, edit and delete. */
+@Composable fun Vocab(m:Desk,cards:List<Card>) {
+    var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
+    var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
+    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
+    val searchIndex by remember(cards) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
+        }
+    }
+    val shownCards=remember(cards,normalizedFilter) {
+        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
+            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
+        }
+    }
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})
             Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
@@ -186,7 +196,7 @@ internal class PackChecks(
             OutlinedTextField(g,{g=it},label={Text("Nghĩa")})
         }},confirmButton={Action("Lưu"){m.work {m.dao.edit(c.id,g)}; editing=null}},dismissButton={Action("Hủy"){editing=null}})
     }
-    confirm?.let{(label,act)->AlertDialog(onDismissRequest={confirm=null},text={Text(label,modifier=Modifier.verticalScroll(rememberScrollState()))},confirmButton={Action("Xóa"){act();confirm=null}},dismissButton={Action("Hủy"){confirm=null}})}
+    ConfirmDelete(confirm){confirm=null}
 }
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
@@ -262,6 +272,8 @@ private val dependencyNotices=listOf(
     "Protobuf" to "PROTOBUF-LICENSE.txt",
     "Android desugaring: giấy phép" to "DESUGAR-LICENSE.txt",
     "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
+    "Phông Be Vietnam Pro" to "BEVIETNAMPRO-OFL.txt",
+    "Phông Literata" to "LITERATA-OFL.txt",
 )
 
 @Composable fun Notices() {
@@ -284,7 +296,7 @@ private val dependencyNotices=listOf(
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         Heading("Giấy phép")
         Text("OpenLearnTube: GPL-3.0. NewPipeExtractor: GPL-3.0-or-later. Bài mẫu tự tạo với Flite 2.2.")
-        Text("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath.")
+        Text("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath. Phông Be Vietnam Pro và Literata: SIL OFL 1.1.")
         Action(if(showDependencies) "Ẩn giấy phép thư viện" else "Đọc giấy phép thư viện offline") {
             showDependencies=!showDependencies
             if(!showDependencies) selectedDependency=null

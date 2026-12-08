@@ -72,6 +72,17 @@ class PackViewportUiTest {
 
         fun packIsOffscreen() = visible().none { it.hasLabel("Học gói") }
 
+        /** Scrolls the library to its end, where the only pack row is the last item. */
+        fun scrollToEnd() {
+            val forward = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            val deadline = SystemClock.elapsedRealtime() + 20_000
+            do {
+                val scroll = visible().singleOrNull { it.isScrollable && it.actionList.any { a -> a.id == forward } } ?: return
+                if (scroll.performAction(forward)) SystemClock.sleep(400) else SystemClock.sleep(50)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            throw AssertionError("The library did not reach its end")
+        }
+
         fun scrollTo(label: String, direction: Int) {
             val deadline = SystemClock.elapsedRealtime() + 20_000
             do {
@@ -142,8 +153,8 @@ class PackViewportUiTest {
                 await("latest fixture history") { window.has(top) }
 
                 fun packAtViewport(status: String, enabled: Boolean) {
-                    // Leave room for the error banner above the list without moving the ready row afterward.
-                    window.scrollTo("Xóa toàn bộ thẻ và lịch ôn", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    // The pack is the library's last row since the vocabulary moved to its own tab.
+                    window.scrollToEnd()
                     await("visible pack $status (enabled=$enabled)") { window.row(status, enabled) != null }
                 }
 

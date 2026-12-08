@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -20,7 +21,24 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.Alignment
+import org.openlearntube.ui.AppIcons
+import org.openlearntube.ui.Dimens
+import org.openlearntube.ui.LocalWidthClass
+import org.openlearntube.ui.OpenLearnTubeTheme
+import org.openlearntube.ui.WidthClass
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
 import com.google.common.util.concurrent.ListenableFuture
@@ -30,6 +48,7 @@ class MainActivity:ComponentActivity() {
     private val desk:Desk by viewModels()
     private lateinit var connection:ListenableFuture<MediaController>
     override fun onCreate(savedInstanceState:Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         connection=MediaController.Builder(this, SessionToken(this,ComponentName(this,Playback::class.java))).buildAsync()
         setContent { App(desk) }
@@ -53,6 +72,26 @@ class MainActivity:ComponentActivity() {
     OutlinedButton(onClick=click,enabled=enabled,modifier=modifier.buttonSemantics(label,enabled,focus,onClick=click)) { Text(label) }
 }
 @Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
+/** A top-level destination shown in the navigation bar or rail. */
+private class Destination(val page:String,val label:String,val icon:ImageVector)
+private val destinations=listOf(
+    Destination("home","Hôm nay",AppIcons.EventAvailable),
+    Destination("search","Tìm",Icons.Outlined.Search),
+    Destination("library","Thư viện",AppIcons.Folder),
+    Destination("vocab","Sổ từ",AppIcons.Book),
+)
+/** Pages reached from a destination. They hide the navigation and show a back button. */
+internal fun isTopLevel(page:String)=destinations.any { it.page==page }
+
+/** Widest content for pushed pages on medium and expanded windows. */
+private fun contentMax(page:String)=when(page) {
+    "review" -> Dimens.reviewMax
+    "quiz" -> Dimens.quizMax
+    "licenses","restore" -> Dimens.secondaryMax
+    else -> null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun App(m:Desk) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -73,67 +112,149 @@ class MainActivity:ComponentActivity() {
     // A recreated activity does not repeat the banner it already showed.
     val shownSerial=remember { m.messageSerial }
     LaunchedEffect(m.messageSerial) { if(m.messageSerial!=shownSerial) view.announce(m.message) }
-    BackHandler(m.page!="home" || m.selection!=null) { if(m.selection!=null)m.closeLookup() else m.back() }
-    MaterialTheme(colors=lightColors(primary=Color(0xff205a53),secondary=Color(0xff80551e))) {
-        Surface(modifier=Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                    listOf("home" to "Hôm nay","search" to "Tìm","library" to "Thư viện").forEach { (p,text) ->
-                        val open={
-                            if(m.page=="search" && p!="search") finishSearchInput()
-                            m.closeLookup(); m.message="";m.navigate(p)
+    val goBack={ if(m.selection!=null)m.closeLookup() else m.back() }
+    BackHandler(m.page!="home" || m.selection!=null, goBack)
+    fun open(p:String) {
+        if(m.page=="search" && p!="search") finishSearchInput()
+        m.closeLookup(); m.message="";m.navigate(p)
+    }
+    // One holder for every layout, so a width change keeps each page's saved state.
+    val pages=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    OpenLearnTubeTheme {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val width=WidthClass.of(maxWidth)
+            CompositionLocalProvider(LocalWidthClass provides width) {
+                androidx.compose.material3.Surface(Modifier.fillMaxSize(),color=androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    val topLevel=isTopLevel(m.page)
+                    val insets=WindowInsets.safeDrawing
+                    if(width==WidthClass.Compact) Column(Modifier.fillMaxSize()) {
+                        // The bar steps aside while typing so the field and results keep the space.
+                        val bar=topLevel && !WindowInsets.isImeVisible
+                        val sides=if(bar) WindowInsetsSides.Top+WindowInsetsSides.Horizontal else WindowInsetsSides.Top+WindowInsetsSides.Horizontal+WindowInsetsSides.Bottom
+                        PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
+                        if(bar) NavigationBar(containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
+                            destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
                         }
-                        // Screen readers announce which destination is shown.
-                        TextButton(onClick=open,modifier=Modifier.semantics { selected=m.page==p }
-                            .buttonSemantics(text,true,remember { ButtonFocus() },Role.Tab,open)) { Text(text) }
-                    }
-                }
-                if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                // Keep the running transfer outside every scrollable destination.
-                m.activeDownload?.let { download ->
-                    Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
-                }
-                if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
-                    Text(m.message,Modifier.weight(1f))
-                    m.retry?.let { retry ->
-                        TextButton(onClick=retry,modifier=Modifier.buttonSemantics("Thử lại",true,remember { ButtonFocus() },onClick=retry)) {Text("Thử lại")}
-                    }
-                    val dismiss={m.message=""}
-                    TextButton(onClick=dismiss,modifier=Modifier.buttonSemantics("Đóng",true,remember { ButtonFocus() },onClick=dismiss)){Text("Đóng")}
-                }
-                androidx.compose.runtime.saveable.rememberSaveableStateHolder().SaveableStateProvider(m.page) { when(m.page) {
-                    "watch" -> Watch(m)
-                    "library" -> Library(m,cards,packs,history)
-                    "review" -> Review(m,due,cards)
-                    "quiz" -> Quiz(m,cards)
-                    "licenses" -> Notices()
-                    "restore" -> RestorePage(m)
-                    else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        if(m.page=="search") {
-                            Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
-                            Action("Tìm hoặc mở",!m.busy){finishSearchInput();m.search()}
-                            Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.")
-                            m.hits.forEach { Action(it.title){finishSearchInput();m.open(it.id)} }
-                        } else {
-                            Heading("Hôm nay")
-                            Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
-                            Action("Ôn thẻ đến hạn"){m.navigate("review")}
-                            if(m.video!=null) Action("Về trình phát"){m.navigate("watch")}
-                            history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
-                            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
-                            Action("Quiz từ câu đã lưu"){m.navigate("quiz")}
-                            Action("Khôi phục dữ liệu học"){m.navigate("restore")}
-                            Action("Quyền riêng tư và giấy phép"){m.navigate("licenses")}
+                    } else Row(Modifier.fillMaxSize()) {
+                        val rail=topLevel
+                        if(rail) NavigationRail(
+                            Modifier.width(Dimens.rail),
+                            containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+                            windowInsets=insets.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start),
+                        ) {
+                            Spacer(Modifier.height(12.dp))
+                            destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
                         }
+                        val sides=if(rail) WindowInsetsSides.Vertical+WindowInsetsSides.End else WindowInsetsSides.Vertical+WindowInsetsSides.Horizontal
+                        PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cards,packs,due,reviewed,day,pages,::finishSearchInput)
                     }
-                } }
+                }
+                m.resumeAsk?.let { request ->
+                    AlertDialog(onDismissRequest={m.dismissResume(request)},title={Text("Mở nguồn trực tuyến?")},
+                        text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},
+                        confirmButton={Action("Mở YouTube"){m.confirmResume(request)}},
+                        dismissButton={Action("Ở lại"){m.dismissResume(request)}})
+                }
             }
-            m.resumeAsk?.let { request ->
-                AlertDialog(onDismissRequest={m.dismissResume(request)},title={Text("Mở nguồn trực tuyến?")},
-                    text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},
-                    confirmButton={Action("Mở YouTube"){m.confirmResume(request)}},
-                    dismissButton={Action("Ở lại"){m.dismissResume(request)}})
+        }
+    }
+}
+
+/** One navigation entry. Screen readers hear a tab with its label and whether it is shown. */
+@Composable private fun RowScope.NavItem(m:Desk,d:Destination,open:()->Unit) =
+    NavigationBarItem(
+        selected=m.page==d.page,onClick=open,
+        icon={Icon(d.icon,contentDescription=null)},label={Text(d.label,style=androidx.compose.material3.MaterialTheme.typography.labelMedium)},
+        modifier=navSemantics(m,d,open),
+        colors=navBarColors(),
+    )
+
+@Composable private fun ColumnScope.NavItem(m:Desk,d:Destination,open:()->Unit) =
+    NavigationRailItem(
+        selected=m.page==d.page,onClick=open,
+        icon={Icon(d.icon,contentDescription=null)},label={Text(d.label,style=androidx.compose.material3.MaterialTheme.typography.labelMedium)},
+        modifier=navSemantics(m,d,open).padding(vertical=4.dp),
+        colors=NavigationRailItemDefaults.colors(
+            indicatorColor=androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            unselectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
+
+@Composable private fun navBarColors()=NavigationBarItemDefaults.colors(
+    indicatorColor=androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+    selectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+    unselectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable private fun navSemantics(m:Desk,d:Destination,open:()->Unit)=
+    Modifier.semantics { selected=m.page==d.page }.buttonSemantics(d.label,true,remember { ButtonFocus() },Role.Tab,open)
+
+/** Shared status rows and the current page, with a back button on pushed pages. */
+@Composable private fun PageArea(
+    m:Desk,modifier:Modifier,width:WidthClass,topLevel:Boolean,goBack:()->Unit,
+    history:List<Lesson>,cards:List<Card>,packs:List<OfflinePack>,due:List<Due>,reviewed:Int,day:Long,
+    pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.touch).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=goBack,modifier=Modifier.buttonSemantics("Quay lại",true,remember { ButtonFocus() },onClick=goBack)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
             }
+        }
+        if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        // Keep the running transfer outside every scrollable destination.
+        m.activeDownload?.let { download ->
+            Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
+        }
+        if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
+            Text(m.message,Modifier.weight(1f))
+            m.retry?.let { retry ->
+                TextButton(onClick=retry,modifier=Modifier.buttonSemantics("Thử lại",true,remember { ButtonFocus() },onClick=retry)) {Text("Thử lại")}
+            }
+            val dismiss={m.message=""}
+            TextButton(onClick=dismiss,modifier=Modifier.buttonSemantics("Đóng",true,remember { ButtonFocus() },onClick=dismiss)){Text("Đóng")}
+        }
+        val max=contentMax(m.page)?.takeIf { width!=WidthClass.Compact }
+        Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.TopCenter) {
+            Box(if(max!=null) Modifier.widthIn(max=max).fillMaxWidth() else Modifier.fillMaxWidth()) {
+                pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,finishSearchInput) }
+            }
+        }
+    }
+}
+
+@Composable private fun Page(
+    m:Desk,history:List<Lesson>,cards:List<Card>,packs:List<OfflinePack>,due:List<Due>,reviewed:Int,day:Long,
+    finishSearchInput:()->Unit,
+) = when(m.page) {
+    "watch" -> Watch(m)
+    "library" -> Library(m,packs,history)
+    "vocab" -> Vocab(m,cards)
+    "review" -> Review(m,due,cards)
+    "quiz" -> Quiz(m,cards)
+    "licenses" -> Notices()
+    "restore" -> RestorePage(m)
+    else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(m.page=="search") {
+            Heading("Tìm video"); OutlinedTextField(m.query,{m.query=it},label={Text("Từ khóa hoặc liên kết YouTube")})
+            Action("Tìm hoặc mở",!m.busy){finishSearchInput();m.search()}
+            Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.")
+            m.hits.forEach { Action(it.title){finishSearchInput();m.open(it.id)} }
+        } else {
+            Heading("Hôm nay")
+            Text("${due.size} thẻ đến hạn · $reviewed lượt ôn · ${cards.count { it.createdDay==day }} thẻ mới")
+            Action("Ôn thẻ đến hạn"){m.navigate("review")}
+            if(m.video!=null) Action("Về trình phát"){m.navigate("watch")}
+            history.firstOrNull()?.let { Action("Tiếp tục: ${it.title}") { m.open(it.id) } }
+            Action("Học thử bài mẫu cục bộ"){m.open(Sample.id,fresh=true)}
+            Action("Quiz từ câu đã lưu"){m.navigate("quiz")}
+            Action("Khôi phục dữ liệu học"){m.navigate("restore")}
+            Action("Quyền riêng tư và giấy phép"){m.navigate("licenses")}
         }
     }
 }

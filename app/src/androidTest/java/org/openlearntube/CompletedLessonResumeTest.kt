@@ -19,7 +19,7 @@ class CompletedLessonResumeTest {
     private fun lesson()=runBlocking { StudyDb.get(ctx).dao().lesson(Sample.id) }
     private fun desk()=ViewModelProvider(ui.activity)[Desk::class.java]
     private fun player()=Playback.running.value?.engine
-    private fun home()=ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+    private fun home()=ui.openTab("Hôm nay")
 
     private fun finishLesson():Long {
         ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performClick()
