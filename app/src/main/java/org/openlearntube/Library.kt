@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -155,10 +157,13 @@ internal class PackChecks(
         items(packs,key={it.directory}){ p->
             val valid=ready[p]
             Text("${p.title} · ${if(p.kind=="audio")"âm thanh" else "video có tiếng"}")
-            Text(when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"})
+            val status=when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"}
+            Text(status)
             Actions {
                 OutlinedButton(onClick={m.open(p.source,p=p)},enabled=valid==true,
-                    modifier=Modifier.testTag("offline-pack-open-${p.kind}-${p.source}")){Text("Học gói")}
+                    // Give screen readers the reason next to the disabled action.
+                    modifier=Modifier.testTag("offline-pack-open-${p.kind}-${p.source}")
+                        .semantics { if(valid!=true) stateDescription=status }){ButtonLabel("Học gói",valid==true)}
                 Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}}
             }
         }

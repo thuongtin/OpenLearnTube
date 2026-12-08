@@ -247,7 +247,7 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
         verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Button(onClick=m::save,enabled=!m.lookupBusy,modifier=Modifier.weight(1f)) {
-            Text("Lưu từ và câu")
+            ButtonLabel("Lưu từ và câu",!m.lookupBusy)
         }
         OutlinedButton(onClick={m.closeLookup()},modifier=Modifier.weight(1f)) {
             Text("Đóng bảng tra")
