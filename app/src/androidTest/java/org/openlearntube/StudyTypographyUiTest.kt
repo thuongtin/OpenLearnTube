@@ -136,14 +136,22 @@ internal class NativeQuizFixtureUi(private val appPackage:String) {
 
     fun waitForLabel(label:String)=await(label){nodes().singleOrNull { matches(it,label) }}
 
-    /** Scrolls the page forward through accessibility actions until [label] is on screen. */
-    fun reveal(label:String)=await("revealed $label"){
-        if(nodes().any { matches(it,label) }) true
-        else {
-            nodes().firstOrNull { n -> n.actionList.any { it.id==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
-                ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-            null
+    /**
+     * Scrolls the page through accessibility actions until [label] is on screen. Each scroll settles
+     * before the next read, and the sweep runs forward and then back once, because a scroll still in
+     * flight can carry the row past the viewport.
+     */
+    fun reveal(label:String) {
+        await("window before revealing $label"){ nodes().firstOrNull() }
+        for(direction in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+            for(step in 0 until 8) {
+                if(nodes().any { matches(it,label) })return
+                val scroller=nodes().firstOrNull { n -> n.actionList.any { it.id==direction } } ?: break
+                if(!scroller.performAction(direction))break
+                SystemClock.sleep(420)
+            }
         }
+        await("revealed $label"){ nodes().firstOrNull { matches(it,label) } }
     }
 
     fun click(label:String) {

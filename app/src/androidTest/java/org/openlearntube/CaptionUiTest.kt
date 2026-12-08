@@ -336,13 +336,27 @@ class CaptionUiTest {
             Log.i("OLT-F2","$k bookmarked=true")
         }
     }
+    /** The row for [title] in the bookmark section: below its header and in its column on wide windows. */
+    private fun bookmarkRow(title:String):SemanticsNodeInteraction {
+        val jump=hasText("Đánh dấu") and hasClickAction()
+        // Phones jump the single list to the bookmark section like a learner would.
+        if(ui.onAllNodes(jump).fetchSemanticsNodes().isNotEmpty()) ui.onNode(jump).performClick()
+        val header=hasText("Bài đánh dấu",substring=true)
+        var target=-1
+        ui.waitUntil(10_000) {
+            val head=ui.onAllNodes(header).fetchSemanticsNodes().singleOrNull { it.layoutInfo.isPlaced }?.boundsInRoot
+            target=head?.let { h -> ui.onAllNodes(hasText(title) and hasClickAction()).fetchSemanticsNodes()
+                .singleOrNull { it.layoutInfo.isPlaced && it.boundsInRoot.top>=h.bottom && it.boundsInRoot.left>=h.left-1f }?.id } ?: -1
+            target!=-1
+        }
+        return ui.onNode(SemanticsMatcher("bookmark row $title") { it.id==target })
+    }
     @Test fun cold(){
         offline();assertNull(Playback.activeSource.value)
         for(k in listOf("auto","vi","none")){
-            ui.openTab("Thư viện");val mark=hasText("F2: $k") and hasClickAction()
-            // History uses a distinct title suffixed with the time. Only match the bookmark entry.
-            ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(mark)
-            ui.onNode(mark).performClick();until{has("Bỏ đánh dấu bài")};advance(k)
+            ui.openTab("Thư viện")
+            // History and bookmark rows share the lesson title, so open the row under the bookmark header.
+            bookmarkRow("F2: $k").performClick();until{has("Bỏ đánh dấu bài")};advance(k)
             assertEquals(ids[k],ui.runOnIdle{Playback.activeSource.value?.id})
             Log.i("OLT-F2","$k openedFromPersistedBookmark=true")
         }

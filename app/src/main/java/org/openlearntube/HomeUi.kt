@@ -44,7 +44,7 @@ import org.openlearntube.ui.WidthClass
 import org.openlearntube.ui.rememberKeptScrollState
 
 /** Side padding of a top-level page: the design uses 24 on expanded windows and 16 elsewhere. */
-@Composable private fun pagePadding():Dp = if(LocalWidthClass.current==WidthClass.Expanded) 24.dp else Dimens.gutter
+@Composable internal fun pagePadding():Dp = if(LocalWidthClass.current==WidthClass.Expanded) 24.dp else Dimens.gutter
 
 /** The top bar title of a destination. */
 @Composable internal fun PageTitle(text:String) {
@@ -88,14 +88,14 @@ import org.openlearntube.ui.rememberKeptScrollState
         }
         Column(Modifier.weight(1f)) {
             Text(title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),color=scheme.onSurface.copy(alpha=tone))
-            Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant.copy(alpha=tone))
+            if(detail.isNotEmpty()) Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant.copy(alpha=tone))
         }
         Icon(trailing,null,tint=scheme.onSurfaceVariant.copy(alpha=tone))
     }
 }
 
 /** A plain link row: icon, label and chevron. */
-@Composable private fun LinkRow(label:String,icon:ImageVector,onClick:()->Unit) {
+@Composable internal fun LinkRow(label:String,icon:ImageVector,onClick:()->Unit) {
     val scheme=MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick)
@@ -109,7 +109,7 @@ import org.openlearntube.ui.rememberKeptScrollState
 }
 
 /** The page column: scrolls, keeps its offset and limits its width on medium windows. */
-@Composable private fun PageColumn(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
+@Composable internal fun PageColumn(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit) {
     val pad=pagePadding()
     val medium=LocalWidthClass.current==WidthClass.Medium
     Box(modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
@@ -349,20 +349,5 @@ internal fun duration(seconds:Long):String =
             Box(Modifier.fillMaxWidth(.9f).height(14.dp).clip(CircleShape).background(block))
             Box(Modifier.fillMaxWidth(.5f).height(12.dp).clip(CircleShape).background(block))
         }
-    }
-}
-
-/** A centred empty or offline state with an icon disc, a title, a hint and optional actions. */
-@Composable private fun EmptyState(icon:ImageVector,title:String,hint:String,actions:@Composable RowScope.()->Unit={}) {
-    val scheme=MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
-        verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(scheme.surfaceContainerHigh),contentAlignment=Alignment.Center) {
-            Icon(icon,null,Modifier.size(28.dp),tint=scheme.onSurfaceVariant)
-        }
-        Text(title,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-        Text(hint,style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant,
-            textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),content=actions)
     }
 }

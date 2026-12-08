@@ -232,13 +232,19 @@ class LibraryActionsUiTest {
             direction: Int = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
             query: () -> T?
         ): T {
-            repeat(8) {
-                query()?.let { return it }
-                val scroller = appRoot()?.let { root -> descendants(root).filter { n ->
-                    n.isVisibleToUser && n.isScrollable && n.actionList.any { it.id == direction }
-                }.singleOrNull() } ?: return find(label, query)
-                if (!scroller.performAction(direction)) return find(label, query)
-                SystemClock.sleep(420)
+            // A scroll can land on the page before the target is composed (a tab that is still
+            // switching), carrying the target past the viewport. Sweep back the other way once.
+            val reverse = if (direction == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            for (sweep in listOf(direction, reverse)) {
+                for (step in 0 until 8) {
+                    query()?.let { return it }
+                    val scroller = appRoot()?.let { root -> descendants(root).filter { n ->
+                        n.isVisibleToUser && n.isScrollable && n.actionList.any { it.id == sweep }
+                    }.singleOrNull() } ?: break
+                    if (!scroller.performAction(sweep)) break
+                    SystemClock.sleep(420)
+                }
             }
             return find(label, query)
         }
@@ -349,7 +355,7 @@ class LibraryActionsUiTest {
     }
     @Test fun coldFinal(){
         val s=resume("allDeleted");library()
-        val history = hasText("Fixture history after clear · 2s")
+        val history = hasText("Fixture history after clear") and hasText("Dừng ở 0:02")
         locate(history)
         ui.onNode(history).assertIsDisplayed()
 

@@ -169,6 +169,34 @@ class TalkBackFlowUiTest {
         }
     }
 
+    /** Devin #169: a second wrong quiz answer left the same text in place and nothing was spoken. */
+    @Test fun everyQuizCheckSpeaksItsVerdict() {
+        val text="Keep your ticket safe."
+        owned+=runBlocking { dao.save(Card(source=Sample.id,title="Local quiz sample",start=3000,end=6000,
+            sentence=text,lo=10,hi=16,gloss="Vé",createdDay=today())) }
+        val card=runBlocking { checkNotNull(dao.card(owned.single())) }
+        click("Quiz từ câu đã lưu")
+        await(hasText(card.cloze()))
+        val input=hasText("Điền từ hoặc cụm") and hasSetTextAction()
+        val wrong="Chưa đúng. Hãy thử lại."
+        A11yProbe().use { probe ->
+            for(answer in listOf("train","bus")) {
+                val from=probe.announcements.size
+                ui.onNode(input).performTextReplacement(answer)
+                click("Kiểm tra")
+                awaitAnnouncement(probe,wrong,from,"Missing verdict for '$answer' in ${probe.announcements}")
+            }
+            val from=probe.announcements.size
+            ui.onNode(input).performTextReplacement("ticket")
+            click("Kiểm tra")
+            awaitAnnouncement(probe,"Đúng!",from,"Missing correct verdict in ${probe.announcements}")
+            // One check, one announcement: recomposition does not repeat the verdict.
+            ui.waitForIdle()
+            assertEquals(1,probe.announcements.drop(from).count { it=="Đúng!" })
+        }
+        ui.onNodeWithText("Đúng!").assertExists()
+    }
+
     private fun hasClickActionLabel(label:String)=SemanticsMatcher("onClick label '$label'") {
         it.config.getOrNull(SemanticsActions.OnClick)?.label==label
     }
