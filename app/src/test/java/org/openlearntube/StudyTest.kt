@@ -21,6 +21,14 @@ class StudyTest {
         assertEquals(b to null,Transcript.around(l,4000))
         assertEquals(null to null,Transcript.around(emptyList(),500))
     }
+    @Test fun previousInAGapIsTheSentenceThatEndedLast() {
+        // B sits inside A, so A is the line heard right before the gap.
+        val a=Line(1000,5000,"a");val b=Line(2000,3000,"b");val c=Line(7000,8000,"c")
+        assertEquals(a to c,Transcript.around(listOf(a,b,c),5500))
+        // Equal ends pick the later entry, like Transcript.active.
+        val d=Line(1500,5000,"d")
+        assertEquals(d to c,Transcript.around(listOf(a,d,c),5500))
+    }
     @Test fun rejectsXmlEntities(){assertThrows(IllegalArgumentException::class.java){Transcript.parse("<!DOCTYPE tt><tt/>")}}
     @Test fun remembersAndForgets(){
         val one=Schedule().answer(5);val two=one.answer(5);val three=two.answer(5)
