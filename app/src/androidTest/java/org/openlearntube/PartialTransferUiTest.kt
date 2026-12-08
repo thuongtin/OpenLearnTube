@@ -127,6 +127,16 @@ class PartialTransferUiTest {
             }
         }
     }
+    // The sample plays on open. In study mode the card at the top of the lesson list follows the
+    // playing line and changes height with it, which moves every row below it. Pause so taps land.
+    private fun hold()=ui.runOnIdle{Playback.running.value?.engine?.pause()}
+    // The status banner appears after the pack row is stored and shifts the page under a tap
+    // computed from one frame. Tap with real input once the target has settled.
+    private fun settledClick(t:String){
+        val node=ui.onNode(hasText(t) and hasClickAction())
+        node.performScrollTo()
+        pressInRealWindow(node)
+    }
     private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
         if(!node.isDisplayed())node.performScrollTo()
         node.assertIsDisplayed()
@@ -144,19 +154,23 @@ class PartialTransferUiTest {
         check(files.isNotEmpty())
         return sha(listOf(card.toString(),schedule.toString(),p.toString(),files.joinToString(";")).joinToString("\n").toByteArray())
     }
+    // The Today cards load after the page appears, so tap the sample row once it has settled.
     private fun localSample(){
-        click("Học thử bài mẫu cục bộ")
+        settledClick("Học thử bài mẫu cục bộ")
         until {present("Bật chế độ Học") || present("Tắt chế độ Học")}
+        hold()
     }
     private fun prepareExisting(){
         assertTrue(rows().isEmpty());assertTrue(runBlocking{db.cards().first().isEmpty()})
-        localSample();click("Tải video có tiếng");until{rows().size==1}
-        click("Bật chế độ Học")
+        localSample();settledClick("Tải video có tiếng");until{rows().size==1}
+        settledClick("Bật chế độ Học")
         until{present("Tắt chế độ Học")}
         val watch=lessonList()
         val cue=hasText("Can you pick up my ticket?") and hasClickAction()
         watch.performScrollToNode(cue)
-        ui.onNode(cue).assertIsDisplayed().performClick()
+        // A one-frame Compose click at the edge of the short lesson viewport is not delivered
+        // reliably here, so the lesson rows take real input like the preflight tap.
+        pressInRealWindow(ui.onNode(cue))
         // The saved-card seed uses the actual cue and UI. Hold within that cue so
         // a compact viewport can scroll to the token before the cue ends.
         until{ui.runOnIdle{
@@ -168,7 +182,8 @@ class PartialTransferUiTest {
         watch.performScrollToNode(ticket)
         // The token sits inside the tall first item. The two-row status banner leaves a
         // short compact viewport, so finish with the node's own scroll-into-view.
-        ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
+        ui.onNode(ticket).performScrollTo()
+        pressInRealWindow(ui.onNode(ticket))
         until{ui.runOnIdle {ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         until { runBlocking { db.cards().first().size == 1 } }
@@ -186,6 +201,7 @@ class PartialTransferUiTest {
             p.open(Sample.read(ctx).copy(audio=origin.url),0)
         }
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.audio==origin.url}}
+        hold()
     }
     private fun startPartial(origin:PartialTlsOrigin,mode:PartialTlsOrigin.Mode):PartialTlsOrigin.Exchange {
         val ex=origin.expect(mode)
@@ -488,7 +504,7 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use { s->
             attach(s);val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
@@ -526,7 +542,7 @@ class PartialTransferUiTest {
         origin(lines[1].toInt()).use { s->
             attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            click("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()))
