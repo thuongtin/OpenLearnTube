@@ -123,6 +123,8 @@ class LearningUiTest {
                     assertEquals(expected,ViewModelProvider(actual)[Desk::class.java].page)
                 }
             }
+            // Today may place the Quiz row below a short screen; scroll like a screen reader would.
+            native.reveal("Quiz từ câu đã lưu")
             native.click("Quiz từ câu đã lưu")
             native.requireTransition("quiz empty",present=listOf("Quiz từ sổ từ","Lưu ít nhất một câu để tạo bài."),
                 enabled="Tìm video", forbidden="Điền từ hoặc cụm")
@@ -170,6 +172,14 @@ class LearningUiTest {
                 SystemClock.sleep(50)
             } while(SystemClock.elapsedRealtime()<deadline)
             error("Timed out at real quiz window stage: $stage")
+        }
+        /** Scrolls the page forward through accessibility actions until [text] is on screen. */
+        fun reveal(text:String) = await("reveal $text") { nodes ->
+            nodes.any { label(it,text) } || run {
+                nodes.firstOrNull { n -> n.actionList.any { it.id==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+                    ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                false
+            }
         }
         fun click(text:String) = await("click $text") { nodes ->
             nodes.asSequence().filter { label(it,text) }.mapNotNull { target ->
