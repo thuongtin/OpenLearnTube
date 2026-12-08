@@ -5,6 +5,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.*
@@ -17,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,21 +35,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.openlearntube.ui.AppIcons
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Actions(content:@Composable ()->Unit) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),) { content() }
 }
+/** Byte sizes with the Vietnamese decimal comma: whole KiB below one MiB, MiB with one decimal above. */
+internal fun sizeLabel(bytes:Long,roundUp:Boolean=false):String =
+    if(bytes<1024L*1024) "${(if(roundUp) bytes+1023 else bytes)/1024} KiB"
+    else String.format(Locale.forLanguageTag("vi"),"%.1f MiB",bytes/1048576.0)
+
+/**
+ * The running transfer. It stays in the page frame, outside every destination, so the
+ * learner can cancel it from any page (PRD F5, ACCEPTANCE G4).
+ */
 @Composable internal fun DownloadProgress(download:ActiveDownload,onCancel:()->Unit) {
     val progress=download.progress
     val label=if(download.kind=="audio") "âm thanh" else "video có tiếng"
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Gói đang tải: ${download.title} · $label",maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(progress.finalizing) Text("Đang hoàn tất gói đã tải…")
-            else Text("Đang tải: ${progress.bytes/1024} KiB" + (progress.total?.let {" / ${it/1024} KiB"} ?: ""))
+    val scheme=MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().padding(vertical=4.dp),shape=MaterialTheme.shapes.medium,color=scheme.surfaceContainerHigh) {
+        Column(Modifier.padding(start=12.dp,end=4.dp,top=4.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Icon(AppIcons.Download,null,Modifier.size(20.dp),tint=scheme.primary)
+                Column(Modifier.weight(1f).padding(vertical=6.dp)) {
+                    Text("Gói đang tải: ${download.title} · $label",style=MaterialTheme.typography.titleSmall,
+                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(
+                        if(progress.finalizing) "Đang hoàn tất gói đã tải…"
+                        else "Đang tải: ${sizeLabel(progress.bytes)}" + (progress.total?.let {" / ${sizeLabel(it)}"} ?: ""),
+                        style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant,
+                    )
+                }
+                if(!progress.finalizing) StudyButton("Hủy tải",null,Emphasis.Text,onClick=onCancel)
+            }
+            val total=progress.total?.takeIf { it>0 }
+            val bar=Modifier.fillMaxWidth().padding(end=8.dp)
+            if(total!=null && !progress.finalizing) LinearProgressIndicator(progress={ (progress.bytes.toFloat()/total).coerceIn(0f,1f) },bar)
+            else LinearProgressIndicator(bar)
         }
-        if(!progress.finalizing) Action("Hủy tải",click=onCancel)
     }
 }
 private fun Player.bufferingMediaId():String? =
@@ -220,6 +249,8 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                                 if(service?.quizSample==null) service?.continuous()
                             }
                         }
+                        if(!m.learning) Text("Học từng câu: nghe lại, chạm từ để tra và lưu vào sổ từ.",
+                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(withCard) card()
                         if(!m.learning) {
                             if(v.pendingCaptions.any { it.language=="en" }) {
@@ -273,20 +304,40 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
 }
 
 @Composable private fun LessonIdentity(m:Desk,v:Video) {
-    Heading(v.title)
+    Text(v.title,Modifier.padding(top=4.dp).semantics { heading() },style=MaterialTheme.typography.titleLarge)
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     val marked=marks.any{it.id==v.id}
-    Action(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài"){m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}}
+    StudyButton(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài",if(marked) AppIcons.Bookmark else AppIcons.BookmarkBorder,Emphasis.Outlined) {
+        m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}
+    }
 }
 
 @Composable private fun LessonDownloads(m:Desk,v:Video,pl:Player) {
     val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
-    if(inPack) Action(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác"){ m.open(v.id,pl.currentPosition,fresh=true) }
-    if("en" in v.savedCaptions) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.")
-    if(m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && "en" !in v.savedCaptions && !inPack) {
-        if("vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.")
-        val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
-        fun estimate(n:Long?)=n?.let {" (≈ ${(it+1023)/1024} KiB)"}.orEmpty()
-        Actions {Action("Tải chỉ âm thanh"+estimate(v.audioBytes),v.audio!=null){m.download("audio")};Action("Tải video có tiếng"+estimate(vb),v.video!=null){m.download("video")} }
+    val savedEn="en" in v.savedCaptions
+    // A running transfer is shown, with its cancel button, in the page frame instead.
+    val offer=m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && !savedEn && !inPack
+    if(!inPack && !savedEn && !offer) return
+    val scheme=MaterialTheme.colorScheme
+    SectionCard(padding=0.dp) {
+        Column(Modifier.padding(start=16.dp,end=16.dp,top=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Tải về để học offline")
+            if(inPack) StudyButton(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác",AppIcons.Autorenew,
+                Emphasis.Outlined) { m.open(v.id,pl.currentPosition,fresh=true) }
+            if(savedEn) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.",style=MaterialTheme.typography.bodyMedium)
+            if(offer && "vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.",style=MaterialTheme.typography.bodyMedium)
+        }
+        if(offer) {
+            val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
+            fun estimate(n:Long?)=n?.let { "Ước tính ${sizeLabel(it,roundUp=true)}" } ?: "Chưa rõ dung lượng"
+            Column {
+                ListRow("Tải chỉ âm thanh",if(v.audio!=null) estimate(v.audioBytes) else "Nguồn không có luồng âm thanh riêng",
+                    AppIcons.Headphones,v.audio!=null,AppIcons.Download) { m.download("audio") }
+                ListRow("Tải video có tiếng",if(v.video!=null) estimate(vb) else "Nguồn không có luồng video",
+                    AppIcons.Videocam,v.video!=null,AppIcons.Download) { m.download("video") }
+            }
+            Text("Gói tải kèm lời EN để học khi không có mạng.",Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp),
+                style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+        } else Spacer(Modifier.height(4.dp))
     }
 }

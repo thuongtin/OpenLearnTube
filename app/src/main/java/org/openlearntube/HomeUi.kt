@@ -65,28 +65,32 @@ import org.openlearntube.ui.rememberKeptScrollState
     }
 }
 
-@Composable private fun SectionTitle(text:String) =
+@Composable internal fun SectionTitle(text:String) =
     Text(text,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
 
 /**
  * A tappable list row with a tinted icon tile, a title and a supporting line.
  * Screen readers hear the title, then the supporting line, as one button.
  */
-@Composable internal fun ListRow(title:String,detail:String,icon:ImageVector,onClick:()->Unit) {
+@Composable internal fun ListRow(
+    title:String,detail:String,icon:ImageVector,enabled:Boolean=true,trailing:ImageVector=AppIcons.ChevronRight,onClick:()->Unit,
+) {
     val scheme=MaterialTheme.colorScheme
+    // A disabled row keeps its place and text so the learner sees which choice is missing.
+    val tone=if(enabled) 1f else .38f
     Row(
-        Modifier.fillMaxWidth().buttonSemantics(title,true,remember { ButtonFocus() },detail=detail,onClick=onClick)
-            .heightIn(min=64.dp).clickable(onClick=onClick).padding(horizontal=16.dp,vertical=8.dp),
+        Modifier.fillMaxWidth().buttonSemantics(title,enabled,remember { ButtonFocus() },detail=detail,onClick=onClick)
+            .heightIn(min=64.dp).clickable(enabled=enabled,onClick=onClick).padding(horizontal=16.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(scheme.secondaryContainer),contentAlignment=Alignment.Center) {
-            Icon(icon,null,Modifier.size(22.dp),tint=scheme.onSecondaryContainer)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(scheme.secondaryContainer.copy(alpha=tone)),contentAlignment=Alignment.Center) {
+            Icon(icon,null,Modifier.size(22.dp),tint=scheme.onSecondaryContainer.copy(alpha=tone))
         }
         Column(Modifier.weight(1f)) {
-            Text(title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold))
-            Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+            Text(title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),color=scheme.onSurface.copy(alpha=tone))
+            Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant.copy(alpha=tone))
         }
-        Icon(AppIcons.ChevronRight,null,tint=scheme.onSurfaceVariant)
+        Icon(trailing,null,tint=scheme.onSurfaceVariant.copy(alpha=tone))
     }
 }
 
