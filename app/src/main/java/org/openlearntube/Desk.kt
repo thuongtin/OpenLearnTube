@@ -68,7 +68,12 @@ class Desk internal constructor(
     var page by mutableStateOf("home")
     var query by mutableStateOf("")
     var hits by mutableStateOf(emptyList<Hit>())
-    var message by mutableStateOf("")
+    private var status by mutableStateOf(Status("",0))
+    /** The status banner text. Every assignment is a new event for screen readers. */
+    var message:String
+        get()=status.text
+        set(value) { status=Status(value,status.serial+1) }
+    internal val messageSerial get()=status.serial
     var busy by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null); private set
     private var returnPage:String?=null
@@ -431,3 +436,5 @@ class Desk internal constructor(
         if(activeDownload?.progress?.finalizing==false) transferJob?.cancel()
     }
 }
+
+private data class Status(val text:String,val serial:Int)

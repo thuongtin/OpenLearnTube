@@ -8,6 +8,7 @@
 - DownloadRepository: tải vào thư mục riêng .part, kiểm size/dung lượng/track bằng MediaExtractor, lưu checksum cho từng file, manifest có EN/VI và trạng thái split. Đổi tên trước khi publish hàng OfflinePack; khi mở kiểm hash, không tự fallback sang mạng. Hai dạng gói có khóa độc lập. Tải chạy trong scope của ViewModel, không cam kết tiếp tục sau khi tiến trình bị giết; dọn .part khi mở lần sau.
 - Từ điển độc lập, kiểm SHA-256 sau giải nén lần đầu, SQLite chỉ đọc. Không telemetry hoặc quyền lưu trữ chung. Không cấp quyền micro. Xóa lịch sử độc lập với xóa thẻ/ôn.
 - Nâng Extractor: tạo nhánh, kiểm release/licence, ghim tag và phụ thuộc; chạy unit, API 24/35, opt-in live search và ba ID cố định (không đổi mẫu nếu thất bại), sau đó thử play/audio/caption thật. Khi nguồn từ chối hoặc thay đổi giao thức, báo lỗi riêng, giữ thẻ/gói và dừng. Rollback mã qua revert trên nhánh hoặc cài lại bản tương thích cùng chữ ký; không xóa DB của người học để rollback.
+- Trợ năng: mỗi nút là một node có nhãn qua `Modifier.buttonSemantics` (A11y.kt); thông báo một lần dùng `announceForAccessibility`; khi có trình đọc màn hình, chạm dòng phụ đề phát câu một lần. Bài học Compose và cách test: [luồng TalkBack](evidence/g5-talkback-flow-fixes.md).
 
 ### Phân biệt từ chối media và thiếu phụ đề
 

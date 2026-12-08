@@ -1,9 +1,6 @@
 package org.openlearntube
 
-import android.os.Build
-import android.os.SystemClock
 import android.util.Log
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +16,8 @@ import org.junit.Test
 /**
  * Regression for Pad G4.5: a broken pack greyed out "Học gói", yet its label node still
  * reported enabled=true to accessibility services. Every node of the action must be disabled.
+ * The Pad TalkBack session (e2b8f35) also found an unlabelled, enabled `android.widget.Button`
+ * under the action; the action must now be a single labelled Button node.
  */
 class BrokenPackSemanticsUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
@@ -30,11 +29,6 @@ class BrokenPackSemanticsUiTest {
 
     @After fun forget() {
         runBlocking { dao.forget(pack.source,pack.kind,pack.directory) }
-    }
-
-    private fun AccessibilityNodeInfo.descendants(depth:Int=0):Sequence<AccessibilityNodeInfo> = sequence {
-        yield(this@descendants)
-        if(depth<30) for(i in 0 until childCount) getChild(i)?.let { yieldAll(it.descendants(depth+1)) }
     }
 
     @Test fun brokenPackActionIsDisabledForAccessibility() {
@@ -50,30 +44,23 @@ class BrokenPackSemanticsUiTest {
         }
 
         ui.onNode(action).assertIsDisplayed().assertIsNotEnabled()
-        // The label is its own node in the unmerged tree that accessibility services read.
-        ui.onNode(hasText("Học gói") and hasAnyAncestor(action),useUnmergedTree=true).assertIsNotEnabled()
+        // The label belongs to the disabled action itself; A11yProbe checks the real tree below.
+        assertEquals(1,ui.onAllNodes(hasText("Học gói")).fetchSemanticsNodes().size)
+        ui.onNode(hasText("Học gói") and action).assertIsNotEnabled()
 
-        val automation=instrumentation.uiAutomation
-        var labels=emptyList<AccessibilityNodeInfo>()
-        val deadline=SystemClock.elapsedRealtime()+10_000
-        while(SystemClock.elapsedRealtime()<deadline) {
-            if(Build.VERSION.SDK_INT>=33) automation.clearCache()
-            labels=automation.rootInActiveWindow?.descendants()
-                ?.filter { it.text?.toString()=="Học gói" || it.contentDescription?.toString()=="Học gói" }
-                ?.toList().orEmpty()
-            if(labels.isNotEmpty()) break
-            SystemClock.sleep(100)
-        }
+        val labels=A11yProbe().use { probe -> probe.nodes { it.label()=="Học gói" } }
         assertTrue("Học gói must be exposed to accessibility",labels.isNotEmpty())
         val report=labels.map { n ->
-            generateSequence(n){it.parent}.take(3).joinToString(" > ") { "${it.className} enabled=${it.isEnabled} click=${it.isClickable}" }
+            generateSequence(n){it.parent}.take(3).joinToString(" > ") { it.describe() } +
+                " / children="+n.descendants().drop(1).map { it.describe() }.toList()
         }
         Log.i("OLT-A11y","brokenPackLabels=$report")
-        for(label in labels) {
-            assertFalse("Label node reports enabled: $report",label.isEnabled)
-            generateSequence(label){it.parent}.take(4).filter { it.isClickable }
-                .forEach { assertFalse("Clickable ancestor reports enabled: $report",it.isEnabled) }
-        }
+        val label=labels.single()
+        assertEquals(report.toString(),"android.widget.Button",label.className)
+        assertFalse("Label node reports enabled: $report",label.isEnabled)
+        generateSequence(label){it.parent}.take(4).filter { it.isClickable }
+            .forEach { assertFalse("Clickable ancestor reports enabled: $report",it.isEnabled) }
+        assertTrue("Empty Button under the action: $report",label.descendants().drop(1).none { it.isEmptyButton() })
         // TalkBack reads the reason with the disabled action, not only from the status line above it.
         ui.onNode(action).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Gói hỏng hoặc thiếu file"))
     }
