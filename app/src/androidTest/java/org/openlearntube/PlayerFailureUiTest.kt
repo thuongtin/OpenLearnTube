@@ -114,8 +114,8 @@ class PlayerFailureUiTest {
         }
         // The same lesson also has a real UI-downloaded pack. Invalidate only this test file
         // AFTER a successful pack open, so the failure is from the player, not the pack verifier.
-        ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Học gói"))
+        ui.openTab("Thư viện")
+        ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(hasText("Học gói"))
         until{present("Sẵn sàng học offline")}
         click("Học gói")
         until{ui.runOnIdle{Playback.running.value?.let{it.source?.video?.startsWith("file:")==true && it.engine.isPlaying}==true}}

@@ -58,7 +58,7 @@ class CaptionSelectionUiTest {
         assertEquals(6000L, card.end)
 
         val before = runBlocking { dao.schedule(card.id) }
-        ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+        ui.openTab("Hôm nay")
         click("Quiz từ câu đã lưu")
         val answer = hasText("Điền từ hoặc cụm") and hasSetTextAction()
         ui.waitUntil(10_000) {

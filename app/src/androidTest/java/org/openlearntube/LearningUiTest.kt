@@ -94,14 +94,14 @@ class LearningUiTest {
         ui.waitUntil(10000){fixture()!=null}
         val saved=checkNotNull(fixture())
         ownedId=saved.id;expectedCard=saved
-        mark("saved");ui.onNodeWithText("Hôm nay").performClick()
+        mark("saved");ui.openTab("Hôm nay")
         ui.onNodeWithText("Ôn thẻ đến hạn").performScrollTo().performClick()
         val initial=checkNotNull(runBlocking{db.schedule(saved.id)})
         ui.onNodeWithText("Lật thẻ").performClick()
         mark("grading");ui.onNodeWithText("Nhớ").performScrollTo().performClick()
         ui.waitUntil(10000){runBlocking{db.schedule(saved.id)?.revision}==initial.revision+1 && eventCount(saved.id)==1}
         val before=checkNotNull(runBlocking{db.schedule(saved.id)})
-        mark("grade-committed");ui.onNodeWithText("Hôm nay").performClick()
+        mark("grade-committed");ui.openTab("Hôm nay")
         openQuiz();ready(saved)
         ui.onNode(input).performTextInput("wrong")
         ui.onNodeWithText("Kiểm tra").performScrollTo().performClick()

@@ -8,12 +8,14 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import org.openlearntube.ui.rememberKeptScrollState
 
 private fun Card.contextLabel():String {
     val seconds=start/1000
@@ -114,21 +117,26 @@ internal class PackChecks(
     }
 }
 
-@Composable fun Library(m:Desk,cards:List<Card>,packs:List<OfflinePack>,history:List<Lesson>) {
+/**
+ * Keeps a list that rests at its end on its last rows when the viewport gets shorter, for
+ * example when a status message appears above the page. Without this the rows the learner
+ * just acted on slide below the navigation bar.
+ */
+@Composable internal fun Modifier.keepEndInView(state:LazyListState):Modifier {
+    val scope=rememberCoroutineScope()
+    val anchor=remember(state) { object { var atEnd=false; var height=0 } }
+    // The flag still holds the previous frame when the new size arrives.
+    LaunchedEffect(state) { snapshotFlow { state.canScrollBackward && !state.canScrollForward }.collect { anchor.atEnd=it } }
+    return onSizeChanged { size ->
+        val shrink=anchor.height-size.height
+        anchor.height=size.height
+        if(shrink>0 && anchor.atEnd) scope.launch { state.scrollBy(shrink.toFloat()) }
+    }
+}
+
+@Composable fun Library(m:Desk,packs:List<OfflinePack>,history:List<Lesson>) {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
-    var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
-    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
-    val searchIndex by remember(cards) {
-        lazy(LazyThreadSafetyMode.NONE) {
-            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
-        }
-    }
-    val shownCards=remember(cards,normalizedFilter) {
-        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
-            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
-        }
-    }
     val list=rememberLazyListState()
     val validationScope=rememberCoroutineScope()
     val checks=remember(m,packs,validationScope){
@@ -149,7 +157,7 @@ internal class PackChecks(
     LaunchedEffect(m,checks) {
         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
     }
-    LazyColumn(state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    LazyColumn(Modifier.testTag("library-list").keepEndInView(list),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
         item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
@@ -169,6 +177,28 @@ internal class PackChecks(
                 Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}}
             }
         }
+    }
+    ConfirmDelete(confirm){confirm=null}
+}
+@Composable private fun ConfirmDelete(confirm:Pair<String,()->Unit>?,dismiss:()->Unit) {
+    confirm?.let{(label,act)->AlertDialog(onDismissRequest=dismiss,text={Text(label,modifier=Modifier.verticalScroll(rememberScrollState()))},confirmButton={Action("Xóa"){act();dismiss()}},dismissButton={Action("Hủy",click=dismiss)})}
+}
+/** The vocabulary destination: saved cards with search, edit and delete. */
+@Composable fun Vocab(m:Desk,cards:List<Card>) {
+    var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
+    var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
+    val normalizedFilter=remember(filter){normalizeStudyText(filter)}
+    val searchIndex by remember(cards) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
+        }
+    }
+    val shownCards=remember(cards,normalizedFilter) {
+        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
+            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
+        }
+    }
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {
             Heading("Sổ từ"); OutlinedTextField(filter,{filter=it},label={Text("Tìm từ, nghĩa hoặc câu")})
             Action("Xóa toàn bộ thẻ và lịch ôn",cards.isNotEmpty()){ confirm="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại." to {m.work {m.dao.clearCards()};Unit} }
@@ -186,12 +216,12 @@ internal class PackChecks(
             OutlinedTextField(g,{g=it},label={Text("Nghĩa")})
         }},confirmButton={Action("Lưu"){m.work {m.dao.edit(c.id,g)}; editing=null}},dismissButton={Action("Hủy"){editing=null}})
     }
-    confirm?.let{(label,act)->AlertDialog(onDismissRequest={confirm=null},text={Text(label,modifier=Modifier.verticalScroll(rememberScrollState()))},confirmButton={Action("Xóa"){act();confirm=null}},dismissButton={Action("Hủy"){confirm=null}})}
+    ConfirmDelete(confirm){confirm=null}
 }
 @Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>) {
     val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
     // Keep position for the same review across recreation, not for a different prompt.
-    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberScrollState()}
+    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberKeptScrollState()}
     Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Ôn theo ngữ cảnh")
         if(c==null || r==null) {
@@ -219,7 +249,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
     var i by rememberSaveable{mutableIntStateOf(0)}
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
-    val scroll=key(c?.id,i){rememberScrollState()}
+    val scroll=key(c?.id,i){rememberKeptScrollState()}
     Column(Modifier.verticalScroll(scroll).padding(16.dp)) {
         Heading("Quiz từ sổ từ")
         if(c==null) {Text("Lưu ít nhất một câu để tạo bài.");Action("Tìm video"){m.navigate("search")};return@Column}
@@ -262,6 +292,8 @@ private val dependencyNotices=listOf(
     "Protobuf" to "PROTOBUF-LICENSE.txt",
     "Android desugaring: giấy phép" to "DESUGAR-LICENSE.txt",
     "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
+    "Phông Be Vietnam Pro" to "BEVIETNAMPRO-OFL.txt",
+    "Phông Literata" to "LITERATA-OFL.txt",
 )
 
 @Composable fun Notices() {
@@ -279,12 +311,12 @@ private val dependencyNotices=listOf(
             unavailableLink=url
         }
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.verticalScroll(rememberKeptScrollState()).padding(16.dp)) {
         Heading("Quyền riêng tư")
         Text("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         Heading("Giấy phép")
         Text("OpenLearnTube: GPL-3.0. NewPipeExtractor: GPL-3.0-or-later. Bài mẫu tự tạo với Flite 2.2.")
-        Text("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath.")
+        Text("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath. Phông Be Vietnam Pro và Literata: SIL OFL 1.1.")
         Action(if(showDependencies) "Ẩn giấy phép thư viện" else "Đọc giấy phép thư viện offline") {
             showDependencies=!showDependencies
             if(!showDependencies) selectedDependency=null

@@ -119,7 +119,7 @@ class CaptionUiTest {
         }
     }
     private fun open(k:String){
-        ui.onNodeWithText("Tìm").performClick()
+        ui.openTab("Tìm")
         val field=ui.onNodeWithText("Từ khóa hoặc liên kết YouTube")
         if(k!="vi") {
             field.performTextReplacement(ids.getValue(k))
@@ -335,9 +335,9 @@ class CaptionUiTest {
     @Test fun cold(){
         offline();assertNull(Playback.activeSource.value)
         for(k in listOf("auto","vi","none")){
-            ui.onNode(hasText("Thư viện") and hasClickAction()).performClick();val mark=hasText("F2: $k") and hasClickAction()
+            ui.openTab("Thư viện");val mark=hasText("F2: $k") and hasClickAction()
             // History uses a distinct title suffixed with the time. Only match the bookmark entry.
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đánh dấu"))).performScrollToNode(mark)
+            ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(mark)
             ui.onNode(mark).performClick();until{has("Bỏ đánh dấu bài")};advance(k)
             assertEquals(ids[k],ui.runOnIdle{Playback.activeSource.value?.id})
             Log.i("OLT-F2","$k openedFromPersistedBookmark=true")

@@ -5,13 +5,13 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import org.openlearntube.ui.rememberKeptScrollState
 
 @Composable internal fun RestorePage(m:Desk) {
     val ctx=LocalContext.current.applicationContext
@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         picked=if(res.resultCode==Activity.RESULT_OK) res.data?.data?.takeIf { it.scheme=="content" } else null
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.verticalScroll(rememberKeptScrollState()).padding(16.dp)) {
         Heading("Khôi phục dữ liệu học")
         Text("Chỉ nhập bảng học schema v2 vào thư viện trống. Không hỗ trợ gói media, cài đặt hay bản sao toàn ứng dụng. Hãy chọn tài liệu cục bộ tin cậy.")
         Action("Chọn tài liệu cục bộ",!running){picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_LOCAL_ONLY,true))}

@@ -34,7 +34,7 @@ class BrokenPackSemanticsUiTest {
     @Test fun brokenPackActionIsDisabledForAccessibility() {
         assertFalse(File(ctx.noBackupFilesDir,"packs/${pack.directory}").exists())
         runBlocking { dao.record(pack) }
-        ui.onNode(hasText("Thư viện") and hasClickAction()).performClick()
+        ui.openTab("Thư viện")
         val tag="offline-pack-open-${pack.kind}-${pack.source}"
         val action=hasTestTag(tag)
         ui.onNode(hasScrollAction()).performScrollToNode(action)

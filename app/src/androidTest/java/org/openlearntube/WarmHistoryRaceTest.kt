@@ -53,7 +53,7 @@ class WarmHistoryRaceTest {
                 original=p.currentMediaItem
                 p.addListener(listener)
             }
-            ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+            ui.openTab("Hôm nay")
             ui.onNode(hasText("Tiếp tục:",substring=true) and hasClickAction()).performClick()
             ui.waitUntil(10_000) { ui.runOnIdle { desk().busy } }
             // Give the open coroutine time to queue behind the checkpoint lock.

@@ -34,7 +34,7 @@ class ReleaseJourneyTest {
     private val phase get() = InstrumentationRegistry.getArguments().getString("journey")
     private val dao get() = StudyDb.get(ui.activity).dao()
     private fun click(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
-    private fun nav(text: String) = ui.onNode(hasText(text) and hasClickAction()).performClick()
+    private fun nav(text: String) = ui.openTab(text)
     private fun waitFor(check: () -> Boolean) = ui.waitUntil(30000, check)
     private fun present(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun packAction(kind: String, enabled: Boolean): SemanticsNodeInteraction {

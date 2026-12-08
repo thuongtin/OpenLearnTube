@@ -115,7 +115,7 @@ class LookupDraftUiTest {
             canCleanFixture=true
             click("Học thử bài mẫu cục bộ")
             ui.waitUntil(15000) { openIsCommitted() }
-            ui.onNode(hasText("Hôm nay") and hasClickAction()).performClick()
+            ui.openTab("Hôm nay")
             holdReopen.set(reopenGate)
             click("Học thử bài mẫu cục bộ")
             ui.waitUntil(15000) { reopenPersisting.isCompleted }
