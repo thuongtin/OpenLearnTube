@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -228,10 +229,12 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                 }
                 val action=if(screenReader) "Nghe câu này một lần" else "Phát từ câu này"
                 // Clear before the clickable so its merged role does not add an unlabelled child.
-                // One text value: Android's node text takes only the first entry of a Text list.
+                // Android's node text takes only the first entry of a Text list, so the sentence is
+                // the text and its time is the state that TalkBack reads after it.
                 Column(Modifier.fillMaxWidth().clearAndSetSemantics {
                     role=Role.Button
-                    text=AnnotatedString("$stamp\n${line.text}")
+                    text=AnnotatedString(line.text)
+                    stateDescription=stamp
                     onClick(action) { choose(); true }
                 }.clickable(onClick=choose).padding(vertical=8.dp)) {
                     Text(stamp,style=MaterialTheme.typography.caption)
