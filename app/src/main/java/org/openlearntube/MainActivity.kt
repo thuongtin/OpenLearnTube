@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -146,7 +147,11 @@ private fun contentMax(page:String)=when(page) {
                         }
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             // The bar steps aside while typing so the field and results keep the space.
-                            val bar=topLevel && width==WidthClass.Compact && !WindowInsets.isImeVisible
+                            // isImeVisible can read true with the keyboard closed below API 30, so compare
+                            // the IME inset with the system navigation inset it would otherwise cover.
+                            val density=LocalDensity.current
+                            val typing=WindowInsets.ime.getBottom(density)>WindowInsets.navigationBars.getBottom(density)
+                            val bar=topLevel && width==WidthClass.Compact && !typing
                             val sides=when {
                                 rail -> WindowInsetsSides.Vertical+WindowInsetsSides.End
                                 bar -> WindowInsetsSides.Top+WindowInsetsSides.Horizontal
