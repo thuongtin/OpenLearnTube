@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 /** The redesigned Today and Search states on the real app UI; only the search provider is replaced. */
@@ -24,10 +25,10 @@ class HomeSearchStatesUiTest {
 
     @After fun clean() { runBlocking { owned.forEach { desk.dao.delete(it) } } }
 
-    private fun show(page:String,search:(String)->List<Hit> = { error("Unexpected fixture search") }) {
+    private fun show(page:String,network:Boolean=true,search:(String)->List<Hit> = { error("Unexpected fixture search") }) {
         ui.runOnUiThread {
             desk=Desk(ui.activity.application as Application,searchSource=search,
-                resolveSource={ error("Unexpected fixture resolve") }) { _,_->emptyList() }
+                resolveSource={ error("Unexpected fixture resolve") },hasNetwork={ network }) { _,_->emptyList() }
             desk.page=page
         }
         ui.setContent { App(desk) }
@@ -54,7 +55,7 @@ class HomeSearchStatesUiTest {
     }
 
     @Test fun offlineSearchKeepsRetryAndOffersTheLibrary() {
-        show("search") { throw UnknownHostException("fixture") }
+        show("search",network=false) { throw UnknownHostException("fixture") }
         submit("cats")
         ui.waitUntil(10_000) { present("Thiết bị không có kết nối mạng.") }
         ui.onAllNodes(hasText("Thử lại") and hasClickAction()).assertCountEquals(1)
@@ -62,6 +63,17 @@ class HomeSearchStatesUiTest {
         button("Mở Thư viện").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
             .assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
         ui.waitUntil(5_000) { ui.runOnIdle { desk.page=="library" } }
+    }
+
+    @Test fun sourceTimeoutWithNetworkIsNotShownAsOffline() {
+        show("search",network=true) { throw SocketTimeoutException("fixture") }
+        submit("train")
+        ui.waitUntil(10_000) { ui.runOnIdle { !desk.busy && desk.retry!=null } }
+        // The provider did not answer, but the device has a network: keep the retry, not the offline panel.
+        ui.onAllNodes(hasText("Thử lại") and hasClickAction()).assertCountEquals(1)
+        ui.onAllNodesWithText("Thiết bị không có kết nối mạng.").assertCountEquals(0)
+        ui.onAllNodes(hasText("Mở Thư viện")).assertCountEquals(0)
+        assertEquals(false,ui.runOnIdle { desk.offline })
     }
 
     @Test fun resultRowsSpeakChannelAndDuration() {

@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.app.Application
+import android.net.ConnectivityManager
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +33,8 @@ class Desk internal constructor(
     private val resolveSource:((String)->Video)? = null,
     private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
     private val loadCaptions:suspend (Video)->Video = YoutubeSource::captions,
+    /** Whether Android reports an active network; a source timeout alone does not mean the device is offline. */
+    private val hasNetwork:()->Boolean = { app.getSystemService(ConnectivityManager::class.java).activeNetwork!=null },
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -187,7 +190,7 @@ class Desk internal constructor(
                 }
                 val causes=generateSequence<Throwable>(e){it.cause}
                 offline=e !is SourceDenied && causes.any { it is UnknownHostException || it is java.net.SocketTimeoutException ||
-                    it is ConnectException || it is NoRouteToHostException }
+                    it is ConnectException || it is NoRouteToHostException } && !hasNetwork()
                 fail(when {
                     e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
                     e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
