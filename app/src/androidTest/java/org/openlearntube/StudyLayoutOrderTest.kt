@@ -12,7 +12,9 @@ class StudyLayoutOrderTest {
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
     private fun press(label:String)=button(label).performScrollTo().performClick()
 
-    @Test fun localCueAndListenAppearBeforeTokensAndManagement() {
+    // The design puts the study card (cue sentence and its word chips) above the transcript and keeps
+    // the listen controls in a footer below it, so a learner reaches the sentence before the list.
+    @Test fun studyCardPrecedesTranscriptAndListenStaysInFooter() {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
         press("Học thử bài mẫu cục bộ")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
@@ -23,9 +25,14 @@ class StudyLayoutOrderTest {
         val cue=ui.onNode(hasText("Can you pick up my ticket?") and !hasClickAction())
         val listen=button("Nghe một lần")
         val word=button("ticket")
-        assertTrue(top(cue)<top(listen))
-        assertTrue(top(listen)<top(word))
-        assertTrue(top(word)<top(ui.onNodeWithText("Lời theo thời gian")))
+        val header=ui.onNodeWithText("Lời theo thời gian")
+        assertTrue(top(cue)<=top(word))
+        assertTrue(top(word)<top(header))
+        // On a short phone the card fills the list viewport, so bring the header in before
+        // checking that the footer stays below it.
+        header.performScrollTo()
+        assertTrue(top(header)<top(listen))
+        listen.assertIsDisplayed()
         press("Ẩn lời")
         ui.onNodeWithText("ticket").assertDoesNotExist()
         ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()
