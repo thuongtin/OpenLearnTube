@@ -152,7 +152,8 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     LaunchedEffect(words,m.showIpa,m.hidden) { if(m.showIpa && !m.hidden) m.requestIpa(words.map { it.value }) }
     Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=scheme.surfaceContainerLow) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            // Without a cue or badge the position row is empty; skip it so the card keeps one gap.
+            if(cue!=null || showBadge) FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 // FlowRow has no item alignment parameter in Compose 1.7, so each item centers itself.
                 val center=Modifier.align(Alignment.CenterVertically)
                 val index=cue?.let(lines::indexOf) ?: -1
