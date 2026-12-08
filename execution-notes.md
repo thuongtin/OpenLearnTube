@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Bản release ký `2ca6736`:** [Launcher icon, bản ký và diễn tập nâng cấp trên AVD](docs/evidence/release-2ca6736.md). PR #161 chỉ thêm adaptive icon gốc (9 tệp manifest và resource, không có Kotlin hay Gradle). Bản ký `2d7f4cca…` dùng cùng chứng thư `e7539939…` và nâng cấp từ `cee4012` và `f29df8b` vẫn giữ dữ liệu trên AVD. Chủ sở hữu quyết định không gửi F-Droid nên bỏ việc ký lại `--alignment-preserved`. Chưa tag hay Release.
+
 **Chuẩn bị phát hành `f29df8b`:** [Build sạch, bản ký và diễn tập nâng cấp trên AVD](docs/evidence/release-f29df8b.md). Hai build Gradle sạch và build fdroidserver cho cùng APK unsigned từng byte; bản ký cùng chứng thư release `e7539939…` nâng cấp từ `cee4012` giữ dữ liệu trên AVD. Chữ ký cần ký lại với `--alignment-preserved` trước khi bật `Binaries:` của F-Droid. Chưa tag, Release hay gửi duyệt.
 
 **Ứng viên cuối `1feabfe`:** [Build sạch, Field QA và luồng học trên AVD](docs/evidence/candidate-1feabfe.md). Clone sạch đạt 37 unit test (1 bỏ qua) và 74/74 instrumentation trên AVD API 36. Luồng chọn, lặp, tra, lưu, quiz, ôn và Nghe nguồn đạt trên AVD; không cần sửa mã. APK Field QA cùng chứng chỉ với tệp G4 của Pad nhưng chưa cài lên Pad.
