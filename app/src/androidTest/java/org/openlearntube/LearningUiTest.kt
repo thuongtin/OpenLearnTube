@@ -123,8 +123,7 @@ class LearningUiTest {
                     assertEquals(expected,ViewModelProvider(actual)[Desk::class.java].page)
                 }
             }
-            // Today may place the Quiz row below a short screen; scroll like a screen reader would.
-            native.reveal("Quiz từ câu đã lưu")
+            // Today may place the Quiz row below a short screen; click scrolls like a screen reader would.
             native.click("Quiz từ câu đã lưu")
             native.requireTransition("quiz empty",present=listOf("Quiz từ sổ từ","Lưu ít nhất một câu để tạo bài."),
                 enabled="Tìm video", forbidden="Điền từ hoặc cụm")
@@ -164,27 +163,44 @@ class LearningUiTest {
         }
         private fun label(node:AccessibilityNodeInfo,text:String) =
             node.text?.toString()==text || node.contentDescription?.toString()==text
-        private fun await(stage:String,check:(List<AccessibilityNodeInfo>)->Boolean) {
+        private fun await(stage:String,detail:()->String={""},check:(List<AccessibilityNodeInfo>)->Boolean) {
             val deadline=SystemClock.elapsedRealtime()+12_000L
             do {
                 val visible=nodes()
                 if(visible.isNotEmpty() && check(visible))return
                 SystemClock.sleep(50)
             } while(SystemClock.elapsedRealtime()<deadline)
-            error("Timed out at real quiz window stage: $stage")
+            error("Timed out at real quiz window stage: $stage"+detail())
         }
-        /** Scrolls the page forward through accessibility actions until [text] is on screen. */
-        fun reveal(text:String) = await("reveal $text") { nodes ->
-            nodes.any { label(it,text) } || run {
-                nodes.firstOrNull { n -> n.actionList.any { it.id==AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
-                    ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                false
+        /**
+         * Scrolls the page through accessibility actions until [text] is on screen, like a screen
+         * reader would. Each scroll settles before the next read, and the sweep runs forward and then
+         * back once, because a scroll still in flight can carry the row past the viewport.
+         */
+        fun reveal(text:String) {
+            await("window before reveal $text") { true }
+            for(direction in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                for(step in 0 until 8) {
+                    val visible=nodes()
+                    if(visible.any { label(it,text) })return
+                    val scroller=visible.firstOrNull { n -> n.actionList.any { it.id==direction } } ?: break
+                    if(!scroller.performAction(direction))break
+                    SystemClock.sleep(420)
+                }
             }
+            await("reveal $text") { nodes -> nodes.any { label(it,text) } }
         }
-        fun click(text:String) = await("click $text") { nodes ->
+        private fun targets(nodes:List<AccessibilityNodeInfo>,text:String) =
             nodes.asSequence().filter { label(it,text) }.mapNotNull { target ->
                 generateSequence(target){it.parent}.take(7).firstOrNull { it.isClickable && it.isEnabled }
-            }.distinct().singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true
+            }.distinct().toList()
+        /** Reveals [text], then clicks its single enabled clickable ancestor. */
+        fun click(text:String) {
+            reveal(text)
+            await("click $text",detail={
+                val visible=nodes()
+                " (labels=${visible.count { label(it,text) }} targets=${targets(visible,text).size})"
+            }) { nodes -> targets(nodes,text).singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true }
         }
         fun requireTransition(stage:String,present:List<String>,enabled:String?=null,forbidden:String,
             editable:Boolean=false) = await(stage) { nodes ->
