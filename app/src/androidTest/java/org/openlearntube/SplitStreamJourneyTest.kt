@@ -57,7 +57,9 @@ class SplitStreamJourneyTest {
     private fun ready(kind:String,enabled:Boolean=true):SemanticsNodeInteraction{
         val selector=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
         val list=ui.onNode(hasScrollAction())
-        list.performScrollToNode(selector)
+        // The library starts from an empty pack list until Room emits, which can be after a
+        // fresh process opens the tab; scrolling once could search an empty list.
+        waitFor { runCatching { list.performScrollToNode(selector) }.isSuccess }
         val node=ui.onNode(selector)
         waitFor {
             val state=if(enabled)isEnabled() else isNotEnabled()
