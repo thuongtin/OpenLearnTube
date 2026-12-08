@@ -21,6 +21,21 @@ class CardIpaTest {
         assertEquals("ˈɔː.ɡəst",cardIpaFor(august,"  tháng   tám "))
     }
 
+    @Test fun anExactGlossIsNotMergedWithOneThatDiffersOnlyByCase() {
+        // The bundled entries for "streets": the common noun has IPA, the surname plural has none.
+        val streets=listOf(
+            Entry("Tên họ.","","",""),
+            Entry("Số nhiều của Street","","",""),
+            Entry("Số nhiều của street","/stɹiːts/","",""),
+            Entry("Dạng trần thuật hiện tại đơn ở ngôi thứ ba số ít của street","/stɹiːts/","",""),
+        )
+        // Either order: the no-IPA sense first, or last.
+        for(entries in listOf(streets,streets.reversed())) {
+            assertEquals("stɹiːts",cardIpaFor(entries,"Số nhiều của street"))
+            assertNull(cardIpaFor(entries,"Số nhiều của Street"))
+        }
+    }
+
     @Test fun customOrAmbiguousGlossesShowNoPronunciation() {
         assertNull(cardIpaFor(august,"tháng 8 âm lịch"))
         assertNull(cardIpaFor(emptyList(),"vé"))

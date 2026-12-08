@@ -54,19 +54,22 @@ class IpaToggleUiTest {
         assertEquals("ɔ.ˈɡəst",cardIpaFor(entries,adjective))
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
         val dao=StudyDb.get(ui.activity).dao()
-        // One card per saved span, so each sense comes from its own sentence.
-        val saved=listOf("See you in August." to month,"An August company of judges." to adjective)
-        val ids=runBlocking { saved.mapIndexed { i,(sentence,g) ->
-            val lo=sentence.indexOf("August")
-            dao.save(Card(source=Sample.id,title="IPA sample",start=i*1000L,end=i*1000L+1000,sentence=sentence,lo=lo,hi=lo+6,gloss=g,createdDay=today()))
+        // One card per saved span, so each sense comes from its own sentence. The surname plural
+        // "Số nhiều của Street" has no IPA and is saved first; the common noun keeps its own.
+        val saved=listOf(Triple("See you in August.","August",month),Triple("An August company of judges.","August",adjective),
+            Triple("Old streets of Hanoi.","streets","Số nhiều của Street"),Triple("Quiet streets at night.","streets","Số nhiều của street"))
+        val ids=runBlocking { saved.mapIndexed { i,(sentence,word,g) ->
+            val lo=sentence.indexOf(word)
+            dao.save(Card(source=Sample.id,title="IPA sample",start=i*1000L,end=i*1000L+1000,sentence=sentence,lo=lo,hi=lo+word.length,gloss=g,createdDay=today()))
         } }
         try {
             ui.runOnIdle { desk.showIpa=true }
             ui.openTab("Sổ từ")
             val cards=runBlocking { ids.map { checkNotNull(dao.card(it)) } }
-            ui.waitUntil(15000) { ui.runOnIdle { cards.all { desk.cardIpaKey(it) in desk.cardIpa } } }
+            val expected=listOf("ˈɔː.ɡəst","ɔ.ˈɡəst",null,"stɹiːts")
+            ui.waitUntil(15000) { ui.runOnIdle { cards.zip(expected).all { (c,ipa) -> ipa==null || desk.cardIpaKey(c) in desk.cardIpa } } }
             // Each card keeps its own line: the month card never shows the adjective's stress.
-            assertEquals(listOf("ˈɔː.ɡəst","ɔ.ˈɡəst"),ui.runOnIdle { cards.map { desk.cardIpa[desk.cardIpaKey(it)] } })
+            assertEquals(expected,ui.runOnIdle { cards.map { desk.cardIpa[desk.cardIpaKey(it)] } })
             val scroller=ui.onAllNodes(hasScrollToIndexAction()).onFirst()
             for(ipa in listOf("/ˈɔː.ɡəst/","/ɔ.ˈɡəst/")) {
                 scroller.performScrollToNode(hasText(ipa))

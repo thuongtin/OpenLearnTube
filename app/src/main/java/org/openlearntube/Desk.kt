@@ -138,7 +138,8 @@ class Desk internal constructor(
     // A saved card names one meaning, so its pronunciation follows that meaning, not the spelling alone.
     internal val cardIpa=mutableStateMapOf<String,String>()
     private val cardIpaRequested=mutableSetOf<String>()
-    internal fun cardIpaKey(c:Card)=ipaKey(c.word())+"\u0000"+normalizeStudyText(c.gloss)
+    // The exact gloss, so two meanings that differ only by case keep separate results.
+    internal fun cardIpaKey(c:Card)=ipaKey(c.word())+"\u0000"+c.gloss
     internal fun requestCardIpa(cards:List<Card>) {
         val missing=cards.distinctBy(::cardIpaKey).filter { cardIpaRequested.add(cardIpaKey(it)) }
         if(missing.isEmpty())return
