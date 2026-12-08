@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
@@ -39,7 +41,12 @@ class MainActivity:ComponentActivity() {
     }
     override fun onDestroy() { MediaController.releaseFuture(connection); super.onDestroy() }
 }
-@Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { Text(label) } }
+/**
+ * Button text that carries its button's disabled state. Compose exposes the text as its own
+ * accessibility node, which otherwise reports enabled under a disabled button.
+ */
+@Composable fun ButtonLabel(label:String,enabled:Boolean) { Text(label,Modifier.semantics { if(!enabled) disabled() }) }
+@Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { ButtonLabel(label,enabled) } }
 @Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
 @Composable fun App(m:Desk) {
     val focus = LocalFocusManager.current
