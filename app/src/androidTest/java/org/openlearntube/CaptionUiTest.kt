@@ -317,7 +317,10 @@ class CaptionUiTest {
                 val row=hasText("Can you pick up my ticket?") and hasClickAction()
                 // Match the lesson list itself: its transcript header leaves composition while it scrolls.
                 ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
-                ui.onNode(row,false).performClick()
+                // The cue row sits inside a tall lesson item; bring the row itself into view before tapping it.
+                ui.onNode(row,false).performScrollTo().performClick()
+                // On a phone the study card is the list's first item, so it leaves composition while the cue row is in view.
+                ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
                 until{has("ticket")};ui.onNodeWithText("Nghe một lần").assertIsEnabled()
                 for(t in listOf("Ẩn VI","Hiện VI","Bạn có thể lấy vé giúp tôi không?"))ui.onNodeWithText(t).assertDoesNotExist()
             }else{
