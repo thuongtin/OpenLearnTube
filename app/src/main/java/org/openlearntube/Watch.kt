@@ -119,7 +119,9 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     var returnTo by remember { mutableStateOf<Selection?>(null) }
     var openLookup by remember { mutableStateOf<Selection?>(null) }
     LaunchedEffect(s) {
-        if(s!=null) { openLookup=s; return@LaunchedEffect }
+        // Keep the selection the lookup opened with: widening or narrowing the phrase moves its
+        // first index off the chip that the learner tapped.
+        if(s!=null) { if(openLookup==null) openLookup=s; return@LaunchedEffect }
         val closed=openLookup ?: return@LaunchedEffect
         openLookup=null
         returnTo=closed

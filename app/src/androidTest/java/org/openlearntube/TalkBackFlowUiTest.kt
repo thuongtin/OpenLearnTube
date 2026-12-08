@@ -93,6 +93,13 @@ class TalkBackFlowUiTest {
             val narrowed=expectedPhrase()
             awaitAnnouncement(probe,narrowed,from,"Missing '$narrowed' in ${probe.announcements}")
 
+            // Widening before the word moves the phrase start off the chip that opened the lookup.
+            from=probe.announcements.size
+            click("Thêm từ trước")
+            ui.waitUntil(20_000) { lookupSettled() && desk.let { d -> ui.runOnIdle { d.selection!!.term=="really long" } } }
+            val earlier=expectedPhrase()
+            awaitAnnouncement(probe,earlier,from,"Missing '$earlier' in ${probe.announcements}")
+
             // An explicit close is spoken and gives input focus back to the word that opened it.
             from=probe.announcements.size
             click("Đóng bảng tra")
