@@ -48,6 +48,9 @@ object Transcript {
         return out.sortedBy { it.start }
     }
     fun active(lines: List<Line>, time: Long) = lines.lastOrNull { it.start <= time && time < it.end }
+    /** The sentences before and after [time] when no sentence covers it, such as in a gap or after the last line. */
+    fun around(lines: List<Line>, time: Long): Pair<Line?, Line?> =
+        lines.lastOrNull { it.end <= time } to lines.firstOrNull { it.start > time }
     fun translation(en: Line, vi: List<Line>): Line? = vi.maxByOrNull { overlap(it, en) }?.takeIf { overlap(it, en) > 0 }
     private fun overlap(a: Line, b: Line) = minOf(a.end,b.end) - maxOf(a.start,b.start)
 }

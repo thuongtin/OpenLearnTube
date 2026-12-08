@@ -92,10 +92,13 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     }
     val trackedLines=if(m.learning) lines else emptyList()
     var current by remember(pl,trackedLines) { mutableStateOf(Transcript.active(trackedLines,pl.currentPosition)) }
+    // Neighbours of the playhead when no sentence covers it. Equal pairs do not recompose.
+    var around by remember(pl,trackedLines) { mutableStateOf(Transcript.around(trackedLines,pl.currentPosition)) }
     LaunchedEffect(pl,trackedLines) {
         if(trackedLines.isEmpty())return@LaunchedEffect
         while(true) {
             current=pl.activeTranscriptLine(trackedLines)
+            around=Transcript.around(trackedLines,pl.currentPosition)
             delay(100)
         }
     }
@@ -130,12 +133,15 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
     val cue=service?.studied ?: current
     val index=cue?.let(lines::indexOf) ?: -1
+    // Between captions or after the last one, step relative to the playhead instead of the first line.
+    val previous=if(index>=0) lines.getOrNull(index-1) else around.first
+    val next=if(index>=0) lines.getOrNull(index+1) else around.second
     val looping=service?.cuePlayback?.mode==CueMode.LOOP
     val continuous=service?.cuePlayback==null && service?.studied==null
     val actions=StudyActions(
         cue=cue,
-        previous=if(index>0) lines[index-1] else null,
-        next=lines.getOrNull(index+1),
+        previous=previous,
+        next=next,
         looping=looping,
         continuous=continuous,
         speed=speed,
@@ -149,7 +155,9 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
                 else -> service?.listen(target,false)
             }
         },
-        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else cue?.let { service?.stopAfter(it) } },
+        // In a gap, leaving continuous play stops after the next sentence; PlaybackModes disables
+        // the switch when no sentence is left to finish.
+        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else (cue ?: next)?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
     )
     LessonWithLookup(m,s,closeLookup) { width,height ->

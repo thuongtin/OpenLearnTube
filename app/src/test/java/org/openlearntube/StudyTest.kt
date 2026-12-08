@@ -11,6 +11,16 @@ class StudyTest {
         val vi=listOf(Line(800,1100,"a"),Line(1100,2700,"b"))
         assertEquals("b",Transcript.translation(l.first(),vi)?.text);assertNull(Transcript.translation(l.last(),vi))
     }
+    @Test fun neighboursAroundGaps() {
+        val a=Line(1000,2000,"a");val b=Line(3000,4000,"b")
+        val l=listOf(a,b)
+        assertEquals(null to a,Transcript.around(l,0))
+        assertEquals(null to b,Transcript.around(l,1500))
+        assertEquals(a to b,Transcript.around(l,2000))
+        assertEquals(a to b,Transcript.around(l,2500))
+        assertEquals(b to null,Transcript.around(l,4000))
+        assertEquals(null to null,Transcript.around(emptyList(),500))
+    }
     @Test fun rejectsXmlEntities(){assertThrows(IllegalArgumentException::class.java){Transcript.parse("<!DOCTYPE tt><tt/>")}}
     @Test fun remembersAndForgets(){
         val one=Schedule().answer(5);val two=one.answer(5);val three=two.answer(5)

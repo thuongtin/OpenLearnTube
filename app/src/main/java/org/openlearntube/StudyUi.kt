@@ -116,8 +116,11 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
 ) {
     val scheme=MaterialTheme.colorScheme
     Column(
-        modifier.then(if(chosen) Modifier.semantics { selected=true } else Modifier)
-            .buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
+        modifier.semantics {
+            if(chosen) selected=true
+            // buttonSemantics clears the visible IPA line, so say it as the chip's state.
+            if(showIpa && !ipa.isNullOrBlank()) stateDescription="/$ipa/"
+        }.buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
             .heightIn(min=if(showIpa) 56.dp else Dimens.touch).widthIn(min=Dimens.touch)
             .clip(MaterialTheme.shapes.small)
             .background(if(chosen) scheme.primaryContainer else scheme.surfaceContainerHigh)
@@ -323,14 +326,20 @@ internal class StudyActions(
     val go:(Line)->Unit,
     val setContinuous:(Boolean)->Unit,
     val setSpeed:(Float)->Unit,
-)
+) {
+    /** Continuous play can only stop at the end of a sentence, so some sentence must remain. */
+    val canStopContinuous get()=cue!=null || next!=null
+}
 
 internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun SpeedChoice(a:StudyActions,modifier:Modifier=Modifier) {
     val scheme=MaterialTheme.colorScheme
-    Row(modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("Tốc độ",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+    // With large text in a narrow window the choices move under the title instead of shrinking.
+    FlowRow(modifier,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),
+        verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text("Tốc độ",Modifier.align(Alignment.CenterVertically),style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
         Row(Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp,scheme.outline,RoundedCornerShape(20.dp))) {
             studySpeeds.forEachIndexed { i,(value,label) ->
                 key(i) {
@@ -357,7 +366,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
 /** Loop, previous, next and continuous playback, for the footer or for the scrolling page. */
 @Composable internal fun PlaybackModes(a:StudyActions,inline:Boolean) {
     val loop=@Composable { m:Modifier -> StudyToggle("Lặp câu",AppIcons.Repeat,a.looping,a.cue!=null,m,a.loop) }
-    val continuous=@Composable { m:Modifier -> StudyToggle("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,true,m,a.setContinuous) }
+    val continuous=@Composable { m:Modifier -> StudyToggle("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,!a.continuous || a.canStopContinuous,m,a.setContinuous) }
     val previous=@Composable { m:Modifier -> StudyIconAction("Câu trước",AppIcons.SkipPrevious,a.previous!=null,m) { a.previous?.let(a.go) } }
     val next=@Composable { m:Modifier -> StudyIconAction("Câu sau",AppIcons.SkipNext,a.next!=null,m) { a.next?.let(a.go) } }
     if(inline) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
