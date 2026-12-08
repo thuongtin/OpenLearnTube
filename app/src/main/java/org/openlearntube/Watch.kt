@@ -5,12 +5,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,7 +27,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.openlearntube.ui.AppIcons
@@ -62,7 +58,6 @@ private fun Player.bufferingMediaId():String? =
 internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     withContext(Dispatchers.Main.immediate) { Transcript.active(lines,currentPosition) }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
     val pl=service?.engine
@@ -134,19 +129,6 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     val studying=m.learning && v.pendingCaptions.isEmpty() && lines.isNotEmpty()
     val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
     val cue=service?.studied ?: current
-    // Turning study mode on brings the sentence into view once, also on a short phone where the
-    // card controls fill the list. Later cue changes leave the learner's scroll position alone.
-    val sentenceView=remember { BringIntoViewRequester() }
-    val showsSentence by rememberUpdatedState(cue!=null && !m.hidden)
-    var sentenceShown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(studying) {
-        if(!studying) { sentenceShown=false; return@LaunchedEffect }
-        if(sentenceShown)return@LaunchedEffect
-        snapshotFlow { showsSentence }.first { it }
-        withFrameNanos {}
-        sentenceView.bringIntoView()
-        sentenceShown=true
-    }
     val index=cue?.let(lines::indexOf) ?: -1
     val looping=service?.cuePlayback?.mode==CueMode.LOOP
     val continuous=service?.cuePlayback==null && service?.studied==null
@@ -185,8 +167,7 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
             }
         }
         val card=@Composable {
-            StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning,
-                sentence=Modifier.bringIntoViewRequester(sentenceView))
+            StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning)
             if(compact) PlaybackModes(actions,inline=true)
         }
         val lesson=@Composable { modifier:Modifier,withCard:Boolean ->

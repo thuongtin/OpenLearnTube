@@ -17,7 +17,9 @@ class CueDisplayUiTest {
         ui.runOnIdle { player.pause();player.seekTo(0) }
         button("Bật chế độ Học").performScrollTo().performClick()
         ui.waitUntil(10000) { hasWord("learn") }
-        button("learn").assertIsDisplayed()
+        // The redesigned study card puts its position row and display toggles above the
+        // sentence, so a short phone may need to scroll to the word chips.
+        button("learn").performScrollTo().assertIsDisplayed()
         ui.runOnIdle { player.play() }
         ui.waitUntil(10000) {
             hasWord("ticket") && ui.onAllNodesWithText("Bạn có thể lấy vé giúp tôi không?").fetchSemanticsNodes().isNotEmpty()
