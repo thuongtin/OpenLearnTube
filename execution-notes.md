@@ -1,5 +1,7 @@
 # OpenLearnTube: quyết định nghiệm thu PRD 2.0
 
+**Bản release ký `d00a8cd` và ma trận nghiệm thu:** [Build, chữ ký và diễn tập nâng cấp](docs/evidence/release-d00a8cd.md); [ma trận G1-G6](docs/ACCEPTANCE.md#ma-trận-nghiệm-thu-tại-d00a8cd). PR #163 và #164 sửa trợ năng theo [phiên Pad](docs/evidence/pad-gates-1feabfe-e2b8f35.md) và [phiên TalkBack trên Pad](docs/evidence/g5-pad-talkback-e2b8f35.md); 78/78 instrumentation trên AVD API 36 và API 24. Bản ký `2edbf8a0…` cùng chứng thư `e7539939…`, nâng cấp từ `e2b8f35` giữ dữ liệu trên AVD. G1, G3, G4 (trừ hết dung lượng) và phần lớn G5 đạt trên Pad; TalkBack trên Pad không đạt ở `e2b8f35` và bản sửa chưa kiểm lại trên Pad; G2 trên máy thật và nghiên cứu 5 người chưa đo. Phát hành dừng ở PR đã merge cộng APK: không tag, GitHub Release hay F-Droid.
+
 **Bản release ký `2ca6736`:** [Launcher icon, bản ký và diễn tập nâng cấp trên AVD](docs/evidence/release-2ca6736.md). PR #161 chỉ thêm adaptive icon gốc (9 tệp manifest và resource, không có Kotlin hay Gradle). Bản ký `2d7f4cca…` dùng cùng chứng thư `e7539939…` và nâng cấp từ `cee4012` và `f29df8b` vẫn giữ dữ liệu trên AVD. Chủ sở hữu quyết định không gửi F-Droid nên bỏ việc ký lại `--alignment-preserved`. Chưa tag hay Release.
 
 **Chuẩn bị phát hành `f29df8b`:** [Build sạch, bản ký và diễn tập nâng cấp trên AVD](docs/evidence/release-f29df8b.md). Hai build Gradle sạch và build fdroidserver cho cùng APK unsigned từng byte; bản ký cùng chứng thư release `e7539939…` nâng cấp từ `cee4012` giữ dữ liệu trên AVD. Chữ ký cần ký lại với `--alignment-preserved` trước khi bật `Binaries:` của F-Droid. Chưa tag, Release hay gửi duyệt.
@@ -26,7 +28,7 @@
 
 **F1, chia sẻ kèm nhiều liên kết:** Bản cũ lấy URL đầu tiên rồi bỏ qua video hợp lệ nằm sau. Parser nay chọn video YouTube hợp lệ đầu tiên, giữ nguyên dạng liên kết và tên miền được chấp nhận; không mở liên kết xen lẫn. Test parser tái hiện lỗi trước sửa và đạt sau sửa. Trên AVD API 36 không có mạng, 3/3 ca Android Share đạt: hai ca liên kết không hợp lệ giữ nguyên hành vi; ca nhiều URL mở đúng gói audio địa phương và bắt đầu phát. Đây là kiểm đường nhận Share và gói fixture, không phải lượt phát YouTube live hoặc kiểm Pad.
 
-**Trạng thái phát hành:** Chưa đủ bằng chứng trên máy thật cho phiên YouTube dài cùng khóa màn hình (G1), p95 UI và sai lệch âm thanh (G2), tải đủ hai gói rồi học offline (G4), luồng học bằng TalkBack và mất/lấy lại Android audio focus (G5). G6 hai ngày kỹ thuật đã đo riêng. Nghiên cứu chưa có kết quả; dùng cùng 5 người đồng thuận, ít nhất 4 người đạt cả lưu trong 180 giây và tìm lại đúng câu ở buổi sau. Xem [bảng phân theo môi trường](docs/ACCEPTANCE.md#trạng-thái-nghiệm-thu-theo-prd-20) và [phiếu](docs/FIELD-TEST.md).
+**Trạng thái phát hành (lịch sử, trước ngày 08/12/2026):** Chưa đủ bằng chứng trên máy thật cho phiên YouTube dài cùng khóa màn hình (G1), p95 UI và sai lệch âm thanh (G2), tải đủ hai gói rồi học offline (G4), luồng học bằng TalkBack và mất/lấy lại Android audio focus (G5). G6 hai ngày kỹ thuật đã đo riêng. G1, G4 và audio focus sau đó đã đo trên Pad; trạng thái hiện tại ở [ma trận `d00a8cd`](docs/ACCEPTANCE.md#ma-trận-nghiệm-thu-tại-d00a8cd). Nghiên cứu chưa có kết quả; dùng cùng 5 người đồng thuận, ít nhất 4 người đạt cả lưu trong 180 giây và tìm lại đúng câu ở buổi sau. Xem [bảng phân theo môi trường](docs/ACCEPTANCE.md#trạng-thái-nghiệm-thu-theo-prd-20) và [phiếu](docs/FIELD-TEST.md).
 
 **Bàn giao alpha `60e70f7`:** [APK CI, checksum, build sạch và F-Droid unsigned](docs/evidence/handoff-60e70f7.md). PR #133 đã merge sau CI 14/14 và Devin. Một Android Share kèm URL khác trước link YouTube trên đúng APK CI mở ID cố định, MediaSession tiến tới 88.376 ms, Room tới 91.073 ms và có AudioTrack của app. Probe không xác minh được khung hình; không tính là G1 trên Pad. Các phép học ngoại tuyến, p95 và nghiên cứu tiếp tục tách theo từng bề mặt.
 
@@ -225,6 +227,8 @@ Nguồn sự thật: [PRD](docs/PRD-OpenLearnTube.md), [tổng hợp gốc](docs
 **G2 sau sửa đồng hồ cue:** [Đầu ra số khi Room bận](docs/evidence/g2-cue-output-room-a9c9467.md) trên build cục bộ từ cây mã `a9c9467`. One-shot và vòng đủ ở 0,75×/1,25× có cận lần lượt 127,75/243,75 ms, so với ngưỡng 250 ms. Đo đúng UID trên AVD, không thay âm thanh ở loa hoặc p95 trên máy tham chiếu.
 
 [Đối chứng Baseline Profile đóng gói](docs/evidence/g2-prewarm-exact-apk.md#kết-quả-baseline-profile-đóng-gói): hai cặp AVD đo ứng viên chậm hơn, giữ ngoài app. Không thay trạng thái G2 trên Pad.
+
+Bảng quyết định dưới đây là lịch sử; trạng thái hiện tại ở [ma trận `d00a8cd`](docs/ACCEPTANCE.md#ma-trận-nghiệm-thu-tại-d00a8cd).
 
 | Gate | Quyết định | Bằng chứng hoặc phép tiếp theo |
 |---|---|---|
