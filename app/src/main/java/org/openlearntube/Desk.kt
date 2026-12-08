@@ -135,6 +135,22 @@ class Desk internal constructor(
             }
         }
     }
+    // A saved card names one meaning, so its pronunciation follows that meaning, not the spelling alone.
+    internal val cardIpa=mutableStateMapOf<String,String>()
+    private val cardIpaRequested=mutableSetOf<String>()
+    internal fun cardIpaKey(c:Card)=ipaKey(c.word())+"\u0000"+normalizeStudyText(c.gloss)
+    internal fun requestCardIpa(cards:List<Card>) {
+        val missing=cards.distinctBy(::cardIpaKey).filter { cardIpaRequested.add(cardIpaKey(it)) }
+        if(missing.isEmpty())return
+        viewModelScope.launch {
+            for((word,group) in missing.groupBy { ipaKey(it.word()) }) {
+                val entries=try { lookupSource(dictionary,word) }
+                    catch(e:CancellationException) { group.forEach { cardIpaRequested.remove(cardIpaKey(it)) }; throw e }
+                    catch(_:Exception) { emptyList() }
+                for(c in group) cardIpaFor(entries,c.gloss)?.let { cardIpa[cardIpaKey(c)]=it }
+            }
+        }
+    }
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set

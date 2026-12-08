@@ -111,3 +111,15 @@ internal fun clozePrompt(sentence:String,lo:Int,hi:Int):String {
         append(sentence,from,sentence.length)
     }
 }
+
+/**
+ * The pronunciation of a saved card: the IPA of the dictionary senses whose gloss is the saved one.
+ * A custom gloss falls back to the whole entry list. Null unless exactly one IPA remains, so a
+ * word like "august" never shows the adjective's stress next to the month meaning.
+ */
+internal fun cardIpaFor(entries:List<Entry>,gloss:String):String? {
+    fun meaning(text:String)=normalizeStudyText(text).removeSuffix(".")
+    val saved=meaning(gloss)
+    val senses=entries.filter { meaning(it.gloss)==saved }.ifEmpty { entries }
+    return senses.map { it.ipa.trim().trim('/','[',']').trim() }.distinct().singleOrNull()?.takeIf { it.isNotBlank() }
+}

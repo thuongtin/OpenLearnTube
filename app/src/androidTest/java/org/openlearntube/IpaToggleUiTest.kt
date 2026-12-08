@@ -6,6 +6,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,5 +43,38 @@ class IpaToggleUiTest {
         button("Hiện IPA").assertDoesNotExist()
         press("Hiện lời")
         button("Hiện IPA").assertExists()
+    }
+
+    /** Devin #169: the notebook showed the adjective's stress next to August's month meaning. */
+    @Test fun savedCardsShowThePronunciationOfTheirOwnMeaning() {
+        val month="Tháng tám."
+        val adjective="Uy nghi, oai nghiêm, oai vệ, oai phong."
+        val entries=Dictionary(ui.activity).lookup("August")
+        assertEquals("ˈɔː.ɡəst",cardIpaFor(entries,month))
+        assertEquals("ɔ.ˈɡəst",cardIpaFor(entries,adjective))
+        val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
+        val dao=StudyDb.get(ui.activity).dao()
+        // One card per saved span, so each sense comes from its own sentence.
+        val saved=listOf("See you in August." to month,"An August company of judges." to adjective)
+        val ids=runBlocking { saved.mapIndexed { i,(sentence,g) ->
+            val lo=sentence.indexOf("August")
+            dao.save(Card(source=Sample.id,title="IPA sample",start=i*1000L,end=i*1000L+1000,sentence=sentence,lo=lo,hi=lo+6,gloss=g,createdDay=today()))
+        } }
+        try {
+            ui.runOnIdle { desk.showIpa=true }
+            ui.openTab("Sổ từ")
+            val cards=runBlocking { ids.map { checkNotNull(dao.card(it)) } }
+            ui.waitUntil(15000) { ui.runOnIdle { cards.all { desk.cardIpaKey(it) in desk.cardIpa } } }
+            // Each card keeps its own line: the month card never shows the adjective's stress.
+            assertEquals(listOf("ˈɔː.ɡəst","ɔ.ˈɡəst"),ui.runOnIdle { cards.map { desk.cardIpa[desk.cardIpaKey(it)] } })
+            val scroller=ui.onAllNodes(hasScrollToIndexAction()).onFirst()
+            for(ipa in listOf("/ˈɔː.ɡəst/","/ɔ.ˈɡəst/")) {
+                scroller.performScrollToNode(hasText(ipa))
+                ui.onNodeWithText(ipa).assertExists()
+            }
+        } finally {
+            ui.runOnIdle { desk.showIpa=false }
+            runBlocking { ids.forEach { dao.delete(it) } }
+        }
     }
 }

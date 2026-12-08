@@ -359,7 +359,7 @@ internal fun packSize(bytes:Long):String {
     SectionCard(modifier) {
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(c.word(),style=StudyType.termCard)
-            if(m.showIpa) m.wordIpa[m.ipaKey(c.word())]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
             Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
         }
         Text(highlighted(c),style=StudyType.sourceCard)
@@ -395,7 +395,7 @@ internal fun packSize(bytes:Long):String {
             card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
         }
     }
-    LaunchedEffect(shownCards,m.showIpa) { if(m.showIpa) m.requestIpa(shownCards.map { it.word() }) }
+    LaunchedEffect(shownCards,m.showIpa) { if(m.showIpa) m.requestCardIpa(shownCards) }
     val pad=pagePadding()
     val width=LocalWidthClass.current
     fun delete(c:Card) {
@@ -471,7 +471,7 @@ internal fun packSize(bytes:Long):String {
             return@Column
         }
         var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
-        LaunchedEffect(c.id,flip,m.showIpa) { if(flip && m.showIpa) m.requestIpa(listOf(c.word())) }
+        LaunchedEffect(c.id,c.gloss,flip,m.showIpa) { if(flip && m.showIpa) m.requestCardIpa(listOf(c)) }
         Text("Thẻ ${reviewed+1} / ${reviewed+due.size}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         SectionCard(padding=24.dp) {
@@ -487,7 +487,7 @@ internal fun packSize(bytes:Long):String {
             SectionCard(mod,padding=24.dp) {
                 Eyebrow("Đáp án")
                 Text(c.word(),style=StudyType.term)
-                if(m.showIpa) m.wordIpa[m.ipaKey(c.word())]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
                 Text(c.gloss,style=MaterialTheme.typography.titleMedium)
             }
         }
