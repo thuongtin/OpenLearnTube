@@ -215,8 +215,9 @@ class VoiceLookupUiTest {
                 until("framework voice request"){busy()}
                 button(pendingVoice,forward,enabled=false)
                 click("Đóng bảng tra");until("lookup dismissed"){!present("Đóng bảng tra")}
-                // Caption visibility follows the word strip in study mode.
-                click("Ẩn lời",forward);until("caption control changed"){present("Hiện lời")}
+                // Caption visibility follows the word strip in study mode. The study card puts
+                // its display controls above the sentence, so search back from the word chips.
+                click("Ẩn lời",backward);until("caption control changed"){present("Hiện lời")}
                 assertTrue("UI must respond before the engine returns its catalog",busy())
                 Log.i("OLT-F3","mode=dismiss controlWhileCatalogPending=true")
             } finally {shell("run-as lab.openlearn.voice rm -f files/initializing")}

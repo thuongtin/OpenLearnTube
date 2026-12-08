@@ -146,6 +146,7 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     returnTo:Selection?,
     returning:(Boolean)->Modifier,
     modifier:Modifier=Modifier,
+    sentence:Modifier=Modifier,
 ) {
     val scheme=MaterialTheme.colorScheme
     val words=remember(cue) { cue?.let { tokens.findAll(it.text).toList() }.orEmpty() }
@@ -180,7 +181,7 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
                 else -> {
                     val s=m.selection
                     // The sentence node keeps the whole cue readable; each word is its own button.
-                    FlowRow(Modifier.semantics { text=AnnotatedString(cue.text) },
+                    FlowRow(sentence.semantics { text=AnnotatedString(cue.text) },
                         horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         val center=Modifier.align(Alignment.CenterVertically)
                         val lead=cue.text.substring(0,words.firstOrNull()?.range?.first ?: cue.text.length).trim()
