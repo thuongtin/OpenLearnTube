@@ -163,6 +163,15 @@ class Playback:MediaSessionService() {
     }
     fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
     fun continuous() { cuePlayback=null;studied=null }
+    // Turning the loop off lets the current sentence finish once instead of jumping away.
+    internal fun stopLoop() {
+        val active=cuePlayback ?:return
+        if(active.mode==CueMode.LOOP) cuePlayback=active.copy(mode=CueMode.ONCE)
+    }
+    // Leaving continuous playback pauses at the end of the sentence that is playing.
+    internal fun stopAfter(line:Line) {
+        if(cuePlayback==null) configureSegment(CuePlayback(line,CueMode.ONCE))
+    }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
     override fun onDestroy() { running.value=null; activeSource.value=null; scope.cancel(); session.release(); engine.release(); super.onDestroy() }
 }

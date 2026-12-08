@@ -106,6 +106,23 @@ class Desk internal constructor(
         }
     }
     var showVi by mutableStateOf(true)
+    // IPA under each word is off by default and comes only from the bundled dictionary.
+    var showIpa by mutableStateOf(false)
+    internal val wordIpa=mutableStateMapOf<String,String>()
+    private val ipaRequested=mutableSetOf<String>()
+    internal fun ipaKey(word:String)=word.lowercase(java.util.Locale.ROOT)
+    internal fun requestIpa(words:List<String>) {
+        val missing=words.map(::ipaKey).distinct().filter { ipaRequested.add(it) }
+        if(missing.isEmpty())return
+        viewModelScope.launch {
+            for(word in missing) {
+                val ipa=try { lookupSource(dictionary,word).firstOrNull { it.ipa.isNotBlank() }?.ipa }
+                    catch(e:CancellationException) { ipaRequested.remove(word); throw e }
+                    catch(_:Exception) { null }
+                ipa?.trim()?.trim('/','[',']')?.takeIf { it.isNotBlank() }?.let { wordIpa[word]=it }
+            }
+        }
+    }
     var hidden by mutableStateOf(false)
     var selection by mutableStateOf<Selection?>(null)
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set

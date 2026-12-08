@@ -1,0 +1,408 @@
+package org.openlearntube
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.openlearntube.ui.AppIcons
+import org.openlearntube.ui.Dimens
+import org.openlearntube.ui.StudyType
+
+/** Text sizes above this scale move secondary study controls out of the fixed footer. */
+internal const val LARGE_TEXT_SCALE=1.5f
+
+internal fun clock(ms:Long)="%d:%02d".format(ms/60000,ms/1000%60)
+
+/** True when large text or a short window leaves the footer room for only its main control. */
+@Composable internal fun compactStudyControls(height:androidx.compose.ui.unit.Dp,expanded:Boolean):Boolean =
+    LocalDensity.current.fontScale>=LARGE_TEXT_SCALE || (!expanded && height<560.dp)
+
+/** An inline status message. The design shows messages in place, never as a snackbar. */
+@Composable internal fun InlineBanner(text:String,icon:ImageVector=AppIcons.ErrorOutline,error:Boolean=false,modifier:Modifier=Modifier) {
+    val scheme=MaterialTheme.colorScheme
+    Surface(
+        modifier.fillMaxWidth(),
+        shape=MaterialTheme.shapes.medium,
+        color=if(error) scheme.errorContainer else scheme.secondaryContainer,
+        contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer,
+    ) {
+        Row(Modifier.padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(icon,null,Modifier.size(20.dp))
+            Text(text,style=MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Filled, tonal or outlined button with the PR #164 single-node semantics. */
+internal enum class Emphasis { Filled, Tonal, Outlined, Text }
+
+@Composable internal fun StudyButton(
+    label:String,
+    icon:ImageVector?=null,
+    emphasis:Emphasis=Emphasis.Outlined,
+    enabled:Boolean=true,
+    modifier:Modifier=Modifier,
+    onClick:()->Unit,
+) {
+    val scheme=MaterialTheme.colorScheme
+    val (fill,content)=when(emphasis) {
+        Emphasis.Filled -> scheme.primary to scheme.onPrimary
+        Emphasis.Tonal -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        Emphasis.Outlined, Emphasis.Text -> Color.Transparent to scheme.primary
+    }
+    val shown=if(enabled) content else scheme.onSurface.copy(alpha=.38f)
+    val shape=RoundedCornerShape(20.dp)
+    Row(
+        modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
+            .clip(shape)
+            .background(if(enabled || fill==Color.Transparent) fill else scheme.onSurface.copy(alpha=.12f))
+            .then(if(emphasis==Emphasis.Outlined) Modifier.border(1.dp,
+                if(enabled) scheme.outline else scheme.onSurface.copy(alpha=.12f),shape) else Modifier)
+            .clickable(enabled=enabled,onClick=onClick)
+            .padding(horizontal=if(emphasis==Emphasis.Text) 12.dp else 16.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),
+    ) {
+        if(icon!=null) Icon(icon,null,Modifier.size(18.dp),tint=shown)
+        Text(label,style=MaterialTheme.typography.labelLarge,color=shown)
+    }
+}
+
+/** The badge that names the caption track, for example "EN · thủ công". */
+@Composable internal fun TrackBadge(auto:Boolean,modifier:Modifier=Modifier) {
+    Surface(modifier,shape=MaterialTheme.shapes.extraSmall,color=MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Text(if(auto)"EN · tự sinh" else "EN · thủ công",Modifier.padding(horizontal=8.dp,vertical=2.dp),
+            style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A word in the studied sentence. Tapping it opens the lookup for that word. */
+@Composable internal fun WordChip(
+    word:String,
+    ipa:String?,
+    showIpa:Boolean,
+    chosen:Boolean,
+    large:Boolean,
+    modifier:Modifier=Modifier,
+    onClick:()->Unit,
+) {
+    val scheme=MaterialTheme.colorScheme
+    Column(
+        modifier.then(if(chosen) Modifier.semantics { selected=true } else Modifier)
+            .buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=if(showIpa) 56.dp else Dimens.touch).widthIn(min=Dimens.touch)
+            .clip(MaterialTheme.shapes.small)
+            .background(if(chosen) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .clickable(onClick=onClick)
+            .padding(horizontal=6.dp,vertical=4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.Center,
+    ) {
+        Text(word,style=if(large) StudyType.sentenceLarge else StudyType.sentence,
+            color=if(chosen) scheme.onPrimaryContainer else scheme.onSurface)
+        // Keep the slot while a dictionary read is pending so the row does not jump.
+        if(showIpa) Text(ipa?.let { "/$it/" } ?: " ",
+            style=if(large) StudyType.ipaWordLarge else StudyType.ipaWord,color=scheme.onSurfaceVariant)
+    }
+}
+
+/** The studied sentence with its words, translation and text toggles. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun StudyCard(
+    m:Desk,
+    v:Video,
+    cue:Line?,
+    lines:List<Line>,
+    showBadge:Boolean,
+    large:Boolean,
+    returnTo:Selection?,
+    returning:(Boolean)->Modifier,
+    modifier:Modifier=Modifier,
+) {
+    val scheme=MaterialTheme.colorScheme
+    val words=remember(cue) { cue?.let { tokens.findAll(it.text).toList() }.orEmpty() }
+    LaunchedEffect(words,m.showIpa,m.hidden) { if(m.showIpa && !m.hidden) m.requestIpa(words.map { it.value }) }
+    Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=scheme.surfaceContainerLow) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                // FlowRow has no item alignment parameter in Compose 1.7, so each item centers itself.
+                val center=Modifier.align(Alignment.CenterVertically)
+                val index=cue?.let(lines::indexOf) ?: -1
+                if(index>=0) Text("Câu ${index+1} / ${lines.size}",center,style=MaterialTheme.typography.labelLarge,color=scheme.primary)
+                if(cue!=null) Text("${clock(cue.start)} - ${clock(cue.end)}",center,style=MaterialTheme.typography.labelMedium,
+                    color=scheme.onSurfaceVariant)
+                if(showBadge) TrackBadge(v.en?.auto==true,center)
+            }
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                if(!m.hidden) StudyButton(if(m.showIpa)"Ẩn IPA" else "Hiện IPA",AppIcons.Style,Emphasis.Text) { m.showIpa=!m.showIpa }
+                if(!m.hidden && v.vi!=null) StudyButton(if(m.showVi)"Ẩn VI" else "Hiện VI",
+                    if(m.showVi) AppIcons.VisibilityOff else AppIcons.Visibility,Emphasis.Text) { m.showVi=!m.showVi }
+                StudyButton(if(m.hidden)"Hiện lời" else "Ẩn lời",
+                    if(m.hidden) AppIcons.Visibility else AppIcons.VisibilityOff,Emphasis.Text) { m.hidden=!m.hidden }
+            }
+            when {
+                m.hidden -> Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Icon(AppIcons.VisibilityOff,null,Modifier.size(20.dp),tint=scheme.onSurfaceVariant)
+                    Text("Lời đang ẩn để luyện nghe. Bấm Hiện lời khi muốn đọc.",style=MaterialTheme.typography.bodyMedium,
+                        color=scheme.onSurfaceVariant)
+                }
+                cue==null -> Text("Chọn một dòng lời bên dưới để học câu đó.",style=MaterialTheme.typography.bodyMedium,
+                    color=scheme.onSurfaceVariant)
+                else -> {
+                    val s=m.selection
+                    // The sentence node keeps the whole cue readable; each word is its own button.
+                    FlowRow(Modifier.semantics { text=AnnotatedString(cue.text) },
+                        horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        val center=Modifier.align(Alignment.CenterVertically)
+                        val lead=cue.text.substring(0,words.firstOrNull()?.range?.first ?: cue.text.length).trim()
+                        if(lead.isNotEmpty()) Punctuation(lead,large,center)
+                        words.forEachIndexed { i,word ->
+                            key(i) {
+                                val chosen=s!=null && s.cue==cue && i in s.first..s.last
+                                val target=returnTo!=null && returnTo.cue==cue && returnTo.first==i
+                                WordChip(word.value,m.wordIpa[m.ipaKey(word.value)],m.showIpa,chosen,large,center.then(returning(target))) { m.pick(cue,i) }
+                                val end=words.getOrNull(i+1)?.range?.first ?: cue.text.length
+                                val tail=cue.text.substring(word.range.last+1,end).trim()
+                                if(tail.isNotEmpty()) Punctuation(tail,large,center)
+                            }
+                        }
+                    }
+                    if(m.showVi) Transcript.translation(cue,v.vi?.lines.orEmpty())?.let {
+                        Text(it.text,style=if(large) StudyType.translationLarge else StudyType.translation,color=scheme.onSurfaceVariant)
+                    }
+                    Text("Chạm từ để tra hoặc mở rộng thành cụm",style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Punctuation(text:String,large:Boolean,modifier:Modifier=Modifier) {
+    // The sentence node already reads the punctuation; do not add a separate stop for it.
+    Text(text,modifier.clearAndSetSemantics { },style=if(large) StudyType.sentenceLarge else StudyType.sentence)
+}
+
+/** The transcript heading with the caption track badge. */
+@Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Lời theo thời gian",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
+        TrackBadge(auto)
+    }
+}
+
+/** One caption line. Tapping it plays from that line, or plays it once with a screen reader. */
+@Composable internal fun TranscriptRow(
+    line:Line,
+    number:Int,
+    active:Boolean,
+    action:String,
+    onClick:()->Unit,
+) {
+    val scheme=MaterialTheme.colorScheme
+    val time=clock(line.start)
+    val stamp=if(active) "$time · Câu hiện tại" else time
+    val stacked=LocalDensity.current.fontScale>=LARGE_TEXT_SCALE
+    // Clear before the clickable so its merged role does not add an unlabelled child.
+    // Android's node text takes only the first entry of a Text list, so the sentence is
+    // the text and its time is the state that TalkBack reads after it.
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            role=Role.Button
+            text=AnnotatedString(line.text)
+            stateDescription=stamp
+            onClick(action) { onClick(); true }
+        }.clickable(onClick=onClick)
+            .background(if(active) scheme.primaryContainer.copy(alpha=.55f) else Color.Transparent)
+            .heightIn(min=56.dp)
+            .height(IntrinsicSize.Min),
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(if(active) scheme.primary else Color.Transparent))
+        val meta=@Composable {
+            Text("$number",style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
+            Text(time,style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
+        }
+        val body=@Composable {
+            if(active) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Icon(AppIcons.GraphicEq,null,Modifier.size(14.dp),tint=scheme.primary)
+                Text("Đang phát",style=MaterialTheme.typography.labelSmall,color=scheme.primary)
+            }
+            Text(line.text,style=if(active) StudyType.lyricActive else StudyType.lyric,
+                color=if(active) scheme.onPrimaryContainer else scheme.onSurface)
+        }
+        if(stacked) Column(Modifier.weight(1f).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { meta() }
+            body()
+        } else Row(Modifier.weight(1f).padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.widthIn(min=40.dp)) { meta() }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) { body() }
+        }
+    }
+}
+
+/** A labelled two-state control such as Lặp câu or Liên tục. */
+@Composable internal fun StudyToggle(label:String,icon:ImageVector,on:Boolean,enabled:Boolean=true,modifier:Modifier=Modifier,onChange:(Boolean)->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    val toggle={ onChange(!on) }
+    Column(
+        modifier.semantics { toggleableState=ToggleableState(on) }
+            .buttonSemantics(label,enabled,remember { ButtonFocus() },role=Role.Switch,onClick=toggle)
+            .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(enabled=enabled,onClick=toggle)
+            .padding(horizontal=4.dp,vertical=4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+    ) {
+        val tint=when { !enabled -> scheme.onSurface.copy(alpha=.38f); on -> scheme.onSecondaryContainer; else -> scheme.onSurfaceVariant }
+        Box(Modifier.size(width=48.dp,height=32.dp).clip(CircleShape)
+            .background(if(on) scheme.secondaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
+            Icon(icon,null,Modifier.size(22.dp),tint=tint)
+        }
+        Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
+            color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
+    }
+}
+
+/** An icon control with a caption under it, such as Câu trước. */
+@Composable private fun StudyIconAction(label:String,icon:ImageVector,enabled:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Column(
+        modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(enabled=enabled,onClick=onClick)
+            .padding(horizontal=4.dp,vertical=4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+    ) {
+        val tint=if(enabled) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha=.38f)
+        Box(Modifier.size(width=48.dp,height=32.dp),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(24.dp),tint=tint) }
+        Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
+            color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
+    }
+}
+
+/** What the study controls act on. Every call goes to the running player service. */
+internal class StudyActions(
+    val cue:Line?,
+    val previous:Line?,
+    val next:Line?,
+    val looping:Boolean,
+    val continuous:Boolean,
+    val speed:Float,
+    val listen:()->Unit,
+    val loop:(Boolean)->Unit,
+    val go:(Line)->Unit,
+    val setContinuous:(Boolean)->Unit,
+    val setSpeed:(Float)->Unit,
+)
+
+internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×")
+
+@Composable internal fun SpeedChoice(a:StudyActions,modifier:Modifier=Modifier) {
+    val scheme=MaterialTheme.colorScheme
+    Row(modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Tốc độ",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        Row(Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp,scheme.outline,RoundedCornerShape(20.dp))) {
+            studySpeeds.forEachIndexed { i,(value,label) ->
+                key(i) {
+                    val on=kotlin.math.abs(a.speed-value)<.01f
+                    val choose={ a.setSpeed(value) }
+                    Box(
+                        Modifier.semantics { selected=on }
+                            .buttonSemantics(label,true,remember { ButtonFocus() },role=Role.RadioButton,onClick=choose)
+                            .heightIn(min=Dimens.touch).widthIn(min=56.dp)
+                            .background(if(on) scheme.secondaryContainer else Color.Transparent)
+                            .clickable(onClick=choose)
+                            .padding(horizontal=10.dp),
+                        contentAlignment=Alignment.Center,
+                    ) {
+                        Text(label,style=MaterialTheme.typography.labelLarge,
+                            color=if(on) scheme.onSecondaryContainer else scheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Loop, previous, next and continuous playback, for the footer or for the scrolling page. */
+@Composable internal fun PlaybackModes(a:StudyActions,inline:Boolean) {
+    val loop=@Composable { m:Modifier -> StudyToggle("Lặp câu",AppIcons.Repeat,a.looping,a.cue!=null,m,a.loop) }
+    val continuous=@Composable { m:Modifier -> StudyToggle("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,true,m,a.setContinuous) }
+    val previous=@Composable { m:Modifier -> StudyIconAction("Câu trước",AppIcons.SkipPrevious,a.previous!=null,m) { a.previous?.let(a.go) } }
+    val next=@Composable { m:Modifier -> StudyIconAction("Câu sau",AppIcons.SkipNext,a.next!=null,m) { a.next?.let(a.go) } }
+    if(inline) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Chế độ phát",Modifier.semantics { heading() },style=MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+            loop(Modifier.weight(1f));previous(Modifier.weight(1f));next(Modifier.weight(1f));continuous(Modifier.weight(1f))
+        }
+        SpeedChoice(a)
+    } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+        loop(Modifier.weight(1f))
+        previous(Modifier.weight(1f))
+        ListenOnce(a,round=true,modifier=Modifier.weight(1.2f))
+        next(Modifier.weight(1f))
+        continuous(Modifier.weight(1f))
+    }
+}
+
+/** Plays the current sentence once. It stays "Nghe một lần" while audio plays, so a repeat tap restarts it. */
+@Composable internal fun ListenOnce(a:StudyActions,round:Boolean,modifier:Modifier=Modifier) {
+    val scheme=MaterialTheme.colorScheme
+    val enabled=a.cue!=null
+    if(round) Column(
+        modifier.buttonSemantics("Nghe một lần",enabled,remember { ButtonFocus() },onClick=a.listen)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(enabled=enabled,onClick=a.listen)
+            .padding(4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(Dimens.playButton).clip(CircleShape)
+            .background(if(enabled) scheme.primary else scheme.onSurface.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
+            Icon(AppIcons.Headphones,null,Modifier.size(26.dp),tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
+        }
+        Text("Nghe một lần",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+    } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),a.listen)
+}
+
+/** The fixed study footer. With large text only the main control stays here. */
+@Composable internal fun StudyControls(a:StudyActions,compact:Boolean,modifier:Modifier=Modifier) {
+    Surface(modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            if(compact) ListenOnce(a,round=false)
+            else {
+                SpeedChoice(a,Modifier.align(Alignment.CenterHorizontally))
+                PlaybackModes(a,inline=false)
+            }
+        }
+    }
+}
