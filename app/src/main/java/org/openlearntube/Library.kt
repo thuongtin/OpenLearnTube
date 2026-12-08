@@ -33,11 +33,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -522,12 +521,15 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
 }
 
 
-/** The result of the last check, announced politely and drawn with a mark. */
+/**
+ * The result of the last check, drawn with a mark. The check itself speaks the verdict, so a
+ * second identical verdict is heard too and a restored page does not replay it.
+ */
 @Composable private fun QuizResult(result:String) {
     if(result.isEmpty()) return
     val ok=result=="Đúng!"
     val color=if(ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    Row(Modifier.semantics { liveRegion=LiveRegionMode.Polite },verticalAlignment=Alignment.CenterVertically,
+    Row(verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Icon(if(ok) Icons.Outlined.Check else AppIcons.ErrorOutline,null,tint=color)
         Text(result,style=MaterialTheme.typography.titleSmall,color=color)
@@ -571,7 +573,8 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                 var result by rememberSaveable {mutableStateOf("")}
                 var reveal by rememberSaveable {mutableStateOf(false)}
                 var picked by rememberSaveable {mutableStateOf<String?>(null)}
-                fun check(ok:Boolean){result=if(ok)"Đúng!" else "Chưa đúng. Hãy thử lại."}
+                val view=LocalView.current
+                fun check(ok:Boolean){result=if(ok)"Đúng!" else "Chưa đúng. Hãy thử lại.";view.announce(result)}
                 if(meaning) {
                     SectionCard(padding=24.dp) {
                         Eyebrow("Câu đã lưu")
