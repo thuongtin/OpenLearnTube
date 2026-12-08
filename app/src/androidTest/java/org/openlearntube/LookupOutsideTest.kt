@@ -21,7 +21,8 @@ class LookupOutsideTest {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("outsideLookup")=="1")
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish") && android.os.Build.VERSION.SDK_INT>=30)
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        ui.onNodeWithText("Học thử bài mẫu cục bộ").performClick()
+        // The voice lookup modes run first and save a card, so Today shows its review row above the sample.
+        ui.onNodeWithText("Học thử bài mẫu cục bộ").performScrollTo().performClick()
         ui.waitUntil(15000) {ui.runOnIdle {desk.video?.id==Sample.id && Playback.running.value?.engine!=null}}
         ui.runOnIdle {
             // A lesson status banner leaves a genuine dimmed area wider than window touch slop.
