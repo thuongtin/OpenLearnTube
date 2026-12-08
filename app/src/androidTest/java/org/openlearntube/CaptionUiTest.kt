@@ -315,7 +315,8 @@ class CaptionUiTest {
             if(k=="auto"){
                 until{has("EN · tự sinh")};ui.onNodeWithText("EN · thủ công").assertDoesNotExist()
                 val row=hasText("Can you pick up my ticket?") and hasClickAction()
-                ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
+                // Match the lesson list itself: its transcript header leaves composition while it scrolls.
+                ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
                 ui.onNode(row,false).performClick()
                 until{has("ticket")};ui.onNodeWithText("Nghe một lần").assertIsEnabled()
                 for(t in listOf("Ẩn VI","Hiện VI","Bạn có thể lấy vé giúp tôi không?"))ui.onNodeWithText(t).assertDoesNotExist()

@@ -75,7 +75,8 @@ class PlayerFailureUiTest {
         until{present("Gói đã tải và kiểm tra đủ thành phần.")}
         click("Bật chế độ Học")
         val row=hasText("Can you pick up my ticket?") and hasClickAction()
-        ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian"))).performScrollToNode(row)
+        // Match the lesson list itself: its transcript header leaves composition while it scrolls.
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
         ui.onNode(row).performClick();until{present("ticket")};click("ticket");until{present("Vé.")};ui.onNodeWithText("Lưu từ và câu").assertIsDisplayed().performClick()
         until{runBlocking{dao.cards().first().size==1}}
         val c=runBlocking{dao.cards().first().single()};val schedule=runBlocking{dao.schedule(c.id)}

@@ -82,6 +82,8 @@ class PartialTransferUiTest {
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    // Today keeps the open lesson in a mini player under the scrolling page, so it needs no scroll.
+    private fun backToPlayer()=ui.onNode(hasText("Về trình phát") and hasClickAction()).assertIsDisplayed().performClick()
     // Toggling study mode recomposes the lesson list. Matching it before exactly one list
     // exists sends fetchOneOrThrow into its error path, which prints the semantics tree off
     // the UI thread and crashes with a SnapshotStateObserver error that hides the miss.
@@ -345,7 +347,7 @@ class PartialTransferUiTest {
             assertTrue("Library must allow cancellation of the existing download",libraryCanCancel)
             ui.onNodeWithText(attribution).assertIsDisplayed()
             ui.onNodeWithText("Đang tải: 8 KiB",substring=true).assertIsDisplayed()
-            nav("Hôm nay");click("Về trình phát")
+            nav("Hôm nay");backToPlayer()
             ui.runOnIdle {
                 // Change only current playback to a different bundled fixture without captions.
                 val other=Sample.read(ctx).copy(id="g4_other_01",title="Different lesson",en=null,vi=null)
@@ -388,7 +390,7 @@ class PartialTransferUiTest {
             assertTrue("server did not observe client disconnect",ex.done.await(3,TimeUnit.SECONDS))
             s.healthy();assertTrue(ex.peerClosed);libraryOnlyVideo()
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
-            nav("Hôm nay");click("Về trình phát");attach(s)
+            nav("Hôm nay");backToPlayer();attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
             val retry=hasText("Tải chỉ âm thanh") and hasClickAction()
             // Watch may have retained the deep transcript scroll position.
@@ -458,7 +460,7 @@ class PartialTransferUiTest {
                 log("preflight capacity=${root.totalSpace} baselineFree=$free available=${root.usableSpace} needGreaterThan=${s.media.size+1048576} ready=video stage=0 snapshotEqual=true")
             }
             assertEquals(free,root.usableSpace)
-            nav("Hôm nay");click("Về trình phát")
+            nav("Hôm nay");backToPlayer()
             attach(s);val ex=startPartial(s,PartialTlsOrigin.Mode.HOLD_THEN_FULL)
             val atPrefix=root.usableSpace
             withReserve(0){ r->

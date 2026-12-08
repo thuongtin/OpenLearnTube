@@ -127,7 +127,8 @@ class ReleaseJourneyTest {
             } }
             if (present("Bật chế độ Học")) click("Bật chế độ Học")
             // A transcript-row tap is a real seek; the word button pauses for lookup.
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Lời theo thời gian")))
+            // Match the lesson list itself: its transcript header leaves composition while it scrolls.
+            ui.onNode(hasScrollToIndexAction())
                 .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
             ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()
             waitFor { present("ticket") && present("Bạn có thể lấy vé giúp tôi không?") }
