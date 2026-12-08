@@ -16,7 +16,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -41,12 +43,15 @@ class MainActivity:ComponentActivity() {
     }
     override fun onDestroy() { MediaController.releaseFuture(connection); super.onDestroy() }
 }
-/**
- * Button text that carries its button's disabled state. Compose exposes the text as its own
- * accessibility node, which otherwise reports enabled under a disabled button.
- */
-@Composable fun ButtonLabel(label:String,enabled:Boolean) { Text(label,Modifier.semantics { if(!enabled) disabled() }) }
-@Composable fun Action(label:String,enabled:Boolean=true,click:()->Unit) { OutlinedButton(onClick=click,enabled=enabled) { ButtonLabel(label,enabled) } }
+@Composable fun Action(
+    label:String,
+    enabled:Boolean=true,
+    modifier:Modifier=Modifier,
+    click:()->Unit,
+) {
+    val focus=remember { ButtonFocus() }
+    OutlinedButton(onClick=click,enabled=enabled,modifier=modifier.buttonSemantics(label,enabled,focus,onClick=click)) { Text(label) }
+}
 @Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
 @Composable fun App(m:Desk) {
     val focus = LocalFocusManager.current
@@ -63,16 +68,24 @@ class MainActivity:ComponentActivity() {
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
     val due by remember(day){m.dao.due(day)}.collectAsState(emptyList())
     val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
+    val view=LocalView.current
+    // Speak each new status, including a repeat of the same text such as a second save.
+    // A recreated activity does not repeat the banner it already showed.
+    val shownSerial=remember { m.messageSerial }
+    LaunchedEffect(m.messageSerial) { if(m.messageSerial!=shownSerial) view.announce(m.message) }
     BackHandler(m.page!="home" || m.selection!=null) { if(m.selection!=null)m.closeLookup() else m.back() }
     MaterialTheme(colors=lightColors(primary=Color(0xff205a53),secondary=Color(0xff80551e))) {
         Surface(modifier=Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                     listOf("home" to "Hôm nay","search" to "Tìm","library" to "Thư viện").forEach { (p,text) ->
-                        TextButton(onClick={
+                        val open={
                             if(m.page=="search" && p!="search") finishSearchInput()
                             m.closeLookup(); m.message="";m.navigate(p)
-                        }) { Text(text) }
+                        }
+                        // Screen readers announce which destination is shown.
+                        TextButton(onClick=open,modifier=Modifier.semantics { selected=m.page==p }
+                            .buttonSemantics(text,true,remember { ButtonFocus() },Role.Tab,open)) { Text(text) }
                     }
                 }
                 if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -81,8 +94,12 @@ class MainActivity:ComponentActivity() {
                     Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
                 }
                 if(m.message.isNotBlank()) Row(Modifier.padding(horizontal=12.dp)) {
-                    Text(m.message,Modifier.weight(1f)); m.retry?.let { TextButton(onClick=it) {Text("Thử lại")} }
-                    TextButton(onClick={m.message=""}){Text("Đóng")}
+                    Text(m.message,Modifier.weight(1f))
+                    m.retry?.let { retry ->
+                        TextButton(onClick=retry,modifier=Modifier.buttonSemantics("Thử lại",true,remember { ButtonFocus() },onClick=retry)) {Text("Thử lại")}
+                    }
+                    val dismiss={m.message=""}
+                    TextButton(onClick=dismiss,modifier=Modifier.buttonSemantics("Đóng",true,remember { ButtonFocus() },onClick=dismiss)){Text("Đóng")}
                 }
                 androidx.compose.runtime.saveable.rememberSaveableStateHolder().SaveableStateProvider(m.page) { when(m.page) {
                     "watch" -> Watch(m)

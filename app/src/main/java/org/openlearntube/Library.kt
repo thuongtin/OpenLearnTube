@@ -160,10 +160,12 @@ internal class PackChecks(
             val status=when(valid){true->"Sẵn sàng học offline";false->"Gói hỏng hoặc thiếu file";null->"Đang kiểm tra…"}
             Text(status)
             Actions {
-                OutlinedButton(onClick={m.open(p.source,p=p)},enabled=valid==true,
+                val openPack={m.open(p.source,p=p)}
+                OutlinedButton(onClick=openPack,enabled=valid==true,
                     // Give screen readers the reason next to the disabled action.
                     modifier=Modifier.testTag("offline-pack-open-${p.kind}-${p.source}")
-                        .semantics { if(valid!=true) stateDescription=status }){ButtonLabel("Học gói",valid==true)}
+                        .semantics { if(valid!=true) stateDescription=status }
+                        .buttonSemantics("Học gói",valid==true,remember { ButtonFocus() },onClick=openPack)){Text("Học gói")}
                 Action("Xóa gói"){confirm="Xóa gói, giữ nguyên sổ từ?" to {m.work {m.downloads.remove(p)};Unit}}
             }
         }
