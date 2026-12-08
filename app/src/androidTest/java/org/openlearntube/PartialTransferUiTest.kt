@@ -490,7 +490,7 @@ class PartialTransferUiTest {
             assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
             assertEquals(1,s.requests.get())
             nav("Thư viện")
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đã mở"))).performScrollToNode(hasText("Gói đã tải"))
+            ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(hasText("Gói đã tải"))
             until{ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size==2}
             log("coldRetry bodyBytes=${audio.length()} free=${root.usableSpace} shaMatch=true ready=audio,video stage=0 snapshotEqual=true")
         }

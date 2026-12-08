@@ -337,7 +337,7 @@ class CaptionUiTest {
         for(k in listOf("auto","vi","none")){
             ui.openTab("Thư viện");val mark=hasText("F2: $k") and hasClickAction()
             // History uses a distinct title suffixed with the time. Only match the bookmark entry.
-            ui.onNode(hasScrollAction() and hasAnyDescendant(hasText("Bài đánh dấu"))).performScrollToNode(mark)
+            ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(mark)
             ui.onNode(mark).performClick();until{has("Bỏ đánh dấu bài")};advance(k)
             assertEquals(ids[k],ui.runOnIdle{Playback.activeSource.value?.id})
             Log.i("OLT-F2","$k openedFromPersistedBookmark=true")

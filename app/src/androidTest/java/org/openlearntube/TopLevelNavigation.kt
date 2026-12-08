@@ -10,6 +10,12 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 
+/**
+ * Test tag of the Thư viện list. A text inside the list is not a stable handle: it leaves the
+ * tree once a lazy scroll moves its row out of view.
+ */
+internal const val LIBRARY_LIST = "library-list"
+
 /** Label of the back button on pages pushed above the four destinations. */
 internal const val BACK = "Quay lại"
 

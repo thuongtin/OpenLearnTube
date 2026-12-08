@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -114,6 +116,23 @@ internal class PackChecks(
     }
 }
 
+/**
+ * Keeps a list that rests at its end on its last rows when the viewport gets shorter, for
+ * example when a status message appears above the page. Without this the rows the learner
+ * just acted on slide below the navigation bar.
+ */
+@Composable internal fun Modifier.keepEndInView(state:LazyListState):Modifier {
+    val scope=rememberCoroutineScope()
+    val anchor=remember(state) { object { var atEnd=false; var height=0 } }
+    // The flag still holds the previous frame when the new size arrives.
+    LaunchedEffect(state) { snapshotFlow { state.canScrollBackward && !state.canScrollForward }.collect { anchor.atEnd=it } }
+    return onSizeChanged { size ->
+        val shrink=anchor.height-size.height
+        anchor.height=size.height
+        if(shrink>0 && anchor.atEnd) scope.launch { state.scrollBy(shrink.toFloat()) }
+    }
+}
+
 @Composable fun Library(m:Desk,packs:List<OfflinePack>,history:List<Lesson>) {
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     var confirm by remember {mutableStateOf<Pair<String,()->Unit>?>(null)}
@@ -137,7 +156,7 @@ internal class PackChecks(
     LaunchedEffect(m,checks) {
         m.rejectedPackReads.collect { if(it in packs) checks.invalidate(it) }
     }
-    LazyColumn(state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    LazyColumn(Modifier.testTag("library-list").keepEndInView(list),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         item {Heading("Thư viện");Text("Bài đã mở");Action("Xóa lịch sử",history.isNotEmpty()){confirm="Xóa lịch sử xem, giữ lại thẻ và bài tải?" to {m.work {m.dao.clearHistory()};Unit}} }
         items(history,key={"h"+it.id}){Action("${it.title} · ${it.position/1000}s"){m.open(it.id)}}
         item { Heading("Bài đánh dấu") };items(marks,key={"b"+it.id}) {Action(it.title){m.open(it.id)}}
