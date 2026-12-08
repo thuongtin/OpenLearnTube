@@ -28,7 +28,11 @@ class StudyLayoutOrderTest {
         val header=ui.onNodeWithText("Lời theo thời gian")
         assertTrue(top(cue)<=top(word))
         assertTrue(top(word)<top(header))
+        // On a short phone the card fills the list viewport, so bring the header in before
+        // checking that the footer stays below it.
+        header.performScrollTo()
         assertTrue(top(header)<top(listen))
+        listen.assertIsDisplayed()
         press("Ẩn lời")
         ui.onNodeWithText("ticket").assertDoesNotExist()
         ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()

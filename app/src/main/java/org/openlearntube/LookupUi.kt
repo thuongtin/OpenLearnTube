@@ -45,7 +45,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 /**
  * The lesson with the word lookup as a sheet over it. On a phone the sheet rises from the
  * bottom and leaves the top of the lesson visible; on a wide window it sits at the end side
- * next to the sentence. Large text or a short window gives the sheet the full lesson height.
+ * next to the sentence. Large text, a short window or an open keyboard gives the sheet the full
+ * lesson height.
  */
 @Composable internal fun LessonWithLookup(m:Desk,s:Selection?,close:()->Unit,content:@Composable ColumnScope.(Dp,Dp)->Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -65,9 +66,16 @@ import kotlin.coroutines.EmptyCoroutineContext
             Dialog(onDismissRequest=close,properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
                 val window=(LocalView.current.parent as? DialogWindowProvider)?.window
                 SideEffect { window?.setGravity(Gravity.BOTTOM) }
+                // The bottom-anchored window stays under the keyboard and the sheet pads the keyboard
+                // away, so the sheet grows by the keyboard height to keep its room above it. While
+                // typing it takes the whole lesson height, which leaves room to edit with the save
+                // actions still pinned.
+                val density=LocalDensity.current
+                val ime=with(density) { WindowInsets.ime.getBottom(density).toDp() }
+                val sheetMax=if(ime>0.dp) lessonHeight+ime else sheetHeight
                 Box(Modifier.fillMaxWidth(),contentAlignment=if(expanded) Alignment.BottomEnd else Alignment.BottomCenter) {
                     Surface(
-                        Modifier.width(sheetWidth).heightIn(max=sheetHeight).fillMaxHeight().semantics { paneTitle="Bảng tra từ" },
+                        Modifier.width(sheetWidth).heightIn(max=sheetMax).fillMaxHeight().semantics { paneTitle="Bảng tra từ" },
                         shape=RoundedCornerShape(topStart=28.dp,topEnd=if(expanded) 0.dp else 28.dp),
                         color=MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
