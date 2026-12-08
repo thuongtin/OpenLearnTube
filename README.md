@@ -56,11 +56,11 @@ shasum -a 256 app/build/outputs/apk/debug/app-debug.apk
 shasum -a 256 app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-Gradle không chứa cấu hình ký release, không có khóa hay mật khẩu trong repo. Để có bản cài được, ký APK unsigned bằng keystore **của bạn** (APK từ AGP đã zipalign; không ký v4):
+Gradle không chứa cấu hình ký release, không có khóa hay mật khẩu trong repo. Để có bản cài được, ký APK unsigned bằng keystore **của bạn** (APK từ AGP đã zipalign; `--alignment-preserved` giữ nguyên căn lề để chữ ký chép được sang bản build lại của F-Droid; không ký v4):
 
 ```sh
 apksigner sign --ks /path/to/your.keystore --ks-key-alias YOUR_ALIAS \
-  --v4-signing-enabled false --out OpenLearnTube-signed.apk \
+  --alignment-preserved --v4-signing-enabled false --out OpenLearnTube-signed.apk \
   app/build/outputs/apk/release/app-release-unsigned.apk
 apksigner verify --print-certs OpenLearnTube-signed.apk
 ```
