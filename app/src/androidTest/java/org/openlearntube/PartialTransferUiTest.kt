@@ -82,6 +82,13 @@ class PartialTransferUiTest {
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    // Toggling study mode recomposes the lesson list. Matching it before exactly one list
+    // exists sends fetchOneOrThrow into its error path, which prints the semantics tree off
+    // the UI thread and crashes with a SnapshotStateObserver error that hides the miss.
+    private fun lessonList():SemanticsNodeInteraction {
+        until{ui.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().size==1}
+        return ui.onNode(hasScrollToIndexAction())
+    }
     // The bounded preflight tap uses real uptime on the real activity window.
     private fun pressInRealWindow(node: SemanticsNodeInteraction) {
         node.assertIsDisplayed().assertIsEnabled()
@@ -143,7 +150,8 @@ class PartialTransferUiTest {
         assertTrue(rows().isEmpty());assertTrue(runBlocking{db.cards().first().isEmpty()})
         localSample();click("Tải video có tiếng");until{rows().size==1}
         click("Bật chế độ Học")
-        val watch=ui.onNode(hasScrollToIndexAction())
+        until{present("Tắt chế độ Học")}
+        val watch=lessonList()
         val cue=hasText("Can you pick up my ticket?") and hasClickAction()
         watch.performScrollToNode(cue)
         ui.onNode(cue).assertIsDisplayed().performClick()
