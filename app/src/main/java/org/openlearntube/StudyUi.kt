@@ -71,13 +71,15 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     modifier:Modifier=Modifier,
     /** What screen readers hear when it says more than the visible label, such as the lesson to resume. */
     semantic:String=label,
+    /** Draws a deleting action in the error colours. */
+    danger:Boolean=false,
     onClick:()->Unit,
 ) {
     val scheme=MaterialTheme.colorScheme
     val (fill,content)=when(emphasis) {
-        Emphasis.Filled -> scheme.primary to scheme.onPrimary
-        Emphasis.Tonal -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        Emphasis.Outlined, Emphasis.Text -> Color.Transparent to scheme.primary
+        Emphasis.Filled -> if(danger) scheme.error to scheme.onError else scheme.primary to scheme.onPrimary
+        Emphasis.Tonal -> if(danger) scheme.errorContainer to scheme.onErrorContainer else scheme.secondaryContainer to scheme.onSecondaryContainer
+        Emphasis.Outlined, Emphasis.Text -> Color.Transparent to if(danger) scheme.error else scheme.primary
     }
     val shown=if(enabled) content else scheme.onSurface.copy(alpha=.38f)
     val shape=RoundedCornerShape(20.dp)

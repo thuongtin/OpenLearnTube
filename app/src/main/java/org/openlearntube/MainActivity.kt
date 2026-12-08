@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,7 +76,6 @@ class MainActivity:ComponentActivity() {
     val focus=remember { ButtonFocus() }
     OutlinedButton(onClick=click,enabled=enabled,modifier=modifier.buttonSemantics(label,enabled,focus,onClick=click)) { Text(label) }
 }
-@Composable fun Heading(text:String) { Text(text,style=MaterialTheme.typography.h5,modifier=Modifier.padding(vertical=8.dp)) }
 /** A top-level destination shown in the navigation bar or rail. */
 private class Destination(val page:String,val label:String,val icon:ImageVector)
 private val destinations=listOf(
@@ -167,10 +167,14 @@ private fun contentMax(page:String)=when(page) {
                     }
                 }
                 m.resumeAsk?.let { request ->
-                    AlertDialog(onDismissRequest={m.dismissResume(request)},title={Text("Mở nguồn trực tuyến?")},
-                        text={Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.")},
-                        confirmButton={Action("Mở YouTube"){m.confirmResume(request)}},
-                        dismissButton={Action("Ở lại"){m.dismissResume(request)}})
+                    AppDialog("Mở nguồn trực tuyến?",{m.dismissResume(request)},actions={
+                        StudyButton("Ở lại",emphasis=Emphasis.Text) { m.dismissResume(request) }
+                        StudyButton("Mở YouTube",emphasis=Emphasis.Filled) { m.confirmResume(request) }
+                    }) {
+                        Text("Chưa có gói ngoại tuyến cho câu này. Khi tiếp tục, ứng dụng sẽ kết nối YouTube.",
+                            style=androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -211,16 +215,32 @@ private fun contentMax(page:String)=when(page) {
 @Composable private fun navSemantics(m:Desk,d:Destination,open:()->Unit)=
     Modifier.semantics { selected=m.page==d.page }.buttonSemantics(d.label,true,remember { ButtonFocus() },Role.Tab,onClick=open)
 
-/** Shared status rows and the current page, with a back button on pushed pages. */
+/** The title, and an optional subtitle, of a pushed page; the watch page shows its own identity. */
+private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
+    "review" -> "Ôn theo ngữ cảnh" to null
+    "quiz" -> "Quiz từ sổ từ" to "Không đổi lịch ôn"
+    "licenses" -> "Quyền riêng tư và giấy phép" to null
+    "restore" -> "Khôi phục dữ liệu học" to null
+    else -> null
+}
+
+/** Shared status rows and the current page, with a back button and title on pushed pages. */
 @Composable private fun PageArea(
     m:Desk,modifier:Modifier,width:WidthClass,topLevel:Boolean,goBack:()->Unit,
     history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,
     pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.touch).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar).padding(start=4.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=goBack,modifier=Modifier.buttonSemantics("Quay lại",true,remember { ButtonFocus() },onClick=goBack)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
+            }
+            pageTitle(m.page)?.let { (title,subtitle) ->
+                Column(Modifier.weight(1f).padding(start=4.dp)) {
+                    Text(title,Modifier.semantics { heading() },style=androidx.compose.material3.MaterialTheme.typography.titleLarge)
+                    if(subtitle!=null) Text(subtitle,style=androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if(m.busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -248,7 +268,7 @@ private fun contentMax(page:String)=when(page) {
     "watch" -> Watch(m)
     "library" -> Library(m,packs,history)
     "vocab" -> Vocab(m,cards.orEmpty())
-    "review" -> Review(m,due.orEmpty(),cards.orEmpty())
+    "review" -> Review(m,due.orEmpty(),cards.orEmpty(),reviewed)
     "quiz" -> Quiz(m,cards.orEmpty())
     "licenses" -> Notices()
     "restore" -> RestorePage(m)

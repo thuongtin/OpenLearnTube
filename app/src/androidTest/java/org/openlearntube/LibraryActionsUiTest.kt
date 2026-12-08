@@ -349,7 +349,7 @@ class LibraryActionsUiTest {
     }
     @Test fun coldFinal(){
         val s=resume("allDeleted");library()
-        val history = hasText("Fixture history after clear · 2s")
+        val history = hasText("Fixture history after clear") and hasText("Dừng ở 0:02")
         locate(history)
         ui.onNode(history).assertIsDisplayed()
 

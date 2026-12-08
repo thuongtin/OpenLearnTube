@@ -147,7 +147,7 @@ class PackViewportUiTest {
                 val ready = "Sẵn sàng học offline"
                 val broken = "Gói hỏng hoặc thiếu file"
                 val window = LibraryWindow(ctx.packageName, title)
-                val top = "G4 history ${historyCount - 1} · 0s"
+                val top = "G4 history ${historyCount - 1}"
                 await("Library tab") { window.tab() != null }
                 assertTrue(checkNotNull(window.tab()).performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 await("latest fixture history") { window.has(top) }
