@@ -3,6 +3,7 @@ package org.openlearntube
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,14 +44,17 @@ class ChannelsUiTest {
     @Before fun before()=forget()
     @After fun after()=forget()
 
-    private fun show(width:Dp=400.dp,height:Dp=800.dp,fontScale:Float?=null) {
+    /** A null size fills the real window, so "displayed" means visible on the device screen. */
+    private fun show(width:Dp?=400.dp,height:Dp?=800.dp,fontScale:Float?=null) {
         ui.runOnUiThread {
             desk=Desk(ui.activity.application as Application,channelSource=source,hasNetwork={ true }) { _,_->emptyList() }
         }
         ui.setContent {
             val base=LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density,fontScale ?: base.fontScale)) {
-                Box(Modifier.wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(width,height)) { App(desk) }
+                val frame=if(width==null || height==null) Modifier.fillMaxSize()
+                    else Modifier.wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(width,height)
+                Box(frame) { App(desk) }
             }
         }
         ui.onNode(hasText("Kênh") and tab).performClick()
@@ -60,6 +64,10 @@ class ChannelsUiTest {
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
     private fun present(m:SemanticsMatcher)=ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(m:SemanticsMatcher)=ui.waitUntil(15_000) { present(m) }
+    /** Waits until a lazy list can bring the node on screen; items below the fold are not composed yet. */
+    private fun scrollTo(m:SemanticsMatcher)=ui.waitUntil(15_000) {
+        runCatching { ui.onNode(hasScrollToIndexAction()).performScrollToNode(m) }.isSuccess
+    }
 
     private fun followFixture() {
         button("Thêm kênh").performClick()
@@ -136,20 +144,19 @@ class ChannelsUiTest {
     }
 
     @Test fun doubleFontKeepsEveryActionReachable() {
-        show(width=400.dp,height=800.dp,fontScale=2f)
+        show(width=null,height=null,fontScale=2f)
         followFixture()
         // Large text drops the placeholder image and wraps the title instead of clipping the row.
         val first=hasText("Phrasal verbs at work") and hasClickAction()
-        waitFor(first)
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(first)
+        scrollTo(first)
         ui.onNode(first).assertIsDisplayed()
         ui.runOnIdle { desk.back() }
         for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp")) {
-            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label) and hasClickAction())
+            scrollTo(hasText(label) and hasClickAction())
             button(label).assertIsDisplayed().assertIsEnabled()
         }
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(channelsTab)
+        scrollTo(channelsTab)
         ui.onNode(channelsTab).assertIsDisplayed().performClick()
         waitFor(hasText("Fixture English") and hasClickAction())
         assertEquals(ChannelProblem.NONE,runBlocking { desk.channels.dao.channel(a)?.problem })
