@@ -567,6 +567,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
             }
             return@Column
         }
+        Text(quizProgress(i,cards.size),style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
         key(c.id,i) {
             // Null while the bundled dictionary vets the distractors; a restored or carried-over meaning page waits for it.
             // Ordered per question, so the answer does not sit in the same place every time the card comes up.
