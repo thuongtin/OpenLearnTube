@@ -536,6 +536,8 @@ internal fun packSize(bytes:Long):String {
     // Declared before the keyed scroll state: placed after it, the first frame of the next card read the
     // initial value on a loaded device and flashed the fill-in exercise.
     var meaningMode by rememberSaveable {mutableStateOf(false)}
+    // Fixed for the sitting, so crossing midnight does not reorder the choices on screen.
+    val day=rememberSaveable { today() }
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
     val scroll=key(c?.id,i){rememberKeptScrollState()}
@@ -552,7 +554,8 @@ internal fun packSize(bytes:Long):String {
         }
         key(c.id,i) {
             // Null while the bundled dictionary vets the distractors; a restored or carried-over meaning page waits for it.
-            val choices by produceState<List<String>?>(null,c,cards) { value=m.quizChoices(c,cards) }
+            // Ordered per question, so the answer does not sit in the same place every time the card comes up.
+            val choices by produceState<List<String>?>(null,c,cards) { value=QuizOrder.arrange(m.quizChoices(c,cards),c.id,day,i) }
             val meaning=meaningMode && !choices.isNullOrEmpty()
             if(!choices.isNullOrEmpty()) {
                 val focus=LocalFocusManager.current
@@ -586,9 +589,12 @@ internal fun packSize(bytes:Long):String {
                         // Approved by Ethan: the meaning hint stays on, as in the design.
                         if(c.gloss.isNotBlank()) Text("Nghĩa: ${c.gloss}",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
                     }
-                    OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
-                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),
-                        keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                    // The keyboard's suggestion strip would otherwise offer the missing word.
+                    NoSuggestions {
+                        OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
+                            keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,imeAction=ImeAction.Done),
+                            keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                    }
                     StudyButton("Kiểm tra",emphasis=Emphasis.Filled) { check(clozeAnswerMatches(typed,c.word())) }
                 }
                 QuizResult(result)
