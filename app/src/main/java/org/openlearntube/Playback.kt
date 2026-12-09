@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteException
 import androidx.annotation.OptIn
@@ -50,6 +51,8 @@ class Playback:MediaSessionService() {
     internal val quizSample get()=cuePlayback?.takeIf { it.mode==CueMode.QUIZ }?.line
     private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
+    // The media notification's own Media3 labels follow the app language, like the in-app player.
+    override fun attachBaseContext(base:Context)=super.attachBaseContext(base.withAppLanguage())
     override fun onCreate() {
         super.onCreate()
         engine=ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true).build()
