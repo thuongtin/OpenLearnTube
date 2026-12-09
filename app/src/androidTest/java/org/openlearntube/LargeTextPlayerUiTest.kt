@@ -2,6 +2,11 @@ package org.openlearntube
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,12 +36,22 @@ class LargeTextPlayerUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
 
+    /**
+     * Lays the app out in a [width] x [height] dp frame with [scale] text, inside the screen's safe area,
+     * which leaves the frame no system bars of its own, so the test screen's bars do not change it. The
+     * CI emulators are 320 x 640 dp, smaller than the Pad, so the frame draws its dp with fewer pixels
+     * until it fits. Its layout in dp stays the Pad's, bounds read back in the frame's dp, and all of it
+     * is on screen, so "displayed" holds.
+     */
     private fun show(width:Dp,height:Dp,scale:Float):Desk {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
         ui.runOnUiThread { ui.activity.setContent {
-            val base=LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density,scale)) {
-                Box(Modifier.wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(width,height)) { App(desk) }
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                val base=LocalDensity.current.density
+                val fit=base*minOf(1f,maxWidth/width,maxHeight/height)
+                CompositionLocalProvider(LocalDensity provides Density(fit,scale)) {
+                    Box(Modifier.wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(width,height)) { App(desk) }
+                }
             }
         } }
         return desk
