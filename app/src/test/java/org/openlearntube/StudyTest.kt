@@ -41,35 +41,6 @@ class StudyTest {
         assertEquals(23,Duration.between(a,a.plusDays(1)).toHours())
         assertEquals(1,a.plusDays(1).toLocalDate().toEpochDay()-a.toLocalDate().toEpochDay())
     }
-    @Test fun unambiguousOnly(){
-        fun c(w:String,g:String)=Card(source="s",title="t",start=0,end=1,sentence=w,lo=0,hi=w.length,gloss=g,createdDay=0)
-        val a=c("train","tàu hỏa");val b=c("train","xe lửa");val missing=c("pick up","")
-        assertTrue(quizChoices(a,listOf(a,b,missing)).isEmpty())
-        assertTrue(quizChoices(missing,listOf(a,b)).isEmpty())
-        assertEquals(setOf("tàu hỏa","vé","nước"),quizChoices(a,listOf(a,b,c("ticket","vé"),c("water","nước"))).toSet())
-    }
-    @Test fun bundledGlossPunctuationStillAllowsDisjointMeaningChoices() {
-        fun card(w:String,g:String)=Card(source="s",title="t",start=0,end=1,sentence=w,lo=0,hi=w.length,gloss=g,createdDay=0)
-        val target=card("ticket","Vé.")
-        val train=card("train","Xe lửa.")
-        val trainAlternate=card("train","Tàu hỏa.")
-        val water=card("water","Nước.")
-        val cat=card("cat","Con mèo.")
-        val confused=card("apple","Quả táo, quả táo tây. [từ thế kỷ IX]")
-        assertEquals(setOf(target.gloss,train.gloss,water.gloss),
-            quizChoices(target,listOf(target,train,trainAlternate,water)).toSet())
-        assertTrue(quizChoices(target,listOf(target,train,trainAlternate)).isEmpty())
-        assertEquals(setOf(train.gloss,water.gloss,cat.gloss),
-            quizChoices(train,listOf(train,water,cat)).toSet())
-        for(gloss in listOf("", "vé hoặc nước.", "vé/lượt.", "vé..", "vé (nghĩa khác).")) {
-            val unverified=target.copy(gloss=gloss)
-            assertTrue(quizChoices(unverified,listOf(unverified,train,water)).isEmpty())
-        }
-        assertTrue(quizChoices(confused,listOf(confused,train,water)).isEmpty())
-        val decomposed=target.copy(gloss="  Ve\u0301.  ")
-        assertEquals(setOf(decomposed.gloss,train.gloss,water.gloss),
-            quizChoices(decomposed,listOf(decomposed,train,water)).toSet())
-    }
     @Test fun canonicalIds(){
         assertEquals("jNQXAC9IVRw",YoutubeSource.id("Watch: https://youtu.be/jNQXAC9IVRw?t=1"))
         assertNull(YoutubeSource.id("https://example.org/watch?v=jNQXAC9IVRw"))

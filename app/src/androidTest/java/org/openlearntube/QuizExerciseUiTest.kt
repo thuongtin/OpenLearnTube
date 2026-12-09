@@ -17,6 +17,8 @@ class QuizExerciseUiTest {
     private val owned = mutableListOf<Long>()
     private val input = hasText("Điền từ hoặc cụm") and hasSetTextAction()
     private fun showing(label: String) = ui.onAllNodesWithText(label).fetchSemanticsNodes().size
+    // Meaning choices appear once the bundled dictionary has vetted the distractors.
+    private fun waitFor(label: String) = ui.waitUntil(15000) { showing(label) == 1 }
     private fun click(label: String) =
         ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
     private fun save(word: String, gloss: String, sentence: String): Card = runBlocking {
@@ -48,7 +50,7 @@ class QuizExerciseUiTest {
 
         click("Quiz từ câu đã lưu")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
-        ui.onNodeWithText("Chọn nghĩa").assertExists()
+        waitFor("Chọn nghĩa")
         click("Chọn nghĩa")
         ui.onNodeWithText("Chọn nghĩa của ticket").assertExists()
         listOf(water, train, ticket).forEach { ui.onNodeWithText(it.gloss).assertExists() }
@@ -64,8 +66,10 @@ class QuizExerciseUiTest {
         val water = save("water", "Nước", "Please bring water.")
         val train = save("train", "Tàu hỏa", "Take the train.")
         val ticket = save("ticket", "Vé", "Keep your ticket safe.")
-        assertEquals(setOf(water.gloss, train.gloss, ticket.gloss),
-            quizChoices(ticket, listOf(ticket, train, water)).toSet())
+        val dictionary = Dictionary(ui.activity.applicationContext)
+        assertEquals(setOf(water.gloss, train.gloss, ticket.gloss), runBlocking {
+            QuizChoices.choices(ticket, listOf(ticket, train, water)) { word -> dictionary.lookup(word).map { it.gloss } }
+        }.toSet())
         assertTrue(runBlocking { dao.grade(ticket.id, 0, 5) })
         val schedule = runBlocking { checkNotNull(dao.schedule(ticket.id)) }
 
@@ -77,6 +81,7 @@ class QuizExerciseUiTest {
         Log.i("OLT-QuizExercise", "cloze=true meaningPromptNodes=$leaked choicesEligible=true")
         assertEquals("Cloze must not expose the target word in the meaning prompt", 0, leaked)
         listOf("Nước", "Tàu hỏa", "Vé").forEach { ui.onNodeWithText(it).assertDoesNotExist() }
+        waitFor("Chọn nghĩa")
         ui.onNode(input).performTextReplacement("train")
         click("Kiểm tra"); ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
         ui.onNode(input).performTextReplacement("ticket")
@@ -100,5 +105,50 @@ class QuizExerciseUiTest {
         click("Câu tiếp"); ui.waitUntil(15000) { showing(train.cloze()) == 1 }
         ui.onNode(input).assertExists()
         Log.i("OLT-QuizExercise", "bothExercises=true wrongThenCorrect=true reveal=true scheduleUntouched=true events=1")
+    }
+
+    @Test fun learnerOwnGlossesOutsideAnyFixedListStillMakeAMeaningQuestion() {
+        assertEquals(0, runBlocking { dao.cards().first().size })
+        val apple = save("apple", "quả táo", "An apple a day.")
+        val train = save("train", "tàu hỏa", "Take the train.")
+        val ticket = save("ticket", "vé", "Keep your ticket safe.")
+        // Saved last, so the quiz opens on it (cards are listed newest first).
+        val pickUp = save("pick up", "đón (ai đó)", "I'll pick up my sister at the station at six.")
+        val schedules = listOf(apple, train, ticket, pickUp).associate { it.id to runBlocking { dao.schedule(it.id) } }
+
+        click("Quiz từ câu đã lưu")
+        ui.waitUntil(15000) { showing(pickUp.cloze()) == 1 }
+        waitFor("Chọn nghĩa")
+        click("Chọn nghĩa")
+        ui.onNodeWithText("Chọn nghĩa của pick up").assertExists()
+        val shown = listOf(apple, train, ticket, pickUp).filter { showing(it.gloss) == 1 }
+        Log.i("OLT-QuizExercise", "ownGlosses=true shown=${shown.size}")
+        assertEquals(3, shown.size)
+        assertTrue(pickUp in shown)
+        val wrong = shown.first { it != pickUp }
+        click(wrong.gloss); ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
+        click(pickUp.gloss); ui.onNodeWithText("Đúng!").assertExists()
+        listOf(apple, train, ticket, pickUp).forEach {
+            assertEquals(schedules[it.id], runBlocking { dao.schedule(it.id) })
+            assertEquals(0, events(it.id))
+        }
+    }
+
+    @Test fun synonymsInTheNotebookLeaveOnlyFillIn() {
+        assertEquals(0, runBlocking { dao.cards().first().size })
+        save("water", "nước", "Please bring water.")
+        save("automobile", "ô tô", "The automobile is old.")
+        val car = save("car", "xe hơi", "Park the car here.")
+
+        click("Quiz từ câu đã lưu")
+        ui.waitUntil(15000) { showing(car.cloze()) == 1 }
+        ui.onNode(input).assertExists()
+        val dictionary = Dictionary(ui.activity.applicationContext)
+        val cards = runBlocking { dao.cards().first() }
+        assertTrue(runBlocking { QuizChoices.choices(car, cards) { w -> dictionary.lookup(w).map { it.gloss } } }.isEmpty())
+        // The check runs off the main thread, so watch for a late tab for a while before asserting it never came.
+        val appeared = runCatching { ui.waitUntil(4000) { showing("Chọn nghĩa") > 0 } }.isSuccess
+        assertFalse("A synonym must not become a distractor", appeared)
+        ui.onNodeWithText("ô tô").assertDoesNotExist()
     }
 }

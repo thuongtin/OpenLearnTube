@@ -35,6 +35,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("io.kotest:kotest-property:5.9.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.7.8")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.7.8")
     androidTestImplementation("androidx.room:room-testing:2.6.1")

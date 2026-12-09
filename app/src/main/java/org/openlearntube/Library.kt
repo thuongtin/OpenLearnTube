@@ -510,17 +510,6 @@ internal fun packSize(bytes:Long):String {
     }
 }
 
-// Only offer manually disjoint meaning families when the learner's saved gloss matches exactly.
-fun quizChoices(c:Card,all:List<Card>):List<String> {
-    val catalog=mapOf("train" to setOf("tàu hỏa","xe lửa"),"apple" to setOf("quả táo"),"ticket" to setOf("vé"),"water" to setOf("nước"),"cat" to setOf("con mèo"))
-    // Bundled glossary entries can end with a sentence period. Keep the saved label verbatim.
-    fun verified(x:Card)=normalizeStudyText(x.gloss).removeSuffix(".") in catalog[x.word().lowercase(Locale.ROOT)].orEmpty()
-    if(!verified(c)) return emptyList()
-    val others=all.filter {verified(it)&&!it.word().equals(c.word(),true)}.distinctBy {it.word().lowercase(Locale.ROOT)}.take(2)
-    return if(others.size!=2) emptyList() else (others.map {it.gloss}+c.gloss).shuffled(kotlin.random.Random(c.id))
-}
-
-
 /**
  * The result of the last check, drawn with a mark. The check itself speaks the verdict, so a
  * second identical verdict is heard too and a restored page does not replay it.
@@ -558,17 +547,18 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
             return@Column
         }
         key(c.id,i) {
-            val choices=remember(c,cards){quizChoices(c,cards)}
+            // Null while the bundled dictionary vets the distractors; a restored meaning page waits for it.
+            val choices by produceState<List<String>?>(null,c,cards) { value=m.quizChoices(c,cards) }
             var meaningMode by rememberSaveable {mutableStateOf(false)}
-            val meaning=meaningMode && choices.isNotEmpty()
-            if(choices.isNotEmpty()) {
+            val meaning=meaningMode && !choices.isNullOrEmpty()
+            if(!choices.isNullOrEmpty()) {
                 val focus=LocalFocusManager.current
                 SegmentedButtons("Kiểu bài",listOf("Điền từ","Chọn nghĩa"),if(meaning) 1 else 0) {
                     focus.clearFocus();meaningMode=it==1
                 }
             }
             // The meaning prompt names the word, so never compose it alongside the cloze input.
-            key(meaning) {
+            if(!(meaningMode && choices==null)) key(meaning) {
                 var typed by rememberSaveable {mutableStateOf("")}
                 var result by rememberSaveable {mutableStateOf("")}
                 var reveal by rememberSaveable {mutableStateOf(false)}
@@ -582,7 +572,7 @@ fun quizChoices(c:Card,all:List<Card>):List<String> {
                     }
                     Text("Chọn nghĩa của ${c.word()}",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
                     ChoiceGroup {
-                        choices.forEach { choice ->
+                        choices.orEmpty().forEach { choice ->
                             ChoiceRow(choice,checked=picked==choice,wrong=choice!=c.gloss) { picked=choice;check(choice==c.gloss) }
                         }
                     }
