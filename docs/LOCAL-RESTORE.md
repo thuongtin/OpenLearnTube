@@ -1,6 +1,6 @@
 # Nhập bản sao dữ liệu học cục bộ
 
-Từ **Hôm nay → Khôi phục dữ liệu học**, chọn tài liệu cục bộ qua trình chọn tệp Android, sau đó xác nhận nhập. Không cấp quyền đọc cả bộ nhớ, không có endpoint hoặc component mới nhận dữ liệu từ app khác. Không bật Android Auto Backup. Sau khi mở lại app, dùng **Kiểm tra dữ liệu hiện tại** để so số hàng từng bảng và digest với biên bản chuyển đổi.
+Từ **Hôm nay → Khôi phục dữ liệu học**, chọn tài liệu cục bộ qua trình chọn tệp Android, sau đó xác nhận nhập. Không cấp quyền đọc cả bộ nhớ, không có endpoint hoặc component mới nhận dữ liệu từ app khác. Không bật Android Auto Backup. Sau khi mở lại app, dùng **Kiểm tra dữ liệu hiện tại** để so số hàng từng bảng và digest với biên bản chuyển đổi. Nếu máy đã tải gói offline, phần kiểm tra vẫn chạy: số gói được hiện riêng nhưng không tính vào digest, vì tài liệu khôi phục không bao giờ chứa gói media.
 
 Trên máy riêng, dùng Python 3.10+ chạy `python3 tools/make-study-restore.py PRIVATE_SNAPSHOT NEW_DOCUMENT.bin`. Nguồn là bản sao thư mục app **đã dừng ghi**, gồm databases (kể cả WAL nếu có), files, shared_prefs và no_backup. Không lấy nội dung cache/code_cache; hai thư mục gốc này có thể vắng hoặc rỗng. Thực hiện trên volume riêng được mã hóa, không dùng cloud; tệp dẫn xuất **không được mã hóa**. Công cụ không kết nối thiết bị, không xuất dữ liệu ra stdout ngoài số lượng và digest, không ghi đè tệp. Chỉ cung cấp tài liệu tin cậy: SHA-256 phát hiện hỏng/khác dữ liệu, không xác thực tác giả.
 
