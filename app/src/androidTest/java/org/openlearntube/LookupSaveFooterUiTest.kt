@@ -24,7 +24,7 @@ class LookupSaveFooterUiTest {
 
     // Activity controls only. Dialog nodes do not share this window origin.
     private fun tapLessonButton(label:String) {
-        val button=ui.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsDisplayed()
+        val button=ui.onNode(hasText(label) and hasClickAction()).scrollIntoView().assertIsDisplayed()
         val center=button.fetchSemanticsNode().boundsInWindow.center
         val (x,y)=ui.runOnIdle {
             val view=ui.activity.window.decorView
