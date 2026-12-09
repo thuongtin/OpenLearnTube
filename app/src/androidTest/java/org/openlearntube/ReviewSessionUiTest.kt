@@ -91,4 +91,27 @@ class ReviewSessionUiTest {
         assertTrue(ui.onAllNodes(hasText("Ôn lại thẻ vừa quên") and hasClickAction()).fetchSemanticsNodes().isEmpty())
         assertEquals(1, revision(first))
     }
+
+    @Test fun deletingAForgottenCardEndsTheSittingAwayFromReview() {
+        seed("harbour")
+        val first = owned.single()
+        press("Ôn thẻ đến hạn")
+        turn("Thẻ 1 / 1", first, "Quên")
+        waitFor("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.")
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Ôn lại thẻ vừa quên")
+        // Deleted while Today is open, so the review page never sees the sitting run out.
+        runBlocking { dao.delete(first.id) }
+        owned.clear()
+        val lead = "Sitting fixture number 9 keeps the "
+        val next = runBlocking {
+            checkNotNull(dao.card(dao.save(Card(source = Sample.id, title = "Review sitting fixture", start = 3009L, end = 6000,
+                sentence = "${lead}meadow close.", lo = lead.length, hi = lead.length + 6, gloss = "nghĩa meadow",
+                createdDay = today()))))
+        }
+        owned += next
+        press("Ôn thẻ đến hạn")
+        turn("Thẻ 1 / 1", next, "Nhớ")
+        waitFor("Đã hết thẻ đến hạn.")
+    }
 }

@@ -115,6 +115,15 @@ private fun contentMax(page:String)=when(page) {
     val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
     // Above the pages, so leaving review keeps its forgotten cards and Today can offer them.
     val sitting=rememberSaveable(saver=ReviewSitting.saver) { ReviewSitting(ReviewSession(day)) }
+    // A sitting ends once nothing is left, on any page: a forgotten card deleted from Sổ từ must not carry its turns
+    // into the next sitting. Both queries must have answered: with the cards still loading, no forgotten card would
+    // look known. Read in a snapshot flow, so a grade does not recompose the whole app.
+    LaunchedEffect(sitting) {
+        snapshotFlow { Triple(day,dueOrNull,cardsOrNull) to sitting.on(day) }.collect { (state,_) ->
+            val (now,due,cards)=state
+            if(due!=null && cards!=null) sitting.settle(now,due,cards.mapTo(HashSet()) { it.id })
+        }
+    }
     val view=LocalView.current
     // Speak each new status, including a repeat of the same text such as a second save.
     // A recreated activity does not repeat the banner it already showed.

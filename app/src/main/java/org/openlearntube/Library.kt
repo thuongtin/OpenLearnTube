@@ -453,7 +453,7 @@ internal fun packSize(bytes:Long):String {
  * Context review: the front hides the saved word in its sentence; the back shows the answer, the
  * whole sentence and the three grades. A forgotten card comes back before the sitting ends; see
  * [ReviewSession]. [due] and [cards] are null until Room reports them; the sitting lives in [sitting], above the
- * pages, so Today can reopen it.
+ * pages, so Today can reopen it and App can end it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Review(m:Desk,due:List<Due>?,cards:List<Card>?,sitting:ReviewSitting,day:Long=today()) {
@@ -461,9 +461,7 @@ internal fun packSize(bytes:Long):String {
     val known=remember(cards) { cards.orEmpty().mapTo(HashSet()) { it.id } }
     val loaded=due!=null && cards!=null
     val r=if(loaded) session.turn(due.orEmpty(),known) else null; val c=cards?.find {it.id==r?.card}
-    // A sitting ends once nothing is left, so the next card saved today counts from one again. Both queries must
-    // have answered: with the cards still loading, no forgotten card would look known.
-    if(loaded && r==null && session.count>0) LaunchedEffect(session) { sitting.update(day) { it.finished() } }
+    // App ends an exhausted sitting through ReviewSitting.settle, on every page.
     // Keep position for the same turn across recreation, not for a different prompt or a repeat.
     val scroll=key(c?.id,r?.due?.revision,session.count){rememberKeptScrollState()}
     val pad=pagePadding()

@@ -73,6 +73,16 @@ data class ReviewSession(
 
     fun update(day:Long,change:(ReviewSession)->ReviewSession) { kept=change(on(day)) }
 
+    /**
+     * Ends the sitting for [day] once it has nothing left, so the next card saved today counts from one again. It runs
+     * wherever the cards are observed: a queued repeat whose card was deleted from Sổ từ ends the sitting even when the
+     * review page is not open.
+     */
+    fun settle(day:Long,due:List<Due>,known:Set<Long>) {
+        val s=on(day)
+        if(s.count>0 && s.turn(due,known)==null) kept=s.finished()
+    }
+
     companion object {
         val saver=Saver<ReviewSitting,Any>(
             save={ with(ReviewSession.saver) { save(it.kept) } },

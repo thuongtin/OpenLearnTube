@@ -149,4 +149,27 @@ class ReviewSessionTest {
         restored.update(day+1) { it.graded(ReviewTurn(2,Due(2,3)),5) }
         assertEquals(ReviewSession(day+1,1,emptyList(),setOf(Due(2,3))),restored.on(day+1))
     }
+
+    @Test fun aSittingEndsWhenItsForgottenCardIsDeleted() {
+        val sitting=ReviewSitting(ReviewSession(day))
+        sitting.update(day) { it.graded(ReviewTurn(1,Due(1,0)),2) }
+        // Still owed while the card exists, even with nothing due in Room.
+        sitting.settle(day,emptyList(),setOf(1))
+        assertEquals(1,sitting.on(day).count)
+        // Deleted from Sổ từ: nothing is left, so the next saved card starts a sitting at one.
+        sitting.settle(day,emptyList(),emptySet())
+        assertEquals(0,sitting.on(day).count)
+        assertEquals(emptyList<Long>(),sitting.on(day).again)
+        assertEquals(1,sitting.on(day).total(listOf(Due(2,0)),setOf(2)))
+    }
+
+    @Test fun settlingLeavesAnUnstartedOrOpenSittingAlone() {
+        val sitting=ReviewSitting(ReviewSession(day))
+        sitting.settle(day,emptyList(),emptySet())
+        assertEquals(ReviewSession(day),sitting.on(day))
+        sitting.update(day) { it.graded(ReviewTurn(1,Due(1,0)),5) }
+        val open=sitting.on(day)
+        sitting.settle(day,listOf(Due(1,0),Due(2,0)),setOf(1,2))
+        assertEquals(open,sitting.on(day))
+    }
 }
