@@ -188,6 +188,20 @@ class ChannelsUiTest {
         }
     }
 
+    @Test fun channelReopenedFromItsOwnUploadKeepsTheFeedAsBack() {
+        show()
+        ui.runOnIdle {
+            desk.navigate("channels")
+            desk.openChannel(a)
+            desk.watch()
+            // "Open channel" in a player that the channel page opened pops the player.
+            desk.openChannel(a)
+            assertEquals("channel",desk.page)
+            desk.back()
+            assertEquals("channels",desk.page)
+        }
+    }
+
     @Test fun sharedChannelLinkWaitsForConfirmation() {
         show()
         ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }

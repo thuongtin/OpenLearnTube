@@ -143,9 +143,14 @@ class Desk internal constructor(
         val from=page
         channels.follow(id,name) { followed -> if(page==from) openChannel(followed) }
     }
-    /** Shows the uploads of one followed channel. */
+    /**
+     * Shows the uploads of one followed channel.
+     * From a player that a channel page opened, this pops the player instead of stacking another
+     * channel page, so the channel keeps its original Back destination and Back never cycles.
+     */
     internal fun openChannel(id:String) {
-        if(page!="channel") {
+        val playerAboveChannel=page=="watch" && returnPage=="channel"
+        if(page!="channel" && !playerAboveChannel) {
             channelReturn=if(page=="watch" || isTopLevel(page)) page else "channels"
             playerReturn=if(page=="watch") returnPage else null
         }
