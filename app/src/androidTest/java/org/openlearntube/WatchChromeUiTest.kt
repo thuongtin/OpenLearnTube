@@ -1,12 +1,16 @@
 package org.openlearntube
 
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.ui.PlayerView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,5 +84,38 @@ class WatchChromeUiTest {
         button("Tốc độ 1.25×").assertIsDisplayed()
         ui.runOnIdle { Playback.running.value!!.engine.setPlaybackSpeed(1f) }
         assertEquals(Sample.id,desk.video?.id)
+    }
+
+    @Test fun studySwitchKeepsThePlayerViewAttached() {
+        openSample()
+        ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
+        ui.waitForIdle()
+        val root=ui.activity.window.decorView
+        val before=ui.runOnIdle { playerViews(root).single() }
+        var detached=0
+        ui.runOnIdle {
+            before.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v:View) {}
+                override fun onViewDetachedFromWindow(v:View) { detached++ }
+            })
+        }
+        // A re-attached SurfaceView loses the paused frame, which showed as a black video.
+        button("Bật chế độ Học").performClick()
+        ui.waitUntil(10000) { ui.onAllNodes(hasText("Tắt chế độ Học") and hasClickAction()).fetchSemanticsNodes().size==1 }
+        ui.waitForIdle()
+        ui.runOnIdle {
+            assertEquals(0,detached)
+            assertSame(before,playerViews(root).single())
+        }
+        button("Tắt chế độ Học").performClick()
+        ui.waitUntil(10000) { ui.onAllNodes(hasText("Bật chế độ Học") and hasClickAction()).fetchSemanticsNodes().size==1 }
+        ui.waitForIdle()
+        ui.runOnIdle { assertEquals(0,detached) }
+    }
+
+    private fun playerViews(view:View):List<PlayerView> = when(view) {
+        is PlayerView -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { playerViews(view.getChildAt(it)) }
+        else -> emptyList()
     }
 }

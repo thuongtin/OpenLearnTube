@@ -19,8 +19,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -204,13 +202,6 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         Unit
     }
     val listState=rememberLazyListState()
-    // One PlayerView moves between the watch, study and two-pane layouts. A new view per layout
-    // would drop the paused frame and leave the picture black until playback resumes.
-    val playerFrame=remember(pl) {
-        movableContentOf { video:Video,failed:Boolean,buffering:Boolean,limit:DpSize ->
-            PlayerFrame(pl,video,failed,buffering,limit.width,limit.height)
-        }
-    }
     LessonWithLookup(m,s,closeLookup) { width,height ->
         val expanded=studying && width>=840.dp
         val compact=compactStudyControls(height,expanded)
@@ -218,7 +209,6 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         // alone and can follow playback. A short one scrolls the card with the transcript instead.
         val pinCard=studying && (expanded || height>=PIN_CARD_HEIGHT)
         val waiting=waitingMediaId==v.id
-        val player=@Composable { maxWidth:Dp,maxHeight:Dp -> playerFrame(v,problem!=null,waiting,DpSize(maxWidth,maxHeight)) }
         val card=@Composable {
             StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning)
             if(compact) PlaybackModes(actions,inline=true)
@@ -281,27 +271,33 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal=SIDE,vertical=6.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) { card() }
         }
-        when {
-            // Enjoy's wide layout: the video, the sentence and its controls on the start side, the
-            // transcript beside them.
-            expanded -> Row(Modifier.fillMaxWidth().weight(1f)) {
-                Column(Modifier.weight(.58f).fillMaxHeight()) {
-                    player(width*.58f,height*.5f)
-                    pinnedCard(Modifier.weight(1f))
-                    StudyControls(actions,compact)
+        // Every layout keeps the player as the first child of the same start column, so the Study
+        // switch and the two-pane switch only resize it. Composing it anywhere else re-attaches its
+        // SurfaceView, and a paused or finished player has no new frame to draw there: the picture
+        // stays black until playback resumes.
+        Row(Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.weight(if(expanded) .58f else 1f).fillMaxHeight()) {
+                // One unconditional call: a call inside an if or a when branch is its own group.
+                val share=when { expanded -> .5f; studying -> STUDY_PLAYER_SHARE; else -> WATCH_PLAYER_SHARE }
+                PlayerFrame(pl,v,problem!=null,waiting,if(expanded) width*.58f else width,height*share)
+                when {
+                    // Enjoy's wide layout: the video, the sentence and its controls on the start
+                    // side, the transcript beside them.
+                    expanded -> {
+                        pinnedCard(Modifier.weight(1f))
+                        StudyControls(actions,compact)
+                    }
+                    studying -> {
+                        if(pinCard) pinnedCard(Modifier.heightIn(max=height*.4f))
+                        transcript(Modifier.fillMaxWidth().weight(1f),!pinCard,pinCard)
+                        StudyControls(actions,compact)
+                    }
+                    else -> transcript(Modifier.fillMaxWidth().weight(1f),false,false)
                 }
+            }
+            if(expanded) {
                 VerticalDivider()
                 transcript(Modifier.weight(.42f).fillMaxHeight(),false,true)
-            }
-            studying -> {
-                player(width,height*STUDY_PLAYER_SHARE)
-                if(pinCard) pinnedCard(Modifier.heightIn(max=height*.4f))
-                transcript(Modifier.fillMaxWidth().weight(1f),!pinCard,pinCard)
-                StudyControls(actions,compact)
-            }
-            else -> {
-                player(width,height*.6f)
-                transcript(Modifier.fillMaxWidth().weight(1f),false,false)
             }
         }
     }
@@ -309,6 +305,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
 
 /** Below this lesson height the sentence card scrolls with the transcript instead of staying in place. */
 internal val PIN_CARD_HEIGHT=600.dp
+/** The most of the lesson height the video takes while watching, leaving room for the notices below. */
+internal const val WATCH_PLAYER_SHARE=.6f
 /** The video's share of the lesson height while studying; a portrait tablet still fits 16:9 across its width. */
 internal const val STUDY_PLAYER_SHARE=.4f
 private val SIDE=12.dp
