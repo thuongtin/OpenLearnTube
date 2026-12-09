@@ -99,7 +99,7 @@ internal val WATCH_BAR_HEIGHT=56.dp
             horizontalArrangement=Arrangement.spacedBy(6.dp),
         ) {
             val tint=if(on) scheme.onSecondaryContainer else scheme.primary
-            Icon(AppIcons.MenuBook,null,Modifier.size(18.dp),tint=tint)
+            TextIcon(AppIcons.MenuBook,18.dp,tint=tint)
             Text("Học",style=MaterialTheme.typography.labelLarge,color=tint)
         }
     }

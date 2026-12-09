@@ -21,7 +21,7 @@ import org.openlearntube.ui.AppIcons
 /** One line of the restore rules, with a leading mark. */
 @Composable private fun Rule(icon:androidx.compose.ui.graphics.vector.ImageVector,text:String) =
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.Top) {
-        Icon(icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+        TextIcon(icon,20.dp,tint=MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
     }
 

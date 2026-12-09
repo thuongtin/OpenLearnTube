@@ -100,7 +100,7 @@ import org.openlearntube.ui.Dimens
                 horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
             ) {
                 val color=if(on) scheme.onSecondaryContainer else scheme.onSurface
-                if(on) Icon(Icons.Outlined.Check,null,Modifier.size(18.dp),tint=color)
+                if(on) TextIcon(Icons.Outlined.Check,18.dp,tint=color)
                 Text(label,style=MaterialTheme.typography.labelLarge,color=color,textAlign=TextAlign.Center)
             }
         }
@@ -121,7 +121,7 @@ import org.openlearntube.ui.Dimens
             .clickable(onClick=onClick).padding(horizontal=16.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp),
     ) {
-        Icon(if(checked) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,null,
+        TextIcon(if(checked) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,24.dp,
             tint=when { checked && wrong -> scheme.error; checked -> scheme.primary; else -> scheme.onSurfaceVariant })
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
     }
@@ -155,7 +155,7 @@ import org.openlearntube.ui.Dimens
         contentColor=when { error -> scheme.onErrorContainer; checking -> scheme.onSurfaceVariant; else -> scheme.onPrimaryContainer }) {
         Row(Modifier.padding(horizontal=10.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Icon(when { error -> AppIcons.ErrorOutline; checking -> AppIcons.Schedule; else -> Icons.Outlined.Check },null,Modifier.size(16.dp))
+            TextIcon(when { error -> AppIcons.ErrorOutline; checking -> AppIcons.Schedule; else -> Icons.Outlined.Check },16.dp)
             Text(text,style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.Medium))
         }
     }
