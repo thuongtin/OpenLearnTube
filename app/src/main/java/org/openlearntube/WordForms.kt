@@ -80,9 +80,11 @@ private val irregular:Map<String,FormOf> = buildMap {
         "sweep" to "swept", "creep" to "crept", "kneel" to "knelt", "mislead" to "misled", "overcome" to "overcame",
         "undertake" to "undertook undertaken", "withdraw" to "withdrew withdrawn", "arise" to "arose arisen",
     )
-    // "lay" and "lain" belong to "lie" (recline); the deceiving "lie" has the regular "lied".
+    // "lay" and "lain" belong to "lie" (recline); the deceiving "lie" has the regular "lied". The
+    // lexicon's own pointer "Quá khứ ... của lie" under "lied" names both, so "lied" is listed too.
     val deceive=Regex("dối|láo")
     for(f in listOf("lay","lain")) put(f,FormOf("lie",FormKind.PAST,deceive))
+    put("lied",FormOf("lie",FormKind.PAST,Regex("Nằm")))
     for((base,forms) in verbs) for(f in forms.split(' ')) putIfAbsent(f,FormOf(base,FormKind.PAST))
     for((form,base) in listOf("children" to "child","men" to "man","women" to "woman","feet" to "foot","teeth" to "tooth",
         "mice" to "mouse","geese" to "goose","lives" to "life","wives" to "wife","knives" to "knife","leaves" to "leaf",

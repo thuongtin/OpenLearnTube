@@ -42,6 +42,10 @@ import org.junit.runner.RunWith
         val lain=rankSenses(dictionary.lookup("lain"),null)
         assertTrue(lain.first().gloss.startsWith("Nằm"))
         assertTrue(lain.none { "dối" in it.gloss })
+        // And "lied" is only the deceiving "lie", although its bundled pointer names "lie" alone.
+        val lied=rankSenses(dictionary.lookup("lied"),null)
+        assertTrue(lied.any { "dối" in it.gloss })
+        assertTrue(lied.none { it.gloss.startsWith("Nằm") || "hợp lệ" in it.gloss })
         // "organised" -> "organise" ("Xem organize") -> "organize", which holds the meanings.
         val organised=rankSenses(dictionary.lookup("organised"),null)
         assertTrue(organised.first().gloss.startsWith("Tổ chức"))

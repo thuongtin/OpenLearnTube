@@ -28,6 +28,7 @@ class SenseRankingTest {
         // Two verbs share the spelling "lie", as in the bundled lexicon; only the second has "lay" and "lain".
         "lie" to listOf(s("noun","Sự nói dối.","/ˈlɑɪ/",entry=0),s("verb","Nói dối; lừa dối.","/ˈlɑɪ/",entry=1),
             s("verb","Nằm, nằm nghỉ.","/ˈlɑɪ/",entry=2),s("verb","Được coi là hợp lệ.","/ˈlɑɪ/",entry=2)),
+        "lied" to listOf(s("verb","Quá khứ và phân từ quá khứ của lie",entry=0),s("noun","Bài ca, bài thơ (Đức).",entry=1)),
         "organised" to listOf(s("verb","Quá khứ và phân từ quá khứ của organise")),
         "organise" to listOf(s("verb","Xem organize")),
         "organize" to listOf(s("verb","Tổ chức, cấu tạo, thiết lập."),s("verb","Thành tổ chức.",entry=1)),
@@ -155,6 +156,9 @@ class SenseRankingTest {
         assertEquals(listOf("Nằm, nằm nghỉ.","Được coi là hợp lệ."),lain.map { it.gloss })
         assertTrue(lain.all { it.relation=="dạng chia của lie" })
         assertTrue(offered("lay").none { "dối" in it.gloss })
+        // The lexicon's pointer under "lied" names "lie" without saying which; only the deceiving one fits.
+        val lied=offered("lied")
+        assertEquals(listOf("Bài ca, bài thơ (Đức).","Nói dối; lừa dối."),lied.map { it.gloss })
     }
 
     @Test fun formsFollowAnAliasedHeadwordToItsMeanings() {
