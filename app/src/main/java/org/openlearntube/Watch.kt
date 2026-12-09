@@ -17,9 +17,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import kotlinx.coroutines.Dispatchers
@@ -205,9 +208,6 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     LessonWithLookup(m,s,closeLookup) { width,height ->
         val expanded=studying && width>=840.dp
         val compact=compactStudyControls(height,expanded)
-        // A tall window keeps the sentence card in place under the video, so the transcript scrolls
-        // alone and can follow playback. A short one scrolls the card with the transcript instead.
-        val pinCard=studying && (expanded || height>=PIN_CARD_HEIGHT)
         val waiting=waitingMediaId==v.id
         val card=@Composable {
             StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning)
@@ -288,8 +288,19 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                         StudyControls(actions,compact)
                     }
                     studying -> {
-                        if(pinCard) pinnedCard(Modifier.heightIn(max=height*.4f))
-                        transcript(Modifier.fillMaxWidth().weight(1f),!pinCard,pinCard)
+                        // What is left under the player and above the footer decides the layout: a
+                        // tall window keeps the sentence card in place, so the transcript scrolls alone
+                        // and can follow playback. When pinning would squeeze the transcript, the card
+                        // scrolls with it instead.
+                        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                            // Body text scale: Android scales large sp values less than body text.
+                            val text=with(LocalDensity.current) { 16.sp.toDp() }/16.dp
+                            val cardMax=pinnedCardMax(height,maxHeight,MIN_TRANSCRIPT_SPACE*text,MIN_PINNED_CARD*text)
+                            Column(Modifier.fillMaxSize()) {
+                                if(cardMax!=null) pinnedCard(Modifier.heightIn(max=cardMax))
+                                transcript(Modifier.fillMaxWidth().weight(1f),cardMax==null,cardMax!=null)
+                            }
+                        }
                         StudyControls(actions,compact)
                     }
                     else -> transcript(Modifier.fillMaxWidth().weight(1f),false,false)
@@ -305,6 +316,22 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
 
 /** Below this lesson height the sentence card scrolls with the transcript instead of staying in place. */
 internal val PIN_CARD_HEIGHT=600.dp
+/** The transcript keeps at least this much room beside a pinned card, scaled with the body text. */
+internal val MIN_TRANSCRIPT_SPACE=160.dp
+/** A pinned card shorter than this, scaled with the body text, scrolls with the transcript instead. */
+internal val MIN_PINNED_CARD=120.dp
+
+/**
+ * The most a pinned sentence card may take of [space], the room under the player and above the
+ * footer, or null when the card should scroll with the transcript. Pinning never leaves the
+ * transcript less than [minTranscript], so a tall player (an audio-only pack with its label, or a
+ * wide video) cannot squeeze the list to nothing.
+ */
+internal fun pinnedCardMax(lesson:Dp,space:Dp,minTranscript:Dp,minCard:Dp):Dp? {
+    if(lesson<PIN_CARD_HEIGHT) return null
+    val card=minOf(lesson*.4f,space-minTranscript)
+    return card.takeIf { it>=minCard }
+}
 /** The most of the lesson height the video takes while watching, leaving room for the notices below. */
 internal const val WATCH_PLAYER_SHARE=.6f
 /** The video's share of the lesson height while studying; a portrait tablet still fits 16:9 across its width. */

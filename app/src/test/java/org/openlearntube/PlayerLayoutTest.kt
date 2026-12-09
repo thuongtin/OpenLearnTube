@@ -83,4 +83,24 @@ class PlayerLayoutTest {
         assertEquals(5,followIndex(5,1))
         for(row in 0..200) assertTrue(followIndex(row,1) in 1..row+1)
     }
+
+    @Test fun aPinnedCardAlwaysLeavesTheTranscriptItsRoom() { runBlocking {
+        checkAll(Arb.int(300..1600),Arb.int(0..1600),Arb.int(80..400),Arb.int(60..300)) { lesson,space,transcript,card ->
+            val max=pinnedCardMax(lesson.dp,space.dp,transcript.dp,card.dp) ?: return@checkAll
+            assertTrue("$lesson tall lesson pinned",lesson.dp>=PIN_CARD_HEIGHT)
+            assertTrue("$max leaves under $transcript in $space",space.dp-max>=transcript.dp)
+            assertTrue("$max under $card",max>=card.dp)
+            assertTrue("$max over 40% of $lesson",max<=lesson.dp*.4f)
+        } }
+    }
+
+    @Test fun theNarrowAudioLessonScrollsItsCardWithTheTranscript() {
+        // A 400 x 600 dp study pane at 130% text: the audio frame and its label take about 257 dp
+        // and the footer about 114 dp, so pinning a 240 dp card would leave the transcript nothing.
+        assertNull(pinnedCardMax(600.dp,229.dp,(160*1.3f).dp,(120*1.3f).dp))
+        // A Pad in portrait still pins the card under its video.
+        assertEquals(440.dp,pinnedCardMax(1100.dp,800.dp,160.dp,120.dp))
+        assertEquals(400.dp,pinnedCardMax(1100.dp,560.dp,160.dp,120.dp))
+        assertNull(pinnedCardMax(599.dp,1000.dp,160.dp,120.dp))
+    }
 }
