@@ -1,9 +1,12 @@
 package org.openlearntube
 
+import android.app.NotificationManager
 import android.view.View
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
@@ -25,9 +28,14 @@ class PlayerLanguageUiTest {
         assertEquals("Phát",label(androidx.media3.ui.R.id.exo_play_pause))
         assertEquals("Cài đặt",label(androidx.media3.ui.R.id.exo_settings))
         assertEquals("Trước",label(androidx.media3.ui.R.id.exo_prev))
-        // The media notification takes its labels from the playback service's resources.
-        val service=ui.runOnIdle { Playback.running.value!! }
-        assertEquals("Phát",service.getString(androidx.media3.session.R.string.media3_controls_play_description))
+        // The posted media notification, whose Media3 provider reads its labels from its own context.
+        val notifications=ui.activity.getSystemService(NotificationManager::class.java)
+        val actions={ notifications.activeNotifications.flatMap { it.notification.actions.orEmpty().map { a -> a.title.toString() } } }
+        ui.waitUntil(10_000) { actions().isNotEmpty() }
+        assertTrue("Notification actions ${actions()}",actions().contains("Phát"))
+        // Without the app's provider this read [Seek to previous item, Play] on an English API 36 device.
+        val english=setOf("Play","Pause","Seek to previous item","Seek to next item")
+        assertFalse("Notification actions ${actions()}",actions().any { it in english })
         // Only the language changes: the activity keeps the device locale for anything else it formats.
         assertEquals(device,ui.activity.resources.configuration.locales[0])
     }
