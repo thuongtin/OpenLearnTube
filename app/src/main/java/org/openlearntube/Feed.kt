@@ -50,13 +50,18 @@ internal object FeedMerge {
      * Merges a freshly listed page of [channel] into its [old] cached rows.
      * Uploads already owned by another channel ([elsewhere]) stay with that channel, duplicates in the
      * page keep their first listing, and the result holds at most [keep] rows, newest first.
+     * Rows with the same date keep the page's own order, so refreshing an unchanged page keeps the
+     * same rows even when undated uploads compete for the last places. New rows read as seen at
+     * [now] minus their position on the page, so the stored order matches the listing too.
      */
     fun merge(channel:String,old:List<FeedVideo>,page:List<ListedVideo>,elsewhere:Set<String>,now:Long,keep:Int=KEEP):List<FeedVideo> {
         val byId=old.filter { it.channel==channel }.associateBy { it.id }.toMutableMap()
         val fresh=ordered(page.filter { it.id !in elsewhere }.distinctBy { it.id })
-        for(v in fresh) {
+        val position=HashMap<String,Int>()
+        for((i,v) in fresh.withIndex()) {
+            position[v.id]=i
             val before=byId[v.id]
-            byId[v.id]=if(before==null) FeedVideo(v.id,channel,v.title,v.seconds,v.published,v.approximate,v.captions.code,now)
+            byId[v.id]=if(before==null) FeedVideo(v.id,channel,v.title,v.seconds,v.published,v.approximate,v.captions.code,now-i)
             else {
                 val (at,approximate)=published(before,v)
                 before.copy(
@@ -67,7 +72,8 @@ internal object FeedMerge {
                 )
             }
         }
-        return byId.values.sortedWith(newestFirst).take(keep.coerceAtLeast(0))
+        val listedFirst=compareByDescending<FeedVideo> { it.published }.thenBy { position[it.id] ?: Int.MAX_VALUE }.then(newestFirst)
+        return byId.values.sortedWith(listedFirst).take(keep.coerceAtLeast(0))
     }
 
     val newestFirst:Comparator<FeedVideo> = compareByDescending<FeedVideo> { it.published }.thenByDescending { it.seen }.thenBy { it.id }

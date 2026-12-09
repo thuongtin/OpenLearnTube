@@ -82,12 +82,13 @@ class FeedMergeTest {
             val old=old0.distinctBy { it.id }.filter { it.id !in elsewhere }
             val merged=FeedMerge.merge("mine",old,page,elsewhere,now=99,keep=keep)
             val oldById=old.associateBy { it.id }
-            val firstListed=page.filter { it.id !in elsewhere }.distinctBy { it.id }.associateBy { it.id }
+            val listedOnce=page.filter { it.id !in elsewhere }.distinctBy { it.id }
+            val firstListed=listedOnce.associateBy { it.id }
             // No duplicates, never a video owned by another channel, at most [keep] rows, newest first.
             assertEquals(merged.size,merged.map { it.id }.toSet().size)
             assertTrue(merged.none { it.id in elsewhere })
             assertTrue(merged.size<=keep)
-            assertEquals(merged.sortedWith(FeedMerge.newestFirst),merged)
+            assertEquals(merged.sortedByDescending { it.published },merged)
             assertTrue(merged.all { it.channel=="mine" })
             for(row in merged) {
                 val before=oldById[row.id]
@@ -98,7 +99,7 @@ class FeedMergeTest {
                     if(CaptionState.of(before.captions)!=CaptionState.UNKNOWN) assertFalse(CaptionState.of(row.captions)==CaptionState.UNKNOWN)
                     if(!before.approximate) assertFalse(row.approximate)
                     assertEquals(before.seen,row.seen)
-                } else assertEquals(99L,row.seen)
+                } else assertEquals(99L-listedOnce.indexOfFirst { it.id==row.id },row.seen)
                 if(fresh!=null && !fresh.approximate && fresh.published>FeedMerge.MISSING) assertEquals(fresh.published,row.published)
                 // A known date is never lost to a listing without one.
                 if(before!=null && before.published>FeedMerge.MISSING) assertTrue(row.published>FeedMerge.MISSING)
@@ -115,6 +116,41 @@ class FeedMergeTest {
         checkAll(PropTestConfig(seed=20261209),Arb.list(cached,0..20),Arb.list(listed,0..25)) { old0,page ->
             val once=FeedMerge.merge("mine",old0.distinctBy { it.id },page,emptySet(),now=99)
             assertEquals(once,FeedMerge.merge("mine",once,page,emptySet(),now=200))
+        }
+    } }
+
+    @Test fun undatedUploadsKeepTheirPlacesAcrossRefreshes() {
+        val dated=(1..59).map { ListedVideo("d$it","D$it",60,1_000L-it,false) }
+        val page=dated+listOf(ListedVideo("z","Z",60,FeedMerge.MISSING,true),ListedVideo("a","A",60,FeedMerge.MISSING,true))
+        var rows=FeedMerge.merge("mine",emptyList(),page,emptySet(),now=1_000)
+        val kept=rows.map { it.id }.toSet()
+        assertTrue("z" in kept && "a" !in kept)
+        for(now in listOf(2_000L,3_000L,4_000L)) {
+            rows=FeedMerge.merge("mine",rows,page,emptySet(),now=now)
+            assertEquals(kept,rows.map { it.id }.toSet())
+        }
+        // The stored order (published, then seen) matches the listing for rows first seen together.
+        val both=FeedMerge.merge("mine",emptyList(),page,emptySet(),now=1_000,keep=Int.MAX_VALUE)
+        assertEquals(listOf("z","a"),both.sortedWith(FeedMerge.newestFirst).takeLast(2).map { it.id })
+    }
+
+    @Test fun overCapacityRefreshesKeepTheSameRows() { runBlocking {
+        checkAll(PropTestConfig(seed=20261211,iterations=1000),Arb.list(listed,0..25),Arb.int(0..15)) { page,keep ->
+            var rows=FeedMerge.merge("mine",emptyList(),page,emptySet(),now=99,keep=keep)
+            val kept=rows.map { it.id }.toSet()
+            for(now in listOf(200L,300L)) {
+                rows=FeedMerge.merge("mine",rows,page,emptySet(),now=now,keep=keep)
+                assertEquals(kept,rows.map { it.id }.toSet())
+            }
+        }
+    } }
+
+    @Test fun anyCacheSettlesAfterOneRefresh() { runBlocking {
+        checkAll(PropTestConfig(seed=20261212,iterations=1000),Arb.list(cached,0..20),Arb.list(listed,0..25),Arb.int(0..15)) { old0,page,keep ->
+            val once=FeedMerge.merge("mine",old0.distinctBy { it.id },page,emptySet(),now=99,keep=keep)
+            val twice=FeedMerge.merge("mine",once,page,emptySet(),now=200,keep=keep)
+            val thrice=FeedMerge.merge("mine",twice,page,emptySet(),now=300,keep=keep)
+            assertEquals(twice.map { it.id }.toSet(),thrice.map { it.id }.toSet())
         }
     } }
 
