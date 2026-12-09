@@ -80,6 +80,17 @@ adb -s SERIAL shell am instrument -w org.openlearntube.android.test/androidx.tes
 
 Instrumentation tạo dữ liệu kiểm thử; không chạy trên sổ từ đang sử dụng. Không trộn APK CI với APK instrumentation cục bộ; nếu Android từ chối vì khác chữ ký thì dừng, không gỡ hoặc xóa dữ liệu để cài đè. CI kiểm API 24, 35 và 36.
 
+#### Khi test thiết bị chập chờn
+
+Ghi nhận từ đợt sửa giao diện tháng 12/2026 (PR #185 đến #194). Trước khi chạy lại một job đỏ, đọc log để phân biệt hai loại:
+
+- **Hạ tầng**: `DeadSystemException` hoặc `INSTRUMENTATION_ABORTED: System has crashed`, `Error reading Zip content` khi tải SDK, `adb` từ chối kết nối. Không liên quan mã, chạy lại job.
+- **Test đọc dữ liệu quá sớm**: trang Kênh, Từ vựng và Ôn tập đọc Room ngoài khung hình của test. Dùng `waitUntil` cho tới khi nút cần bấm hiện ra và bật được (ví dụ nút `Làm mới` chỉ bật khi danh sách đã nạp xong), thay vì assert ngay lần compose đầu. Trong `LazyColumn`, mục dưới màn hình chưa được compose: cuộn bằng `performScrollToNode` bên trong `waitUntil`.
+- **Bàn phím che nút**: emulator CI cỡ 320x640 dp; sau khi gõ chữ, bàn phím có thể che `Kiểm tra` và cú chạm giả lập rơi vào bàn phím. Kích hoạt bằng `performSemanticsAction(SemanticsActions.OnClick)` như dịch vụ trợ năng, không dùng `performClick`.
+- Tái hiện cửa sổ nhỏ trên AVD cục bộ bằng `adb -s SERIAL shell wm size 900x1800`, chạy xong thì `wm size reset`.
+
+Một lỗi chỉ đỏ một lần và pass khi chạy lại hai lần liên tiếp trên AVD cục bộ thì ghi vào biên bản PR kèm tên test, API và commit. Lỗi lặp lại lần thứ hai thì sửa test theo các mục trên, không tăng timeout cho qua.
+
 ### Kiểm APK tải từ CI
 
 Chọn ZIP debug và ZIP instrumentation **cùng một CI run**, rồi giải nén vào chung một thư mục mới. Snapshot alpha đã ghi biên bản: [APK debug CI cho `30fa5ee`](https://github.com/thuongtin/OpenLearnTube/actions/runs/47822195124/artifacts/16061321278) ([checksum và biên bản](docs/evidence/handoff-30fa5ee.md); có thể cần đăng nhập GitHub). Tính SHA-256 của hai APK đã giải nén:
