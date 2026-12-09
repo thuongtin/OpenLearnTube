@@ -129,12 +129,13 @@ import org.openlearntube.ui.rememberKeptScrollState
  */
 @Composable internal fun TodayPage(
     m:Desk,history:List<Lesson>,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,openTab:(String)->Unit,
+    sitting:ReviewSitting,
 ) {
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     Column(Modifier.fillMaxSize()) {
         PageColumn(Modifier.weight(1f)) {
             PageTitle("Hôm nay")
-            val review=@Composable { ReviewCard(m,cards,due,reviewed,day) }
+            val review=@Composable { ReviewCard(m,cards,due,reviewed,day,sitting) }
             val resume=@Composable { history.firstOrNull()?.let { ResumeCard(m,it) } }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
             val links=@Composable {
@@ -152,7 +153,7 @@ import org.openlearntube.ui.rememberKeptScrollState
     }
 }
 
-@Composable private fun ReviewCard(m:Desk,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long) = SectionCard {
+@Composable private fun ReviewCard(m:Desk,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,sitting:ReviewSitting) = SectionCard {
     SectionTitle("Ôn tập hôm nay")
     when {
         cards==null || due==null -> Unit
@@ -166,9 +167,12 @@ import org.openlearntube.ui.rememberKeptScrollState
         else -> {
             val fresh=cards.count { it.createdDay==day }
             Stats(due.size,reviewed,fresh)
-            // PRD: with nothing due, Today reports the day as done instead of offering a review.
-            if(due.isEmpty()) InlineBanner("Đã hết thẻ đến hạn.",AppIcons.EventAvailable)
-            else StudyButton("Ôn thẻ đến hạn",AppIcons.Style,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { m.navigate("review") }
+            // PRD: with nothing due, Today reports the day as done instead of offering a review. A card forgotten in
+            // today's sitting still counts as work left until the learner recalls it.
+            val next=remember(cards,due,sitting.on(day)) { sitting.on(day).turn(due,cards.mapTo(HashSet()) { it.id }) }
+            if(next==null) InlineBanner("Đã hết thẻ đến hạn.",AppIcons.EventAvailable)
+            else StudyButton(if(next.repeat) "Ôn lại thẻ vừa quên" else "Ôn thẻ đến hạn",AppIcons.Style,Emphasis.Filled,
+                modifier=Modifier.fillMaxWidth()) { m.navigate("review") }
         }
     }
 }

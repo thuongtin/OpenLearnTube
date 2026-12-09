@@ -113,6 +113,8 @@ private fun contentMax(page:String)=when(page) {
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
     val dueOrNull by remember(day){m.dao.due(day)}.collectAsState(null)
     val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
+    // Above the pages, so leaving review keeps its forgotten cards and Today can offer them.
+    val sitting=rememberSaveable(saver=ReviewSitting.saver) { ReviewSitting(ReviewSession(day)) }
     val view=LocalView.current
     // Speak each new status, including a repeat of the same text such as a second save.
     // A recreated activity does not repeat the banner it already showed.
@@ -159,7 +161,7 @@ private fun contentMax(page:String)=when(page) {
                                 bar -> WindowInsetsSides.Top+WindowInsetsSides.Horizontal
                                 else -> WindowInsetsSides.Vertical+WindowInsetsSides.Horizontal
                             }
-                            PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cardsOrNull,packs,dueOrNull,reviewed,day,pages,::finishSearchInput,::open)
+                            PageArea(m,Modifier.weight(1f).windowInsetsPadding(insets.only(sides)),width,topLevel,goBack,history,cardsOrNull,packs,dueOrNull,reviewed,day,sitting,pages,::finishSearchInput,::open)
                             if(bar) NavigationBar(Modifier.testTag("navigation-bar"),containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
                                 destinations.forEach { d -> NavItem(m,d) { open(d.page) } }
                             }
@@ -227,7 +229,7 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
 /** Shared status rows and the current page, with a back button and title on pushed pages. */
 @Composable private fun PageArea(
     m:Desk,modifier:Modifier,width:WidthClass,topLevel:Boolean,goBack:()->Unit,
-    history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,
+    history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,sitting:ReviewSitting,
     pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -255,7 +257,7 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
         val max=contentMax(m.page)?.takeIf { width!=WidthClass.Compact }
         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.TopCenter) {
             Box(if(max!=null) Modifier.widthIn(max=max).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,finishSearchInput,openTab) }
+                pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,sitting,finishSearchInput,openTab) }
             }
         }
     }
@@ -263,17 +265,17 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
 
 @Composable private fun Page(
     m:Desk,history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,
-    finishSearchInput:()->Unit,openTab:(String)->Unit,
+    sitting:ReviewSitting,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) = when(m.page) {
     "watch" -> Watch(m)
     "channels" -> ChannelsPage(m,history,cards.orEmpty())
     "channel" -> ChannelPage(m,history,cards.orEmpty())
     "library" -> Library(m,packs,history)
     "vocab" -> Vocab(m,cards.orEmpty())
-    "review" -> Review(m,due,cards.orEmpty(),day)
+    "review" -> Review(m,due,cards,sitting,day)
     "quiz" -> Quiz(m,cards.orEmpty())
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
     "search" -> SearchPage(m,finishSearchInput,openTab)
-    else -> TodayPage(m,history,cards,due,reviewed,day,openTab)
+    else -> TodayPage(m,history,cards,due,reviewed,day,openTab,sitting)
 }

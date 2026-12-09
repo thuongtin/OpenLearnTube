@@ -1,6 +1,11 @@
 package org.openlearntube
 
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
 
 /** The card the review page shows now: a due card, or a forgotten one shown again when [due] is null. */
 data class ReviewTurn(val card:Long,val due:Due?) { val repeat get()=due==null }
@@ -34,6 +39,12 @@ data class ReviewSession(
         return copy(count=count+1,again=if(quality<3) rest+turn.card else rest,done=turn.due?.let { done+it } ?: done)
     }
 
+    /**
+     * Takes back [graded] for a due [turn] whose grade did not reach the database, so the card is due again and can be
+     * graded once more. A forgotten card queued by that grade leaves the queue with it.
+     */
+    fun failed(turn:ReviewTurn)=copy(count=(count-1).coerceAtLeast(0),again=again-turn.card,done=turn.due?.let { done-it } ?: done)
+
     /** Starts the count again for the next sitting, still hiding the cards graded in this one. */
     fun finished()=copy(count=0,again=emptyList())
 
@@ -46,6 +57,26 @@ data class ReviewSession(
                 ReviewSession(v[0],v[1].toInt(),v.subList(3,3+n).toList(),
                     v.drop(3+n).chunked(2).mapTo(mutableSetOf()) { (id,rev) -> Due(id,rev.toInt()) })
             },
+        )
+    }
+}
+
+/**
+ * Today's [ReviewSession], kept above the pages so Today can offer forgotten cards that are still to be recalled after
+ * the learner leaves the review page.
+ */
+@Stable class ReviewSitting(start:ReviewSession) {
+    private var kept by mutableStateOf(start)
+
+    /** The sitting for [day]. One kept from an earlier day, for example restored after midnight, starts over. */
+    fun on(day:Long):ReviewSession = kept.takeIf { it.day==day } ?: ReviewSession(day)
+
+    fun update(day:Long,change:(ReviewSession)->ReviewSession) { kept=change(on(day)) }
+
+    companion object {
+        val saver=Saver<ReviewSitting,Any>(
+            save={ with(ReviewSession.saver) { save(it.kept) } },
+            restore={ v -> ReviewSession.saver.restore(v)?.let(::ReviewSitting) },
         )
     }
 }

@@ -121,4 +121,32 @@ class ReviewSessionTest {
             assertEquals(s,ReviewSession.saver.restore(saved))
         }
     } }
+
+    @Test fun anUnsavedGradeLeavesTheCardDueAgain() {
+        val due=listOf(Due(1,0),Due(2,0))
+        val turn=checkNotNull(ReviewSession(day).turn(due,setOf(1,2)))
+        val graded=ReviewSession(day).graded(turn,2)
+        assertEquals(2L,graded.turn(due,setOf(1,2))?.card)
+        val back=graded.failed(turn)
+        assertEquals(ReviewSession(day),back)
+        assertEquals(turn,back.turn(due,setOf(1,2)))
+        // Grading it again once storage works queues the repeat as before.
+        assertEquals(graded,back.graded(turn,2))
+    }
+
+    @Test fun aSittingKeptOverMidnightStartsOver() {
+        val turn=ReviewTurn(1,Due(1,0))
+        val sitting=ReviewSitting(ReviewSession(day))
+        sitting.update(day) { it.graded(turn,2) }
+        assertEquals(1,sitting.on(day).count)
+        assertEquals(listOf(1L),sitting.on(day).again)
+        assertEquals(ReviewSession(day+1),sitting.on(day+1))
+        val scope=SaverScope { true }
+        val restored=ReviewSitting.saver.restore(with(ReviewSitting.saver) { scope.save(sitting) }!!)!!
+        assertEquals(sitting.on(day),restored.on(day))
+        // Restored the next day, yesterday's count and repeats are gone.
+        assertEquals(ReviewSession(day+1),restored.on(day+1))
+        restored.update(day+1) { it.graded(ReviewTurn(2,Due(2,3)),5) }
+        assertEquals(ReviewSession(day+1,1,emptyList(),setOf(Due(2,3))),restored.on(day+1))
+    }
 }

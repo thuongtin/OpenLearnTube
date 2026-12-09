@@ -73,4 +73,22 @@ class ReviewSessionUiTest {
         turn("Thẻ 1 / 1", owned[2], "Nhớ")
         waitFor("Đã hết thẻ đến hạn.")
     }
+
+    @Test fun todayReopensAForgottenCardAfterLeavingReview() {
+        seed("harbour")
+        val first = owned.single()
+        press("Ôn thẻ đến hạn")
+        turn("Thẻ 1 / 1", first, "Quên")
+        waitFor("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.")
+        // The first grade moved the card to a later day, so Room has nothing due; the repeat is still owed.
+        assertTrue(runBlocking { dao.due(today()).first() }.none { it.id == first.id })
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        press("Ôn lại thẻ vừa quên")
+        turn("Thẻ 2 / 2", first, "Nhớ")
+        waitFor("Đã hết thẻ đến hạn.")
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Đã hết thẻ đến hạn.")
+        assertTrue(ui.onAllNodes(hasText("Ôn lại thẻ vừa quên") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+        assertEquals(1, revision(first))
+    }
 }
