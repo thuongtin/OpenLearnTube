@@ -318,6 +318,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
 
 @Composable private fun LessonIdentity(m:Desk,v:Video) {
     Text(v.title,Modifier.padding(top=4.dp).semantics { heading() },style=MaterialTheme.typography.titleLarge)
+    VideoChannel(m,v)
     val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
     val marked=marks.any{it.id==v.id}
     StudyButton(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài",if(marked) AppIcons.Bookmark else AppIcons.BookmarkBorder,Emphasis.Outlined) {

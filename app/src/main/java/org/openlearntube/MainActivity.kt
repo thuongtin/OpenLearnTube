@@ -80,6 +80,7 @@ class MainActivity:ComponentActivity() {
 private class Destination(val page:String,val label:String,val icon:ImageVector)
 private val destinations=listOf(
     Destination("home","Hôm nay",AppIcons.EventAvailable),
+    Destination("channels","Kênh",AppIcons.Subscriptions),
     Destination("search","Tìm",Icons.Outlined.Search),
     Destination("library","Thư viện",AppIcons.Folder),
     Destination("vocab","Sổ từ",AppIcons.Book),
@@ -265,6 +266,8 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) = when(m.page) {
     "watch" -> Watch(m)
+    "channels" -> ChannelsPage(m,history,cards.orEmpty())
+    "channel" -> ChannelPage(m,history,cards.orEmpty())
     "library" -> Library(m,packs,history)
     "vocab" -> Vocab(m,cards.orEmpty())
     "review" -> Review(m,due.orEmpty(),cards.orEmpty(),reviewed)

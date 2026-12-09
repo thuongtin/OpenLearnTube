@@ -1,0 +1,157 @@
+package org.openlearntube
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+/** The channel pages on the real app frame; only the channel source is replaced. */
+class ChannelsUiTest {
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+    private lateinit var desk:Desk
+    private val a="UCHaHD477h-FeBbVh9Sh7syA"
+    private val source=ChannelBoardTest.FakeChannels().apply {
+        pages[a]=ChannelPage(a,"Fixture English","fixtureenglish",listOf(
+            ListedVideo("fixtvid0001","Phrasal verbs at work",754,System.currentTimeMillis()-3*3_600_000,false,CaptionState.EN_MANUAL),
+            ListedVideo("fixtvid0002","Weather words",300,System.currentTimeMillis()-5*86_400_000L,true,CaptionState.NO_EN),
+            ListedVideo("fixtvid0003","News review",620,System.currentTimeMillis()-9*86_400_000L,true),
+        ))
+    }
+    private val switch=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Switch)
+    private val tab=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
+
+    private fun forget()=runBlocking { StudyDb.get(ui.activity.application).channels().unfollow(a) }
+    @Before fun before()=forget()
+    @After fun after()=forget()
+
+    private fun show(width:Dp=400.dp,height:Dp=800.dp,fontScale:Float?=null) {
+        ui.runOnUiThread {
+            desk=Desk(ui.activity.application as Application,channelSource=source,hasNetwork={ true }) { _,_->emptyList() }
+        }
+        ui.setContent {
+            val base=LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density,fontScale ?: base.fontScale)) {
+                Box(Modifier.wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(width,height)) { App(desk) }
+            }
+        }
+        ui.onNode(hasText("Kênh") and tab).performClick()
+        ui.runOnIdle { assertEquals("channels",desk.page) }
+    }
+
+    private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
+    private fun present(m:SemanticsMatcher)=ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(m:SemanticsMatcher)=ui.waitUntil(15_000) { present(m) }
+
+    private fun followFixture() {
+        button("Thêm kênh").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("youtube.com/@fixtureenglish")
+        button("Theo dõi").performClick()
+        ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
+    }
+
+    @Test fun emptyPageOffersAddAndImportWithoutRefresh() {
+        show()
+        ui.onNodeWithText("Chưa theo dõi kênh nào").assertExists()
+        button("Làm mới").assertIsNotEnabled()
+        button("Thêm kênh").assertIsEnabled()
+        button("Nhập danh sách kênh từ tệp").assertIsEnabled()
+        ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).assertIsOff()
+        assertEquals(0,source.calls.get())
+    }
+
+    @Test fun addDialogRejectsVideoLinksBeforeAnyRequest() {
+        show()
+        button("Thêm kênh").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("https://youtu.be/dQw4w9WgXcQ")
+        button("Theo dõi").performClick()
+        ui.onNodeWithText(ChannelBoard.NOT_A_CHANNEL).assertExists()
+        assertEquals(0,source.calls.get())
+        button("Hủy").performClick()
+    }
+
+    @Test fun followListsUploadsWithCaptionMarksAndUnfollowReturns() {
+        show()
+        followFixture()
+        ui.onNode(hasText("Fixture English") and isHeading()).assertExists()
+        ui.onNodeWithText("Đã theo dõi Fixture English.").assertExists()
+        // One button per upload; screen readers hear length, date, captions and the mark.
+        val first=hasText("Phrasal verbs at work") and hasClickAction()
+        waitFor(first)
+        ui.onNode(first).assert(hasText("12:34, 3 giờ trước, có phụ đề tiếng Anh thủ công"))
+        ui.onNode(hasText("Weather words") and hasClickAction()).assert(hasText("5:00, khoảng 5 ngày trước, không có phụ đề tiếng Anh"))
+        // The short visual tag is replaced by the spoken words above for screen readers.
+        ui.onNodeWithText("EN · thủ công",useUnmergedTree=true).assertExists()
+        ui.onNode(hasText("Kiểm tra phụ đề tiếng Anh: News review") and hasClickAction()).assertIsEnabled()
+
+        // Back to the feed: the filter keeps only the upload known to have English captions.
+        ui.runOnIdle { desk.back() }
+        ui.runOnIdle { assertEquals("channels",desk.page) }
+        waitFor(hasText("Weather words"))
+        ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).performClick().assertIsOn()
+        waitFor(hasText("Phrasal verbs at work"))
+        ui.onAllNodes(hasText("Weather words")).assertCountEquals(0)
+        ui.onNode(hasText("Kiểm tra phụ đề của 1 video mới nhất chưa rõ") and hasClickAction()).assertExists()
+
+        // Unfollowing asks first, then leaves the channel page.
+        ui.runOnIdle { desk.openChannel(a) }
+        button("Bỏ theo dõi Fixture English").performClick()
+        ui.onNodeWithText("Bỏ theo dõi kênh?").assertExists()
+        ui.onAllNodes(hasText("Bỏ theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).performClick()
+        ui.waitUntil(10_000) { runBlocking { desk.channels.dao.channel(a)==null } }
+        ui.runOnIdle { assertEquals("channels",desk.page) }
+    }
+
+    @Test fun expandedWindowShowsChannelsBesideTheFeed() {
+        show(width=1000.dp,height=760.dp)
+        followFixture()
+        ui.runOnIdle { desk.back() }
+        waitFor(hasText("Kênh đang theo dõi (1)"))
+        // The frame is wider than the test screen, so compare positions instead of visibility.
+        val channels=ui.onNode(hasText("Fixture English") and hasClickAction()).assertExists().getUnclippedBoundsInRoot()
+        val upload=ui.onNode(hasText("Phrasal verbs at work") and hasClickAction()).assertExists().getUnclippedBoundsInRoot()
+        val heading=ui.onNodeWithText("Video mới").assertExists().getUnclippedBoundsInRoot()
+        assertTrue("uploads sit right of the channel list",upload.left>=channels.right && heading.left>=channels.right)
+        assertTrue("both lists start at the same height",upload.top<channels.bottom && channels.top<upload.bottom)
+        // No segmented switch on wide windows: both lists are already visible.
+        ui.onAllNodes(hasText("Kênh (1)")).assertCountEquals(0)
+    }
+
+    @Test fun doubleFontKeepsEveryActionReachable() {
+        show(width=400.dp,height=800.dp,fontScale=2f)
+        followFixture()
+        // Large text drops the placeholder image and wraps the title instead of clipping the row.
+        val first=hasText("Phrasal verbs at work") and hasClickAction()
+        waitFor(first)
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(first)
+        ui.onNode(first).assertIsDisplayed()
+        ui.runOnIdle { desk.back() }
+        for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp")) {
+            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label) and hasClickAction())
+            button(label).assertIsDisplayed().assertIsEnabled()
+        }
+        val channelsTab=hasText("Kênh (1)") and hasClickAction()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(channelsTab)
+        ui.onNode(channelsTab).assertIsDisplayed().performClick()
+        waitFor(hasText("Fixture English") and hasClickAction())
+        assertEquals(ChannelProblem.NONE,runBlocking { desk.channels.dao.channel(a)?.problem })
+    }
+}

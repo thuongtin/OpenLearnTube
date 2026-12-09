@@ -7,6 +7,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList.YouTube
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
@@ -24,6 +25,10 @@ data class Video(val id: String, val title: String, val video: String?, val audi
                  val englishCaptions:CaptionState=CaptionState.UNKNOWN)
 /** One search result. Channel and length come with the result page, so showing them needs no extra request. */
 data class Hit(val id: String, val title: String, val channel: String = "", val seconds: Long = -1)
+/** One channel search result; [id] is the stable UC channel ID, so following it needs no request. */
+data class ChannelHit(val id:String,val name:String)
+/** What one search request found: videos, and the channels the same result page listed. */
+data class Found(val videos:List<Hit>,val channels:List<ChannelHit> = emptyList())
 interface VideoSource { fun search(query: String): List<Hit>; fun resolve(id: String): Video }
 class SourceDenied internal constructor(val httpStatus:Int): IOException("Source denied access")
 private class SourceOp(val name:String) {
@@ -101,6 +106,18 @@ object YoutubeSource : VideoSource {
         val x = YouTube.getSearchExtractor(query,listOf("videos"),"")
         x.fetchPage()
         x.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item -> id(item.url)?.let { Hit(it,item.name,item.uploaderName.orEmpty(),item.duration) } }
+    }
+    /** One unfiltered search request; its result page lists matching channels beside the videos. */
+    fun find(query:String) = operation("SEARCH") {
+        val x = YouTube.getSearchExtractor(query)
+        x.fetchPage()
+        val items=x.initialPage.items
+        Found(
+            items.filterIsInstance<StreamInfoItem>().mapNotNull { item -> id(item.url)?.let { Hit(it,item.name,item.uploaderName.orEmpty(),item.duration) } },
+            items.filterIsInstance<ChannelInfoItem>().mapNotNull { item ->
+                (ChannelRef.parse(item.url.orEmpty()) as? ChannelRef.Id)?.let { ChannelHit(it.id,item.name.orEmpty().trim().ifEmpty { it.id }) }
+            }.distinctBy { it.id },
+        )
     }
     override fun resolve(id: String) = operation("RESOLVE") {
         require(key.matches(id))

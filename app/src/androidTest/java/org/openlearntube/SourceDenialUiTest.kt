@@ -114,7 +114,7 @@ class SourceDenialUiTest {
         waitForResponse()
         ui.onNodeWithText(retry).assertIsDisplayed()
         query("https://example.invalid/watch?v=FixtureOL03")
-        ui.onNodeWithText("Hãy dùng liên kết video YouTube.").assertIsDisplayed()
+        ui.onNodeWithText("Hãy dùng liên kết video hoặc kênh YouTube.").assertIsDisplayed()
         assertEquals("Invalid typed links must retire the old retry",0,
             ui.onAllNodesWithText(retry).fetchSemanticsNodes().size)
         assertEquals(1,calls.get())
