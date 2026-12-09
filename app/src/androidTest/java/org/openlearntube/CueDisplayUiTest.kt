@@ -15,7 +15,7 @@ class CueDisplayUiTest {
         ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
         val player=ui.runOnIdle { Playback.running.value!!.engine }
         ui.runOnIdle { player.pause();player.seekTo(0) }
-        button("Bật chế độ Học").performScrollTo().performClick()
+        button("Bật chế độ Học").performClick()
         ui.waitUntil(10000) { hasWord("learn") }
         // The redesigned study card puts its position row and display toggles above the
         // sentence, so a short phone may need to scroll to the word chips.
@@ -41,7 +41,7 @@ class CueDisplayUiTest {
         ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
         val player=ui.runOnIdle { Playback.running.value!!.engine }
         ui.runOnIdle { player.pause();player.seekTo(6500) }
-        button("Bật chế độ Học").performScrollTo().performClick()
+        button("Bật chế độ Học").performClick()
         ui.waitUntil(10000) { hasWord("train") }
         // Continuous play runs past the last sentence into the end of the media.
         ui.runOnIdle { player.play() }

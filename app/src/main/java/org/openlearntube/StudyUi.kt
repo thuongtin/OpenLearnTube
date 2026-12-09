@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -158,23 +160,24 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     val words=remember(cue) { cue?.let { tokens.findAll(it.text).toList() }.orEmpty() }
     LaunchedEffect(words,m.showIpa,m.hidden) { if(m.showIpa && !m.hidden) m.requestIpa(words.map { it.value }) }
     Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=scheme.surfaceContainerLow) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            // Without a cue or badge the position row is empty; skip it so the card keeps one gap.
-            if(cue!=null || showBadge) FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            // The position and the text toggles share one row; with large text the toggles wrap under it.
+            FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(0.dp)) {
                 // FlowRow has no item alignment parameter in Compose 1.7, so each item centers itself.
                 val center=Modifier.align(Alignment.CenterVertically)
                 val index=cue?.let(lines::indexOf) ?: -1
-                if(index>=0) Text("Câu ${index+1} / ${lines.size}",center,style=MaterialTheme.typography.labelLarge,color=scheme.primary)
-                if(cue!=null) Text("${clock(cue.start)} - ${clock(cue.end)}",center,style=MaterialTheme.typography.labelMedium,
-                    color=scheme.onSurfaceVariant)
+                if(index>=0 || cue!=null) Row(center,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(index>=0) Text("Câu ${index+1} / ${lines.size}",style=MaterialTheme.typography.labelLarge,color=scheme.primary)
+                    if(cue!=null) Text("${clock(cue.start)} - ${clock(cue.end)}",style=MaterialTheme.typography.labelMedium,
+                        color=scheme.onSurfaceVariant)
+                }
                 if(showBadge) TrackBadge(v.en?.auto==true,center)
-            }
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                if(!m.hidden) StudyButton(if(m.showIpa)"Ẩn IPA" else "Hiện IPA",AppIcons.Style,Emphasis.Text) { m.showIpa=!m.showIpa }
-                if(!m.hidden && v.vi!=null) StudyButton(if(m.showVi)"Ẩn VI" else "Hiện VI",
-                    if(m.showVi) AppIcons.VisibilityOff else AppIcons.Visibility,Emphasis.Text) { m.showVi=!m.showVi }
-                StudyButton(if(m.hidden)"Hiện lời" else "Ẩn lời",
-                    if(m.hidden) AppIcons.Visibility else AppIcons.VisibilityOff,Emphasis.Text) { m.hidden=!m.hidden }
+                Spacer(Modifier.weight(1f))
+                Row(center,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    if(!m.hidden) TextToggle("IPA",m.showIpa,if(m.showIpa)"Ẩn IPA" else "Hiện IPA") { m.showIpa=!m.showIpa }
+                    if(!m.hidden && v.vi!=null) TextToggle("VI",m.showVi,if(m.showVi)"Ẩn VI" else "Hiện VI") { m.showVi=!m.showVi }
+                    TextToggle("Lời",!m.hidden,if(m.hidden)"Hiện lời" else "Ẩn lời") { m.hidden=!m.hidden }
+                }
             }
             when {
                 m.hidden -> Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -206,7 +209,8 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
                     if(m.showVi) Transcript.translation(cue,v.vi?.lines.orEmpty())?.let {
                         Text(it.text,style=if(large) StudyType.translationLarge else StudyType.translation,color=scheme.onSurfaceVariant)
                     }
-                    Text("Chạm từ để tra hoặc mở rộng thành cụm",style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+                    // The hint teaches the gesture; once a lookup has opened it only takes room.
+                    if(!m.lookupHintSeen) Text("Chạm từ để tra hoặc mở rộng thành cụm",style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
                 }
             }
         }
@@ -218,19 +222,47 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     Text(text,modifier.clearAndSetSemantics { },style=if(large) StudyType.sentenceLarge else StudyType.sentence)
 }
 
+/**
+ * A compact on or off chip for what the card shows, such as IPA. It keeps the 48dp touch target
+ * and says the action, for example "Ẩn IPA", to screen readers.
+ */
+@Composable internal fun TextToggle(text:String,on:Boolean,action:String,onClick:()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Box(
+        Modifier.buttonSemantics(action,true,remember { ButtonFocus() },onClick=onClick)
+            .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch).clip(RoundedCornerShape(16.dp)).clickable(onClick=onClick),
+        contentAlignment=Alignment.Center,
+    ) {
+        val shape=RoundedCornerShape(8.dp)
+        Row(
+            Modifier.clip(shape).background(if(on) scheme.secondaryContainer else Color.Transparent)
+                .then(if(on) Modifier else Modifier.border(1.dp,scheme.outlineVariant,shape))
+                .padding(horizontal=8.dp,vertical=4.dp),
+            verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(4.dp),
+        ) {
+            val tint=if(on) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+            Icon(if(on) AppIcons.Visibility else AppIcons.VisibilityOff,null,Modifier.size(16.dp),tint=tint)
+            Text(text,style=MaterialTheme.typography.labelLarge,color=tint)
+        }
+    }
+}
+
 /** The transcript heading with the caption track badge. */
 @Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier) {
-    Row(modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically,
+    Row(modifier.fillMaxWidth().padding(top=4.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Lời theo thời gian",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
         TrackBadge(auto)
     }
 }
 
-/** One caption line. Tapping it plays from that line, or plays it once with a screen reader. */
+/**
+ * One caption line: its start time and its text on one row. Tapping it plays from that line, or
+ * plays it once with a screen reader. The playing line is tinted and marked with a bar.
+ */
 @Composable internal fun TranscriptRow(
     line:Line,
-    number:Int,
     active:Boolean,
     action:String,
     onClick:()->Unit,
@@ -247,31 +279,28 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
             role=Role.Button
             text=AnnotatedString(line.text)
             stateDescription=stamp
+            if(active) selected=true
             onClick(action) { onClick(); true }
         }.clickable(onClick=onClick)
             .background(if(active) scheme.primaryContainer.copy(alpha=.55f) else Color.Transparent)
-            .heightIn(min=56.dp)
+            .heightIn(min=Dimens.touch)
             .height(IntrinsicSize.Min),
     ) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(if(active) scheme.primary else Color.Transparent))
-        val meta=@Composable {
-            Text("$number",style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
-            Text(time,style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
+        val stampText=@Composable {
+            Text(time,style=MaterialTheme.typography.labelMedium,color=if(active) scheme.primary else scheme.onSurfaceVariant)
         }
-        val body=@Composable {
-            if(active) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                Icon(AppIcons.GraphicEq,null,Modifier.size(14.dp),tint=scheme.primary)
-                Text("Đang phát",style=MaterialTheme.typography.labelSmall,color=scheme.primary)
-            }
-            Text(line.text,style=if(active) StudyType.lyricActive else StudyType.lyric,
+        val body=@Composable { mod:Modifier ->
+            Text(line.text,mod,style=if(active) StudyType.lyricActive else StudyType.lyric,
                 color=if(active) scheme.onPrimaryContainer else scheme.onSurface)
         }
-        if(stacked) Column(Modifier.weight(1f).padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { meta() }
-            body()
-        } else Row(Modifier.weight(1f).padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.widthIn(min=40.dp)) { meta() }
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) { body() }
+        if(stacked) Column(Modifier.weight(1f).padding(horizontal=12.dp,vertical=6.dp)) {
+            stampText()
+            body(Modifier)
+        } else Row(Modifier.weight(1f).padding(horizontal=12.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            // The time sits on the text's first line instead of a column of its own lines.
+            Box(Modifier.widthIn(min=36.dp).alignByBaseline()) { stampText() }
+            body(Modifier.weight(1f).alignByBaseline())
         }
     }
 }
@@ -382,11 +411,48 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
         }
         SpeedChoice(a)
     } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+        // One row, as in Enjoy's player controls: the speed is a menu beside the sentence controls.
         loop(Modifier.weight(1f))
         previous(Modifier.weight(1f))
         ListenOnce(a,round=true,modifier=Modifier.weight(1.2f))
         next(Modifier.weight(1f))
         continuous(Modifier.weight(1f))
+        SpeedMenu(a,Modifier.weight(1f))
+    }
+}
+
+/** The playback speed as one footer control that opens the three choices. */
+@Composable internal fun SpeedMenu(a:StudyActions,modifier:Modifier=Modifier) {
+    val scheme=MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    val current=studySpeeds.firstOrNull { kotlin.math.abs(a.speed-it.first)<.01f }?.second ?: "%.2f×".format(a.speed)
+    Box(modifier,contentAlignment=Alignment.Center) {
+        Column(
+            Modifier.buttonSemantics("Tốc độ $current",true,remember { ButtonFocus() },onClick={ open=true })
+                .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
+                .clip(MaterialTheme.shapes.medium)
+                .clickable { open=true }
+                .padding(horizontal=4.dp,vertical=4.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(width=48.dp,height=32.dp),contentAlignment=Alignment.Center) {
+                Text(current,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+            }
+            Text("Tốc độ",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,color=scheme.onSurface)
+        }
+        DropdownMenu(open,{ open=false }) {
+            studySpeeds.forEach { (value,label) ->
+                val on=kotlin.math.abs(a.speed-value)<.01f
+                val choose={ a.setSpeed(value); open=false }
+                DropdownMenuItem(
+                    text={ Text(label,style=MaterialTheme.typography.labelLarge) },
+                    onClick=choose,
+                    leadingIcon={ Icon(if(on) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,null,Modifier.size(20.dp)) },
+                    modifier=Modifier.semantics { selected=on }
+                        .buttonSemantics(label,true,remember { ButtonFocus() },role=Role.RadioButton,onClick=choose),
+                )
+            }
+        }
     }
 }
 
@@ -413,12 +479,9 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
 @Composable internal fun StudyControls(a:StudyActions,compact:Boolean,modifier:Modifier=Modifier) {
     Surface(modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            .padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             if(compact) ListenOnce(a,round=false)
-            else {
-                SpeedChoice(a,Modifier.align(Alignment.CenterHorizontally))
-                PlaybackModes(a,inline=false)
-            }
+            else PlaybackModes(a,inline=false)
         }
     }
 }

@@ -81,7 +81,7 @@ class PartialTransferUiTest {
     }
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
-    private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    private fun click(t:String)=ui.onNodeWithText(t).scrollIntoView().performClick()
     // Today keeps the open lesson in a mini player under the scrolling page, so it needs no scroll.
     private fun backToPlayer()=ui.onNode(hasText("Về trình phát") and hasClickAction()).assertIsDisplayed().performClick()
     // Toggling study mode recomposes the lesson list. Matching it before exactly one list
@@ -134,7 +134,7 @@ class PartialTransferUiTest {
     // computed from one frame. Tap with real input once the target has settled.
     private fun settledClick(t:String){
         val node=ui.onNode(hasText(t) and hasClickAction())
-        node.performScrollTo()
+        node.scrollIntoView()
         pressInRealWindow(node)
     }
     private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {

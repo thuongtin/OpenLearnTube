@@ -37,7 +37,7 @@ class PlayerFailureUiTest {
     private fun log(s:String)=Log.i("OLT-F1",s)
     private fun until(f:()->Boolean)=ui.waitUntil(65000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
-    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
+    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).scrollIntoView().performClick()
     private fun source(url:String){
         ui.runOnIdle{Playback.running.value!!.open(Sample.read(ctx).copy(video=url,audio=null),start)}
     }
