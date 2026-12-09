@@ -84,18 +84,26 @@ data class Due(val id:Long,val revision:Int)
     @Query("DELETE FROM OfflinePack WHERE source=:source AND kind=:kind AND directory=:directory") abstract suspend fun forget(source:String,kind:String,directory:String):Int
     @Query("SELECT directory FROM OfflinePack") abstract suspend fun directories():List<String>
 }
-@Database(entities=[Bookmark::class,Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class],version=2)
+@Database(entities=[Bookmark::class,Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class,
+    Channel::class,FeedVideo::class],version=3)
 abstract class StudyDb:RoomDatabase() {
     abstract fun dao():StudyDao
+    abstract fun channels():ChannelDao
     companion object {
         val migration1to2=object:androidx.room.migration.Migration(1,2) {
             override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS Bookmark (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
             }
         }
+        /** Adds the followed channels and their cached uploads; every version 2 table is left as it is. */
+        val migration2to3=object:androidx.room.migration.Migration(2,3) {
+            override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
+                CHANNEL_TABLES.forEach(db::execSQL)
+            }
+        }
         @Volatile private var instance:StudyDb?=null
         fun get(c:Context):StudyDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2).build().also { instance=it }
+            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2,migration2to3).build().also { instance=it }
         }
     }
 }

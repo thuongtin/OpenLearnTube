@@ -51,4 +51,59 @@ class StudyMigrationTest {
             instrumentation.targetContext.deleteDatabase(name)
         }
     }
+
+    @Test fun versionTwoRowsSurviveAddingChannels() {
+        val name = "migration-${UUID.randomUUID()}.db"
+        val tables = listOf("Bookmark", "Lesson", "CaptionTrack", "Cue", "Card", "ReviewState", "ReviewEvent", "OfflinePack")
+        fun snapshot(db: SupportSQLiteDatabase) = tables.associateWith { table ->
+            db.query("SELECT * FROM `$table`").use { cursor ->
+                assertTrue(table, cursor.moveToFirst())
+                val row = cursor.columnNames.associateWith { cursor.getString(cursor.getColumnIndexOrThrow(it)) }
+                assertFalse(table, cursor.moveToNext())
+                row
+            }
+        }
+        try {
+            val before = helper.createDatabase(name, 2).use { db ->
+                db.execSQL("INSERT INTO Bookmark VALUES ('lesson','Fixture')")
+                db.execSQL("INSERT INTO Lesson VALUES ('lesson','Fixture',3300,12345)")
+                db.execSQL("INSERT INTO CaptionTrack VALUES ('lesson','en',1,'ttml')")
+                db.execSQL("INSERT INTO Cue VALUES ('lesson','en',0,3000,6000,'A ticket')")
+                db.execSQL("INSERT INTO Card VALUES (31,'lesson','Fixture',3000,6000,'A ticket',2,8,'fare',100)")
+                db.execSQL("INSERT INTO ReviewState VALUES (31,101,1,1,2.6,1)")
+                db.execSQL("INSERT INTO ReviewEvent VALUES (53,31,0,5,100,67890)")
+                db.execSQL("INSERT INTO OfflinePack VALUES ('lesson','video','fixture-pack','Fixture')")
+                snapshot(db)
+            }
+            helper.runMigrationsAndValidate(name, 3, true, StudyDb.migration2to3).use { db ->
+                assertEquals(before, snapshot(db))
+                db.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+                for (table in listOf("Channel", "FeedVideo")) db.query("SELECT 1 FROM `$table`").use { assertFalse(table, it.moveToFirst()) }
+                db.execSQL("INSERT INTO Channel VALUES ('UCHaHD477h-FeBbVh9Sh7syA','BBC Learning English',NULL,1,NULL,0)")
+                db.execSQL("INSERT INTO FeedVideo VALUES ('nymoLQzsrsA','UCHaHD477h-FeBbVh9Sh7syA','Weather words',244,2,1,0,3)")
+                db.execSQL("PRAGMA foreign_keys=ON")
+                db.execSQL("DELETE FROM Channel")
+                // Unfollowing removes cached uploads, never learning data.
+                db.query("SELECT 1 FROM FeedVideo").use { assertFalse(it.moveToFirst()) }
+                assertEquals(before, snapshot(db))
+            }
+        } finally {
+            instrumentation.targetContext.deleteDatabase(name)
+        }
+    }
+
+    @Test fun versionOneMigratesThroughToTheCurrentSchema() {
+        val name = "migration-${UUID.randomUUID()}.db"
+        try {
+            helper.createDatabase(name, 1).use { db -> db.execSQL("INSERT INTO Lesson VALUES ('lesson','Fixture',3300,12345)") }
+            helper.runMigrationsAndValidate(name, 3, true, StudyDb.migration1to2, StudyDb.migration2to3).use { db ->
+                db.query("SELECT position FROM Lesson WHERE id='lesson'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(3300L, it.getLong(0))
+                }
+            }
+        } finally {
+            instrumentation.targetContext.deleteDatabase(name)
+        }
+    }
 }
