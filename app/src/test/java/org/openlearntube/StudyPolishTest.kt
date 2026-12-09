@@ -36,11 +36,16 @@ class StudyPolishTest {
         }
     } }
 
-    @Test fun playingMeansPlayRequestedAndNotEnded() { runBlocking {
+    @Test fun playingMeansPlayRequestedAndNotEndedOrSuppressed() { runBlocking {
         val states=listOf(Player.STATE_IDLE,Player.STATE_BUFFERING,Player.STATE_READY,Player.STATE_ENDED)
-        checkAll(Arb.boolean(),Arb.element(states)) { wanted,state ->
-            assertEquals(wanted && (state==Player.STATE_READY || state==Player.STATE_BUFFERING),playingNow(wanted,state))
+        val reasons=listOf(Player.PLAYBACK_SUPPRESSION_REASON_NONE,Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+            Player.PLAYBACK_SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT)
+        checkAll(Arb.boolean(),Arb.element(states),Arb.element(reasons)) { wanted,state,reason ->
+            val moving=wanted && reason==Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state==Player.STATE_READY || state==Player.STATE_BUFFERING)
+            assertEquals(moving,playingNow(wanted,state,reason))
         }
+        // A call holding audio focus keeps play requested and the player ready, but nothing plays.
+        assertFalse(playingNow(true,Player.STATE_READY,Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS))
         assertTrue(playingNow(true,Player.STATE_BUFFERING))
         assertFalse(playingNow(true,Player.STATE_ENDED))
         assertFalse(playingNow(false,Player.STATE_READY))

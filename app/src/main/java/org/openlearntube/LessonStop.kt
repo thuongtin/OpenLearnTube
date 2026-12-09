@@ -24,9 +24,13 @@ internal fun resumeLine(id:String,stored:Long,live:LiveStop?):String=when {
     else -> "Dừng ở ${clock(live.position)}"
 }
 
-/** Playing as the learner sees it: buffering after Play still counts, an ended lesson does not. */
-internal fun playingNow(playWhenReady:Boolean,state:Int)=
-    playWhenReady && (state==Player.STATE_READY || state==Player.STATE_BUFFERING)
+/**
+ * Playing as the learner sees it: buffering after Play still counts, an ended lesson does not, and neither does one
+ * held silent by a [suppression] such as a call taking audio focus, which keeps play requested while nothing moves.
+ */
+internal fun playingNow(playWhenReady:Boolean,state:Int,suppression:Int=Player.PLAYBACK_SUPPRESSION_REASON_NONE)=
+    playWhenReady && suppression==Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+        (state==Player.STATE_READY || state==Player.STATE_BUFFERING)
 
 /** The live stop of the lesson in the player, refreshed every second while shown. */
 @Composable internal fun rememberLiveStop():LiveStop? {
@@ -38,7 +42,7 @@ internal fun playingNow(playWhenReady:Boolean,state:Int)=
             live=running?.source?.let { source ->
                 runCatching {
                     val engine=running.engine
-                    LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState))
+                    LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason))
                 }.getOrNull()
             }
             delay(1000)
