@@ -598,14 +598,21 @@ class PartialTransferUiTest {
             }
         }}}
         val watch=ui.onNode(hasScrollAction())
+        // Where the transcript keeps its room the sentence card is pinned above the list, so only
+        // scroll the list for a line the pinned card does not already show.
+        val pinned=!hasAnyAncestor(hasTestTag("lesson-list"))
+        val show={ m:SemanticsMatcher ->
+            if(ui.onAllNodes(m and pinned).fetchSemanticsNodes().isEmpty()) watch.performScrollToNode(m)
+        }
         val translation=hasText("Bạn có thể lấy vé giúp tôi không?")
-        watch.performScrollToNode(translation)
+        show(translation)
         ui.onNode(translation).assertIsDisplayed()
         val ticket=hasText("ticket") and hasClickAction()
-        watch.performScrollToNode(ticket)
+        show(ticket)
         // The token sits inside the tall first item. The two-row status banner leaves a
         // short compact viewport, so finish with the node's own scroll-into-view.
-        ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
+        val inList=ui.onAllNodes(ticket and pinned).fetchSemanticsNodes().isEmpty()
+        ui.onNode(ticket).apply { if(inList) performScrollTo() }.assertIsDisplayed().performClick()
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()

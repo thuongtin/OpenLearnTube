@@ -31,7 +31,8 @@ class PlayerLanguageUiTest {
         // The posted media notification, whose Media3 provider reads its labels from its own context.
         val notifications=ui.activity.getSystemService(NotificationManager::class.java)
         val actions={ notifications.activeNotifications.flatMap { it.notification.actions.orEmpty().map { a -> a.title.toString() } } }
-        ui.waitUntil(10_000) { actions().isNotEmpty() }
+        // The notification is posted while playing and catches up with the pause a moment later.
+        runCatching { ui.waitUntil(10_000) { "Phát" in actions() } }
         assertTrue("Notification actions ${actions()}",actions().contains("Phát"))
         // Without the app's provider this read [Seek to previous item, Play] on an English API 36 device.
         val english=setOf("Play","Pause","Seek to previous item","Seek to next item")
