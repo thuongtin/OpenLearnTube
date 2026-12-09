@@ -19,13 +19,14 @@ import org.junit.Test
 
 class FeedMergeTest {
     // A small ID space makes overlaps between the cache, the page and other channels common.
+    // A missing date (0) is always approximate, as the source reports it.
     private val ids=Arb.element((0 until 30).map { "video${it.toString().padStart(6,'0')}" })
     private val captions=Arb.enum<CaptionState>()
     private val listed=Arb.bind(ids,Arb.long(0L..1_000L),Arb.boolean(),captions,Arb.long(-1L..900L)) { id,at,approx,cc,seconds ->
-        ListedVideo(id,"title $id",seconds,at,approx,cc)
+        ListedVideo(id,"title $id",seconds,at,approx || at==FeedMerge.MISSING,cc)
     }
     private val cached=Arb.bind(ids,Arb.long(0L..1_000L),Arb.boolean(),captions,Arb.long(0L..50L)) { id,at,approx,cc,seen ->
-        FeedVideo(id,"mine","old $id",60,at,approx,cc.code,seen)
+        FeedVideo(id,"mine","old $id",60,at,approx || at==FeedMerge.MISSING,cc.code,seen)
     }
 
     @Test fun exactDatesWinAndApproximateDatesStayPut() {
@@ -50,6 +51,32 @@ class FeedMergeTest {
         assertEquals(listOf(100L,99L,98L,50L),FeedMerge.ordered(page).map { it.published })
     }
 
+    @Test fun missingDatesNeitherBoundNorReplaceKnownDates() {
+        val page=listOf(ListedVideo("a","A",1,100,true),ListedVideo("b","B",1,0,true),ListedVideo("c","C",1,90,true),ListedVideo("d","D",1,95,true))
+        assertEquals(listOf(100L,0L,90L,89L),FeedMerge.ordered(page).map { it.published })
+        val known=FeedVideo("a","mine","A",60,500,true,CaptionState.UNKNOWN.code,1)
+        assertEquals(500L to true,FeedMerge.published(known,ListedVideo("a","A",60,0,true)))
+        assertEquals(500L to false,FeedMerge.published(known.copy(approximate=false),ListedVideo("a","A",60,0,true)))
+        val missing=known.copy(published=0)
+        assertEquals(300L to true,FeedMerge.published(missing,ListedVideo("a","A",60,300,true)))
+        assertEquals(300L to false,FeedMerge.published(missing,ListedVideo("a","A",60,300,false)))
+    }
+
+    @Test fun orderedNeverInventsOrLosesDates() { runBlocking {
+        checkAll(PropTestConfig(seed=20261210,iterations=1000),Arb.list(listed,0..25)) { page ->
+            val out=FeedMerge.ordered(page)
+            assertEquals(page.map { it.id },out.map { it.id })
+            for((v,o) in page.zip(out)) {
+                // Missing and exact dates are untouched; a known date never becomes missing.
+                if(v.published<=FeedMerge.MISSING || !v.approximate) assertEquals(v,o)
+                else assertTrue(o.published>FeedMerge.MISSING && o.published<=v.published)
+            }
+            // Known approximate dates follow the listing order.
+            val known=out.filter { it.published>FeedMerge.MISSING }
+            for((a,b) in known.zipWithNext()) if(b.approximate) assertTrue(b.published<a.published || b.published==FeedMerge.MISSING+1)
+        }
+    } }
+
     @Test fun mergeInvariants() { runBlocking {
         checkAll(PropTestConfig(seed=20261209,iterations=1500),Arb.list(cached,0..20),Arb.list(listed,0..25),Arb.set(ids,0..6),Arb.int(0..15)) { old0,page,elsewhere,keep ->
             val old=old0.distinctBy { it.id }.filter { it.id !in elsewhere }
@@ -72,7 +99,9 @@ class FeedMergeTest {
                     if(!before.approximate) assertFalse(row.approximate)
                     assertEquals(before.seen,row.seen)
                 } else assertEquals(99L,row.seen)
-                if(fresh!=null && !fresh.approximate) assertEquals(fresh.published,row.published)
+                if(fresh!=null && !fresh.approximate && fresh.published>FeedMerge.MISSING) assertEquals(fresh.published,row.published)
+                // A known date is never lost to a listing without one.
+                if(before!=null && before.published>FeedMerge.MISSING) assertTrue(row.published>FeedMerge.MISSING)
                 if(fresh!=null && fresh.captions!=CaptionState.UNKNOWN) assertEquals(fresh.captions.code,row.captions)
             }
             // Only the oldest rows are dropped: every kept row is at least as new as any dropped one.

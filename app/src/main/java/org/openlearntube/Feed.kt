@@ -18,21 +18,29 @@ internal object FeedMerge {
     /**
      * An exact date always wins. Between two approximate dates the older reading is kept: "2 hours ago"
      * read yesterday is more precise than "1 day ago" read today, and keeping it stops the order shifting.
+     * A missing date ([MISSING]) never replaces a known one, and any known date replaces a missing one.
      */
     fun published(old:FeedVideo,fresh:ListedVideo):Pair<Long,Boolean> = when {
+        fresh.published<=MISSING -> old.published to old.approximate
+        old.published<=MISSING -> fresh.published to fresh.approximate
         !fresh.approximate -> fresh.published to false
         !old.approximate -> old.published to false
         else -> old.published to true
     }
 
+    /** The listing gave no upload date. Such uploads sort last and never move a known date. */
+    const val MISSING=0L
+
     /**
      * Listing text such as "1 month ago" gives many uploads the same time. The listing itself is
-     * newest first, so approximate times are nudged to keep that order. Exact times are left alone.
+     * newest first, so approximate times are nudged to keep that order. Exact times and missing dates
+     * are left alone, and a missing date does not bound the uploads listed after it.
      */
     fun ordered(videos:List<ListedVideo>):List<ListedVideo> {
         var previous=Long.MAX_VALUE
         return videos.map { v ->
-            val next=if(v.approximate && v.published>=previous) v.copy(published=previous-1) else v
+            if(v.published<=MISSING) return@map v
+            val next=if(v.approximate && v.published>=previous) v.copy(published=(previous-1).coerceAtLeast(MISSING+1)) else v
             previous=minOf(previous,next.published)
             next
         }

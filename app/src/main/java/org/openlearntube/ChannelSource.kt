@@ -47,7 +47,7 @@ object YoutubeChannels:ChannelSource {
         val id=YoutubeSource.id(item.url.orEmpty()) ?: return null
         val date=item.uploadDate
         return ListedVideo(id,item.name.orEmpty().trim().ifEmpty { id },item.duration,
-            date?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0L,date?.isApproximation ?: true)
+            date?.offsetDateTime()?.toInstant()?.toEpochMilli()?.takeIf { it>FeedMerge.MISSING } ?: FeedMerge.MISSING,date?.isApproximation ?: true)
     }
 }
 
