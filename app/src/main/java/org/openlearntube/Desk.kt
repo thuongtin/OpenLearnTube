@@ -12,10 +12,6 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 
 data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,val playing:Boolean) {
     val spans get()=tokens.findAll(cue.text).toList()
@@ -206,18 +202,8 @@ class Desk internal constructor(
                     if(refreshItem!=null)deniedRefresh=refreshItem
                     retryRequest=null
                 }
-                val causes=generateSequence<Throwable>(e){it.cause}
-                offline=e !is SourceDenied && causes.any { it is UnknownHostException || it is java.net.SocketTimeoutException ||
-                    it is ConnectException || it is NoRouteToHostException } && !hasNetwork()
-                fail(when {
-                    e is SourceDenied && e.httpStatus==429 -> "Nguồn đang giới hạn lượt truy cập (HTTP 429). Hãy quay lại sau."
-                    e is SourceDenied -> "Nguồn từ chối truy cập. Không yêu cầu đăng nhập."
-                    causes.any { it is UnknownHostException || it is java.net.SocketTimeoutException } -> "Không có kết nối hoặc mạng hết thời gian chờ."
-                    causes.any { it is ConnectException || it is NoRouteToHostException } ->
-                        "Không kết nối được tới nguồn. Kiểm tra đường truyền rồi thử lại."
-                    e is ContentNotAvailableException -> "Video không khả dụng."
-                    else -> "Lỗi nguồn hoặc gói bài. Các thẻ đã lưu vẫn còn."
-                })
+                offline=SourceFailure.network(e) && !hasNetwork()
+                fail(SourceFailure.text(e))
             } finally {
                 // A blocking extractor call may return after a newer request has started.
                 if(generation==loadGeneration)busy=false

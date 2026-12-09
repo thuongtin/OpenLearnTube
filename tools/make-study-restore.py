@@ -19,6 +19,12 @@ TABLES = [
     ("ReviewEvent", "id,card,revision,quality,day,at", "iiiiii", "id"),
     ("OfflinePack", "source,kind,directory,title", "ssss", "source,kind"),
 ]
+# Room schema versions this converter reads. Version 3 adds followed channels and their cached
+# uploads; those are not learning data (a subscription file restores them) and are not copied.
+SCHEMAS = {
+    2: ("ae459a6d96fea250671f0e1f0f18642f", set()),
+    3: ("84df4c3c824f0bc91888f35f9195e148", {"Channel", "FeedVideo"}),
+}
 LIMIT = 4 * 1024 * 1024
 HEADER = b"OLTR\x01\x02"
 
@@ -52,14 +58,15 @@ def convert(root, output):
     try:
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("BEGIN")
-        require(db.execute("PRAGMA user_version").fetchone() == (2,))
-        require(db.execute("SELECT identity_hash FROM room_master_table WHERE id=42").fetchone()
-                == ("ae459a6d96fea250671f0e1f0f18642f",))
+        version, = db.execute("PRAGMA user_version").fetchone()
+        require(version in SCHEMAS)
+        identity, ignored = SCHEMAS[version]
+        require(db.execute("SELECT identity_hash FROM room_master_table WHERE id=42").fetchone() == (identity,))
         require(db.execute("PRAGMA integrity_check(1)").fetchall() == [("ok",)])
         require(db.execute("PRAGMA foreign_key_check").fetchone() is None)
         names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         models = {t[0] for t in TABLES}
-        require(models <= names <= models | {"android_metadata", "room_master_table", "sqlite_sequence"})
+        require(models | ignored <= names <= models | ignored | {"android_metadata", "room_master_table", "sqlite_sequence"})
         require(db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('view','trigger') LIMIT 1").fetchone() is None)
         body = bytearray()
         counts = []

@@ -55,3 +55,38 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not (p/'bad.bin').exists()
     else:
         raise AssertionError("Unrecognized cache accepted")
+
+# Version 3 adds followed channels. They are not learning data, so the document is unchanged.
+with tempfile.TemporaryDirectory() as tmp:
+    p = Path(tmp)
+    source = p/'fixture'
+    (source/'databases').mkdir(parents=True)
+    schema = json.loads((ROOT/'app/schemas/org.openlearntube.StudyDb/3.json').read_text())['database']
+    db = sqlite3.connect(source/'databases/study.db')
+    for ent in schema['entities']:
+        for sql in [ent['createSql'], *[idx['createSql'] for idx in ent['indices']]]:
+            db.execute(sql.replace('${TABLE_NAME}', ent['tableName']))
+    for sql in schema['setupQueries']:
+        db.execute(sql)
+    db.execute('PRAGMA user_version=3')
+    for t, row in rows.items():
+        db.execute('INSERT INTO '+t+' VALUES ('+','.join('?'*len(row))+')', row)
+    db.execute("INSERT INTO Channel VALUES ('UCHaHD477h-FeBbVh9Sh7syA','BBC Learning English',NULL,1,NULL,0)")
+    db.execute("INSERT INTO FeedVideo VALUES ('nymoLQzsrsA','UCHaHD477h-FeBbVh9Sh7syA','Weather words',244,2,1,0,3)")
+    db.commit()
+    db.close()
+    output = p/'out.bin'
+    assert convert(source,output)[0] == [1]*7+[0]
+    assert output.read_bytes() == gold.read_bytes()
+    # A version this converter does not know is refused, even with a matching identity.
+    db = sqlite3.connect(source/'databases/study.db')
+    db.execute('PRAGMA user_version=4')
+    db.commit()
+    db.close()
+    try:
+        convert(source,p/'future.bin')
+    except ValueError:
+        assert not (p/'future.bin').exists()
+    else:
+        raise AssertionError("Unknown schema version accepted")
+print("study restore checks passed")
