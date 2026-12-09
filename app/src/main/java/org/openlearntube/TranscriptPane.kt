@@ -10,6 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.openlearntube.ui.AppIcons
 
 /** How long the transcript stays where the learner scrolled it before it follows playback again. */
@@ -19,7 +22,7 @@ internal const val FOLLOW_PAUSE_MS=4000L
  * When the transcript follows playback. A drag by the learner pauses following until the finger is
  * lifted and [pauseMs] have passed, so a fling and a moment of reading are not taken away.
  */
-internal class FollowClock(private val pauseMs:Long=FOLLOW_PAUSE_MS) {
+internal class FollowClock(val pauseMs:Long=FOLLOW_PAUSE_MS) {
     private var dragging=false
     private var releasedAt:Long?=null
     fun dragStarted() { dragging=true }
@@ -55,11 +58,23 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
 ) {
     val clock=remember { FollowClock() }
     var movedByHand by remember { mutableStateOf(false) }
+    // Counts the pauses that ran out, so following resumes even while the same line keeps playing.
+    var expired by remember { mutableIntStateOf(0) }
+    val wake=remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(state) {
         state.interactionSource.interactions.collect {
             when(it) {
-                is DragInteraction.Start -> { clock.dragStarted(); movedByHand=true }
-                is DragInteraction.Stop, is DragInteraction.Cancel -> clock.dragEnded(System.currentTimeMillis())
+                is DragInteraction.Start -> { wake.value?.cancel(); clock.dragStarted(); movedByHand=true }
+                is DragInteraction.Stop, is DragInteraction.Cancel -> {
+                    clock.dragEnded(System.currentTimeMillis())
+                    wake.value?.cancel()
+                    wake.value=launch {
+                        delay(clock.pauseMs)
+                        // The pause is measured on the wall clock; wait out any difference in timers.
+                        while(clock.paused(System.currentTimeMillis())) delay(100)
+                        expired++
+                    }
+                }
             }
         }
     }
@@ -67,7 +82,7 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
     // A screen reader keeps its place: moving the list under it would move its focus.
     val following=follow && !screenReader
     var resumed by remember { mutableIntStateOf(0) }
-    LaunchedEffect(row,following,resumed) {
+    LaunchedEffect(row,following,resumed,expired) {
         if(!following || row<0 || clock.paused(System.currentTimeMillis())) return@LaunchedEffect
         val full=state.layoutInfo.let { info ->
             info.visibleItemsInfo.filter { it.offset>=info.viewportStartOffset && it.offset+it.size<=info.viewportEndOffset }
@@ -89,7 +104,7 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         // Resuming scrolls at once instead of waiting for the next line.
         if(following && movedByHand && offScreen) StudyButton("Về câu đang phát",AppIcons.GraphicEq,Emphasis.Tonal,
             modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=8.dp)) {
-            clock.resume(); resumed++
+            wake.value?.cancel(); clock.resume(); resumed++
         }
     }
 }

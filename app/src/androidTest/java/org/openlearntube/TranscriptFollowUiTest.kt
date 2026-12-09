@@ -57,6 +57,18 @@ class TranscriptFollowUiTest {
         ui.onNode(hasText("Về câu đang phát") and hasClickAction()).assertDoesNotExist()
     }
 
+    @Test fun followingReturnsAfterThePauseWhileTheSameLineLoops() {
+        show()
+        ui.runOnIdle { playing=lines[30] }
+        ui.waitUntil(5000) { row(30).isDisplayed() }
+        repeat(4) { ui.onNodeWithTag("lesson-list").performTouchInput { swipeDown() } }
+        ui.waitForIdle()
+        row(30).assertIsNotDisplayed()
+        // A looping cue never changes the playing line, so only the pause running out can bring it back.
+        ui.waitUntil(FOLLOW_PAUSE_MS+6000) { row(30).isDisplayed() }
+        ui.onNode(hasText("Về câu đang phát") and hasClickAction()).assertDoesNotExist()
+    }
+
     @Test fun followOffLeavesTheListAlone() {
         show(follow=false)
         ui.runOnIdle { playing=lines[40] }
