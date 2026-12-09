@@ -18,7 +18,11 @@ internal enum class FormKind(val pos:Set<String>?,private val label:String) {
     fun describe(base:String)="$label $base"
 }
 
-internal data class FormOf(val base:String,val kind:FormKind)
+/**
+ * [unlike] marks a headword entry that belongs to a homograph with another paradigm: "lain" is the
+ * reclining "lie", so an entry of "lie" with a gloss about lying to someone is not borrowed.
+ */
+internal data class FormOf(val base:String,val kind:FormKind,val unlike:Regex?=null)
 
 // Lower-cased gloss prefixes the bundled lexicon uses for "<form> của <headword>".
 private val pointerKinds:Map<String,FormKind> = buildMap {
@@ -67,7 +71,7 @@ private val irregular:Map<String,FormOf> = buildMap {
         "eat" to "ate eaten", "sing" to "sang sung", "drink" to "drank drunk", "fly" to "flew flown",
         "sleep" to "slept", "ride" to "rode ridden", "shake" to "shook shaken", "steal" to "stole stolen",
         "hide" to "hid hidden", "forgive" to "forgave forgiven", "freeze" to "froze frozen", "wake" to "woke woken",
-        "lie" to "lay lain", "lay" to "laid", "feed" to "fed", "hang" to "hung", "shoot" to "shot",
+        "lay" to "laid", "feed" to "fed", "hang" to "hung", "shoot" to "shot",
         "light" to "lit", "slide" to "slid", "stick" to "stuck", "strike" to "struck", "swing" to "swung",
         "tear" to "tore torn", "bear" to "bore borne born", "bite" to "bit bitten", "blow" to "blew blown",
         "dig" to "dug", "swim" to "swam swum", "ring" to "rang rung", "sink" to "sank sunk", "spin" to "spun",
@@ -76,6 +80,9 @@ private val irregular:Map<String,FormOf> = buildMap {
         "sweep" to "swept", "creep" to "crept", "kneel" to "knelt", "mislead" to "misled", "overcome" to "overcame",
         "undertake" to "undertook undertaken", "withdraw" to "withdrew withdrawn", "arise" to "arose arisen",
     )
+    // "lay" and "lain" belong to "lie" (recline); the deceiving "lie" has the regular "lied".
+    val deceive=Regex("dối|láo")
+    for(f in listOf("lay","lain")) put(f,FormOf("lie",FormKind.PAST,deceive))
     for((base,forms) in verbs) for(f in forms.split(' ')) putIfAbsent(f,FormOf(base,FormKind.PAST))
     for((form,base) in listOf("children" to "child","men" to "man","women" to "woman","feet" to "foot","teeth" to "tooth",
         "mice" to "mouse","geese" to "goose","lives" to "life","wives" to "wife","knives" to "knife","leaves" to "leaf",

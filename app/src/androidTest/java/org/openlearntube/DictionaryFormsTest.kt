@@ -36,4 +36,18 @@ import org.junit.runner.RunWith
         val communicate=rankSenses(dictionary.lookup("communicate"),null)
         assertTrue(communicate.takeLast(2).all { "thánh thể" in it.gloss })
     }
+
+    @Test fun homographsAliasesAndSentenceIpaStayWithTheirOwnWord() {
+        // "lain" is only the reclining "lie"; "Nói dối" belongs to the verb whose participle is "lied".
+        val lain=rankSenses(dictionary.lookup("lain"),null)
+        assertTrue(lain.first().gloss.startsWith("Nằm"))
+        assertTrue(lain.none { "dối" in it.gloss })
+        // "organised" -> "organise" ("Xem organize") -> "organize", which holds the meanings.
+        val organised=rankSenses(dictionary.lookup("organised"),null)
+        assertTrue(organised.first().gloss.startsWith("Tổ chức"))
+        assertTrue(organised.all { it.base=="organise" })
+        // The sentence chip prints no IPA for "went" rather than the /ˈɡoʊ/ of "go".
+        assertNull(spellingIpa(dictionary.lookup("went")))
+        assertEquals("stɹiːts",spellingIpa(dictionary.lookup("streets"))?.trim('/'))
+    }
 }

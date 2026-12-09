@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SenseRankingTest {
-    private fun s(pos:String,gloss:String,ipa:String="",tags:List<String> = emptyList())=Sense(pos,gloss,ipa,"","",tags)
+    private fun s(pos:String,gloss:String,ipa:String="",tags:List<String> = emptyList(),entry:Int=0)=Sense(pos,gloss,ipa,"","",tags,entry)
 
     // A small lexicon in the bundled shape: forms point at headwords, which hold the meanings.
     private val lexicon=mapOf(
@@ -25,6 +25,15 @@ class SenseRankingTest {
         "colour" to listOf(s("noun","Xem color")),
         "color" to listOf(s("noun","Màu sắc.","/ˈkʌlɚ/")),
         "women" to listOf(s("noun","Đàn bà, phụ nữ.","/ˈwɪm.ɛn/")),
+        // Two verbs share the spelling "lie", as in the bundled lexicon; only the second has "lay" and "lain".
+        "lie" to listOf(s("noun","Sự nói dối.","/ˈlɑɪ/",entry=0),s("verb","Nói dối; lừa dối.","/ˈlɑɪ/",entry=1),
+            s("verb","Nằm, nằm nghỉ.","/ˈlɑɪ/",entry=2),s("verb","Được coi là hợp lệ.","/ˈlɑɪ/",entry=2)),
+        "organised" to listOf(s("verb","Quá khứ và phân từ quá khứ của organise")),
+        "organise" to listOf(s("verb","Xem organize")),
+        "organize" to listOf(s("verb","Tổ chức, cấu tạo, thiết lập."),s("verb","Thành tổ chức.",entry=1)),
+        "looped" to listOf(s("verb","Quá khứ và phân từ quá khứ của loopa")),
+        "loopa" to listOf(s("verb","Xem loopb")),
+        "loopb" to listOf(s("verb","Cách viết khác của loopa")),
         "woman" to listOf(s("noun","Đàn bà, phụ nữ.","/ˈwʊ.mən/"),s("noun","Vợ, người yêu.","/ˈwʊ.mən/")),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
@@ -138,5 +147,29 @@ class SenseRankingTest {
         assertEquals("động từ · dạng chia của rule",meaningLabel(Entry("Cai trị.","","","","verb","rule","dạng chia của rule")))
         assertEquals("danh từ",meaningLabel(e("noun","Sách.")))
         assertNull(meaningLabel(Entry("x","","","")))
+    }
+
+    @Test fun irregularFormsOfAHomographBorrowOnlyItsOwnVerb() {
+        // "He had lain down": the past participle of the deceiving "lie" is "lied".
+        val lain=offered("lain")
+        assertEquals(listOf("Nằm, nằm nghỉ.","Được coi là hợp lệ."),lain.map { it.gloss })
+        assertTrue(lain.all { it.relation=="dạng chia của lie" })
+        assertTrue(offered("lay").none { "dối" in it.gloss })
+    }
+
+    @Test fun formsFollowAnAliasedHeadwordToItsMeanings() {
+        val organised=offered("organised")
+        assertEquals(listOf("Tổ chức, cấu tạo, thiết lập.","Thành tổ chức."),organised.map { it.gloss })
+        assertTrue(organised.all { it.relation=="dạng chia của organise" })
+        // A chain that loops ends without meanings and keeps the pointer line instead of hanging.
+        assertEquals(listOf("Quá khứ và phân từ quá khứ của loopa"),offered("looped").map { it.gloss })
+    }
+
+    @Test fun theSentenceShowsOnlyTheSpellingsOwnPronunciation() {
+        // "went" has no IPA of its own; /ɡoʊ/ belongs to "go" and stays in the lookup panel.
+        assertNull(spellingIpa(resolveSenses("went",::fetch)))
+        assertEquals("/ɹuːl/",resolveSenses("rules",::fetch).first().ipa)
+        assertNull(spellingIpa(resolveSenses("rules",::fetch)))
+        assertEquals("/ˈwɪm.ɛn/",spellingIpa(resolveSenses("women",::fetch)))
     }
 }

@@ -188,8 +188,7 @@ class Desk internal constructor(
         if(missing.isEmpty())return
         viewModelScope.launch {
             for(word in missing) {
-                // The spelling's own pronunciation ("streets") before its headword's ("street").
-                val ipa=try { lookupSource(dictionary,word).filter { it.ipa.isNotBlank() }.let { e -> e.firstOrNull { it.base==null } ?: e.firstOrNull() }?.ipa }
+                val ipa=try { spellingIpa(lookupSource(dictionary,word)) }
                     catch(e:CancellationException) { ipaRequested.remove(word); throw e }
                     catch(_:Exception) { null }
                 ipa?.trim()?.trim('/','[',']')?.takeIf { it.isNotBlank() }?.let { wordIpa[word]=it }

@@ -3,8 +3,11 @@ package org.openlearntube
 import org.json.JSONArray
 import java.util.Locale
 
-/** One meaning as the bundled lexicon stores it, before it is related to the looked-up spelling. */
-internal data class Sense(val pos:String,val gloss:String,val ipa:String,val source:String,val note:String,val tags:List<String>)
+/**
+ * One meaning as the bundled lexicon stores it, before it is related to the looked-up spelling.
+ * [entry] numbers the lexicon entry it came from, so homographs such as the two verbs "lie" stay apart.
+ */
+internal data class Sense(val pos:String,val gloss:String,val ipa:String,val source:String,val note:String,val tags:List<String>,val entry:Int=0)
 
 internal fun parseSenses(raw:String):List<Sense> {
     val arr=JSONArray(raw)
@@ -18,7 +21,7 @@ internal fun parseSenses(raw:String):List<Sense> {
                 val tags=s.optJSONArray("tags")?.let { t -> List(t.length()) { t.getString(it) } }.orEmpty()
                 val g=s.getJSONArray("glosses")
                 for(k in 0 until g.length())
-                    add(Sense(e.optString("pos"),g.getString(k),ipa,e.optString("sourceUrl"),e.optString("editorialNote"),tags))
+                    add(Sense(e.optString("pos"),g.getString(k),ipa,e.optString("sourceUrl"),e.optString("editorialNote"),tags,i))
             }
         }
     }
@@ -77,8 +80,12 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
     for((base,group) in forms.groupBy { it.base.lowercase(Locale.ROOT) }.entries.take(3)) {
         val kinds=group.map { it.kind }.distinct()
         val label=kinds.first().describe(base)
-        val senses=fetch(base).filter { s ->
-            formOf(s.gloss)==null && kinds.any { it.allows(s.pos) } && (!guessed || s.pos !in ownPos)
+        val all=headwordSenses(base,fetch)
+        // A homograph entry is left out as a whole: "Được coi là hợp lệ" stays with "Nằm", not "Nói dối".
+        val unlike=group.mapNotNull { it.unlike }
+        val foreign=all.filter { s -> unlike.any { it.containsMatchIn(s.gloss) } }.mapTo(HashSet()) { it.entry }
+        val senses=all.filter { s ->
+            s.entry !in foreign && formOf(s.gloss)==null && kinds.any { it.allows(s.pos) } && (!guessed || s.pos !in ownPos)
         }
         if(senses.isEmpty()) continue
         resolved+=base
@@ -88,6 +95,24 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
     // behind its headword's meanings for saved cards and the spelling's own pronunciation.
     val rest=pointers.map { (form,e) -> if(form.base.lowercase(Locale.ROOT) in resolved) e.copy(pointer=true) else e }
     return (plain+borrowed+rest).distinct()
+}
+
+private const val ALIAS_DEPTH=3
+
+/**
+ * The senses of [base], following it when it is only an alias: "organised" points to "organise",
+ * whose one line is "Xem organize". A chain stops after [ALIAS_DEPTH] hops or when it loops.
+ */
+private fun headwordSenses(base:String,fetch:(String)->List<Sense>):List<Sense> {
+    val seen=mutableSetOf(base.lowercase(Locale.ROOT))
+    var senses=fetch(base)
+    repeat(ALIAS_DEPTH) {
+        if(senses.any { formOf(it.gloss)==null }) return senses
+        val next=senses.firstNotNullOfOrNull { s -> formOf(s.gloss)?.takeIf { it.kind==FormKind.SEE || it.kind==FormKind.VARIANT } }
+            ?.base?.takeIf { seen.add(it.lowercase(Locale.ROOT)) } ?: return senses
+        senses=fetch(next)
+    }
+    return senses
 }
 
 private fun FormKind.allows(pos:String)=this.pos==null || pos in this.pos
@@ -148,6 +173,12 @@ internal fun rankSenses(entries:List<Entry>,expected:List<String>?):List<Entry> 
     fun fit(e:Entry)=expected?.indexOf(e.pos)?.takeIf { it>=0 } ?: expected?.size ?: 0
     return entries.filterNot { it.pointer }.withIndex().sortedWith(compareBy({ it.value.marginal },{ fit(it.value) },{ it.index })).map { it.value }
 }
+
+/**
+ * The pronunciation printed under a word in the sentence: the spelling's own, never one borrowed
+ * from its headword, since the word chip has no room to say that /ˈɡoʊ/ belongs to "go", not "went".
+ */
+internal fun spellingIpa(entries:List<Entry>):String? = entries.firstOrNull { it.base==null && it.ipa.isNotBlank() }?.ipa
 
 private val posLabels=mapOf("noun" to "danh từ","verb" to "động từ","adj" to "tính từ","adv" to "trạng từ","prep" to "giới từ",
     "conj" to "liên từ","pron" to "đại từ","intj" to "thán từ","det" to "từ hạn định","article" to "mạo từ","num" to "số từ",
