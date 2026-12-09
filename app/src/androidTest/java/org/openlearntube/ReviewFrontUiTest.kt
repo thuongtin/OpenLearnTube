@@ -75,5 +75,7 @@ class ReviewFrontUiTest {
         press("Lật thẻ")
         waitFor("Đáp án")
         waitFor("Bạn nhớ thẻ này thế nào?")
+        // The taller prompt must not leave the answer below a small screen: the flip brings it up.
+        ui.waitUntil(5_000) { runCatching { ui.onNodeWithText("Keep your ticket safe.").assertIsDisplayed() }.isSuccess }
     }
 }

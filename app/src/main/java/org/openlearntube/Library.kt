@@ -447,7 +447,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
  * [ReviewSession]. [due] and [cards] are null until Room reports them; the sitting lives in [sitting], above the
  * pages, so Today can reopen it and App can end it.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class,ExperimentalFoundationApi::class)
 @Composable fun Review(m:Desk,due:List<Due>?,cards:List<Card>?,sitting:ReviewSitting,day:Long=today()) {
     val session=sitting.on(day)
     val known=remember(cards) { cards.orEmpty().mapTo(HashSet()) { it.id } }
@@ -475,8 +475,13 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
         if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         ReviewFront(c,remember(c,cards){c.cloze(cards)}) { m.playCardSentence(c) }
+        // The prompt with its meaning and listen button can fill a small screen, so a flip brings the answer and
+        // sentence up. Only on the tap: a restored page keeps the learner's own scroll position.
+        val back=remember { BringIntoViewRequester() }
+        var bring by remember { mutableStateOf(false) }
+        LaunchedEffect(bring) { if(bring) { back.bringIntoView(); bring=false } }
         if(!flip) {
-            StudyButton("Lật thẻ",emphasis=Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { flip=true }
+            StudyButton("Lật thẻ",emphasis=Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { flip=true;bring=true }
             return@Column
         }
         val answer:@Composable (Modifier)->Unit={ mod ->
@@ -495,9 +500,11 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
                 StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.playCardSentence(c) }
             }
         }
-        if(LocalWidthClass.current==WidthClass.Expanded) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-            answer(Modifier.weight(1f).fillMaxHeight());source(Modifier.weight(1f).fillMaxHeight())
-        } else { answer(Modifier);source(Modifier) }
+        Column(Modifier.bringIntoViewRequester(back),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            if(LocalWidthClass.current==WidthClass.Expanded) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                answer(Modifier.weight(1f).fillMaxHeight());source(Modifier.weight(1f).fillMaxHeight())
+            } else { answer(Modifier);source(Modifier) }
+        }
         Text("Bạn nhớ thẻ này thế nào?",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=3) {
             listOf(Triple("Quên",2,Emphasis.Outlined),Triple("Khó",3,Emphasis.Tonal),Triple("Nhớ",5,Emphasis.Filled)).forEach { (label,q,look) ->
