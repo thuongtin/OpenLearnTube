@@ -293,8 +293,9 @@ import org.openlearntube.ui.rememberKeptScrollState
                 Text("Đang tìm…",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 repeat(4) { SkeletonRow() }
             }
-            m.hits.isNotEmpty() -> {
-                SectionTitle("Kết quả")
+            m.hits.isNotEmpty() || m.channelHits.isNotEmpty() -> {
+                SearchChannels(m,m.channelHits,finishSearchInput)
+                if(m.hits.isNotEmpty()) SectionTitle("Kết quả")
                 val columns=if(expanded) 2 else 1
                 Column {
                     m.hits.chunked(columns).forEach { row ->

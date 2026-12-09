@@ -8,7 +8,10 @@ package org.openlearntube.ui
 
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 
 object AppIcons {
     val Pause: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
@@ -1077,6 +1080,21 @@ object AppIcons {
                 curveTo(19.21f, 14.41f, 18.36f, 14.33f, 17.5f, 14.33f)
                 close()
             }
+        }
+    }
+
+    // The two icons below keep the upstream SVG path strings instead of builder calls.
+    val Subscriptions: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        materialIcon(name = "Outlined.Subscriptions") {
+            addPath(addPathNodes("M4 6h16v2H4zm2-4h12v2H6zm14 8H4c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-8c0-1.1-.9-2-2-2zm0 10H4v-8h16v8zm-10-7.27v6.53L16 16z"),
+                fill = SolidColor(Color.Black))
+        }
+    }
+
+    val ClosedCaption: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        materialIcon(name = "Outlined.ClosedCaption") {
+            addPath(addPathNodes("M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H5V6h14v12zM7 15h3c.55 0 1-.45 1-1v-1H9.5v.5h-2v-3h2v.5H11v-1c0-.55-.45-1-1-1H7c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1zm7 0h3c.55 0 1-.45 1-1v-1h-1.5v.5h-2v-3h2v.5H18v-1c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1z"),
+                fill = SolidColor(Color.Black))
         }
     }
 }

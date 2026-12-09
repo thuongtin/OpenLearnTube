@@ -66,7 +66,7 @@ class AdaptiveFrameUiTest {
     @Test fun shortWideWindowReachesEveryDestination() {
         val (desk,_)=host(800.dp,220.dp)
         ui.onNodeWithTag("navigation-rail").assertExists()
-        for((label,page) in listOf("Sổ từ" to "vocab","Hôm nay" to "home","Thư viện" to "library","Tìm" to "search")) {
+        for((label,page) in listOf("Sổ từ" to "vocab","Hôm nay" to "home","Kênh" to "channels","Thư viện" to "library","Tìm" to "search")) {
             ui.onNode(hasText(label) and tab).performScrollTo().assertIsDisplayed().performClick()
             ui.runOnIdle { assertEquals(label,page,desk.page) }
         }

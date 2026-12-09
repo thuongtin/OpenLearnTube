@@ -24,13 +24,16 @@ internal data class ResumeRequest(val id:String,val position:Long?,val cue:CuePl
 
 class Desk internal constructor(
     private val app:Application,
-    private val searchSource:(String)->List<Hit> = YoutubeSource::search,
+    /** A video-only search; tests that predate channel results pass it instead of [findSource]. */
+    private val searchSource:((String)->List<Hit>)? = null,
     private val persistTranscript:suspend (StudyDao,String,Track)->Unit = { dao,id,track -> dao.transcript(id,track) },
     private val resolveSource:((String)->Video)? = null,
     private val persistRetainedVisit:suspend (StudyDao,Lesson)->Unit = { dao,lesson -> dao.visit(lesson) },
     private val loadCaptions:suspend (Video)->Video = YoutubeSource::captions,
     /** Whether Android reports an active network; a source timeout alone does not mean the device is offline. */
     private val hasNetwork:()->Boolean = { app.getSystemService(ConnectivityManager::class.java).activeNetwork!=null },
+    private val findSource:(String)->Found = YoutubeSource::find,
+    channelSource:ChannelSource = YoutubeChannels,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -67,9 +70,13 @@ class Desk internal constructor(
     var page by mutableStateOf("home")
     var query by mutableStateOf("")
     var hits by mutableStateOf(emptyList<Hit>())
+    /** Channels listed by the last search, beside its videos. */
+    var channelHits by mutableStateOf(emptyList<ChannelHit>()); private set
     private var status by mutableStateOf(Status(""))
     /** Each non-blank status, in order, for the screen reader; a repeat of the same text included. */
     internal val spoken=StatusQueue()
+    /** Followed channels and their cached uploads; every request there runs only when the learner asks. */
+    internal val channels=ChannelBoard(db.channels(),viewModelScope,channelSource,hasNetwork,spoken::post)
     /** The status banner text. Every assignment is a new event for screen readers. */
     var message:String
         get()=status.text
@@ -86,14 +93,70 @@ class Desk internal constructor(
     var busy by mutableStateOf(false)
     var video by mutableStateOf<Video?>(null); private set
     private var returnPage:String?=null
+    /** The followed channel the "channel" page shows. */
+    var channelId by mutableStateOf<String?>(null); private set
+    /** The destination the channel page returns to: the page that opened it, the player included. */
+    private var channelReturn="channels"
+    /** The player's own Back destination, kept while a channel opened from the player is shown. */
+    private var playerReturn:String?=null
+    /**
+     * A channel link another app shared, waiting for the learner to confirm the follow.
+     * Nothing is requested or stored until they do.
+     */
+    var sharedChannel by mutableStateOf<String?>(null); private set
     fun watch(){if(page!="watch")returnPage=page;page="watch"}
     internal fun navigate(destination:String) {
         if(page==destination)return
+        sharedChannel=null
         leaveSourceRoute()
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
-    fun back() = navigate(if(page=="watch") returnPage ?: "home" else "home")
+    fun back() {
+        if(page=="channel" && channelReturn=="watch") {
+            // Back to the lesson that opened the channel, with the player's own Back destination intact.
+            leaveSourceRoute()
+            page="watch"; returnPage=playerReturn
+            return
+        }
+        navigate(when(page) {
+            "watch" -> returnPage ?: "home"
+            "channel" -> channelReturn
+            else -> "home"
+        })
+    }
+    /**
+     * Follows a typed, pasted or shared channel and opens it, unless the learner has moved on meanwhile.
+     * Returns false when nothing started: the text is not a channel or another channel task is running.
+     */
+    internal fun followThenOpen(text:String):Boolean =
+        channels.follow(text) { id -> if(page=="channels") openChannel(id) }
+    /** Follows the shared channel the learner just confirmed. */
+    internal fun followSharedChannel() {
+        val text=sharedChannel ?: return
+        sharedChannel=null
+        followThenOpen(text)
+    }
+    internal fun dismissSharedChannel() { sharedChannel=null }
+    /** Follows a channel already identified on this page and opens it while the page is still shown. */
+    internal fun followChannel(id:String,name:String) {
+        val from=page
+        channels.follow(id,name) { followed -> if(page==from) openChannel(followed) }
+    }
+    /**
+     * Shows the uploads of one followed channel.
+     * From a player that a channel page opened, this pops the player instead of stacking another
+     * channel page, so the channel keeps its original Back destination and Back never cycles.
+     */
+    internal fun openChannel(id:String) {
+        val playerAboveChannel=page=="watch" && returnPage=="channel"
+        if(page!="channel" && !playerAboveChannel) {
+            channelReturn=if(page=="watch" || isTopLevel(page)) page else "channels"
+            playerReturn=if(page=="watch") returnPage else null
+        }
+        channelId=id
+        navigate("channel")
+    }
 
     private fun leaveSourceRoute() {
         // Retire a pending source open, not the current media session or an offline transfer.
@@ -226,13 +289,20 @@ class Desk internal constructor(
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
+        sharedChannel=null
         resumeAsk=null
         page="search"
         query=text
-        hits=emptyList();noHits=false
+        hits=emptyList();channelHits=emptyList();noHits=false
         val id=YoutubeSource.id(text)
+        val channel=if(id==null) ChannelRef.parse(text) else null
         if(id!=null) {
             open(id)
+        } else if(channel!=null) {
+            // Any app can share text here, so following waits for the learner's confirmation.
+            retireLoad()
+            page="channels"; query=""
+            sharedChannel=text
         } else {
             // Invalid input still supersedes the old request and its retry action.
             retireLoad()
@@ -242,22 +312,30 @@ class Desk internal constructor(
     fun search() {
         val text=query.trim(); if(text.isEmpty())return
         // Hits belong to the submitted query, not to this screen across requests.
-        hits=emptyList();noHits=false
+        hits=emptyList();channelHits=emptyList();noHits=false
         val id=YoutubeSource.id(text)
         if(id!=null) { open(id); return }
+        if(ChannelRef.parse(text)!=null) {
+            // The channels page carries the follow progress and its result.
+            message=""
+            navigate("channels")
+            followThenOpen(text)
+            return
+        }
         if(text.contains("://")) {
             retireLoad()
-            fail("Hãy dùng liên kết video YouTube.")
+            fail("Hãy dùng liên kết video hoặc kênh YouTube.")
             return
         }
         searchSubmittedQuery(text)
     }
     private fun searchSubmittedQuery(text:String) {
-        hits=emptyList();noHits=false
+        hits=emptyList();channelHits=emptyList();noHits=false
         load({searchSubmittedQuery(text)},submittedQuery=text) {
-            hits=withContext(Dispatchers.IO) { searchSource(text) }
+            val found=withContext(Dispatchers.IO) { searchSource?.let { Found(it(text)) } ?: findSource(text) }
+            hits=found.videos; channelHits=found.channels
             // The search page shows its own empty state; the message is still announced.
-            noHits=hits.isEmpty()
+            noHits=hits.isEmpty() && channelHits.isEmpty()
             if(noHits) message=NO_HITS
         }
     }
@@ -331,6 +409,8 @@ class Desk internal constructor(
             val v=local ?: retained?.source ?: withContext(Dispatchers.IO) {
                 if(id==Sample.id) Sample.read(app) else if(resolveSource!=null) resolveSource.invoke(id) else YoutubeSource.resolve(id)
             }
+            // A fresh resolve already lists the captions, so the channel lists learn them for free.
+            if(v!==local && v!==retained?.source) channels.learn(v)
             val service=retained ?: withTimeout(8000) { Playback.running.filterNotNull().first() }
             fun retainedStillUsable()=service.engine.let { e ->
                 service.source?.id==id && e.currentMediaItem===item && e.playerError==null &&
