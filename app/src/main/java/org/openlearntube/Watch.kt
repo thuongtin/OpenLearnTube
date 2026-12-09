@@ -29,16 +29,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.openlearntube.ui.AppIcons
-import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Actions(content:@Composable ()->Unit) {
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),) { content() }
 }
-/** Byte sizes with the Vietnamese decimal comma: whole KiB below one MiB, MiB with one decimal above. */
-internal fun sizeLabel(bytes:Long,roundUp:Boolean=false):String =
-    if(bytes<1024L*1024) "${(if(roundUp) bytes+1023 else bytes)/1024} KiB"
-    else String.format(Locale.forLanguageTag("vi"),"%.1f MiB",bytes/1048576.0)
 
 /**
  * The running transfer. It stays in the page frame, outside every destination, so the
@@ -57,7 +52,7 @@ internal fun sizeLabel(bytes:Long,roundUp:Boolean=false):String =
                         maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(
                         if(progress.finalizing) "Đang hoàn tất gói đã tải…"
-                        else "Đang tải: ${sizeLabel(progress.bytes)}" + (progress.total?.let {" / ${sizeLabel(it)}"} ?: ""),
+                        else "Đang tải: ${byteSize(progress.bytes)}" + (progress.total?.let {" / ${byteSize(it)}"} ?: ""),
                         style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant,
                     )
                 }

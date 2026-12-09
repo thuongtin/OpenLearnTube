@@ -279,6 +279,15 @@ class LibraryActionsUiTest {
             Log.i("OLT-Library", "filterTextReflected=true filterSetRejections=$rejected")
         }
 
+        /** Waits until [label] is no longer in [before]'s window at all, visible or scrolled away. */
+        fun assertActionGone(label: String, before: ActionTarget) {
+            find("$label removed after the database changes") {
+                appRoot()?.takeIf { it.windowId == before.window }?.takeIf { root ->
+                    descendants(root).none { n -> listOfNotNull(n.text, n.contentDescription).any { it.toString() == label } }
+                }
+            }
+        }
+
         fun assertActionDisabled(label: String, before: ActionTarget) {
             find("$label disabled after the database changes") {
                 nodes(label, before.window).mapNotNull { target ->
@@ -345,8 +354,10 @@ class LibraryActionsUiTest {
                 Log.i("OLT-Library", "bulkDbCommitted=true")
                 native.waitFor("Room observer emitted no cards after the commit") { observedCount.get() == 0 }
                 Log.i("OLT-Library", "bulkRoomObservedEmpty=true")
-                native.assertActionDisabled(BULK_ACTION, bulk)
-                Log.i("OLT-Library", "bulkActionDisabled=true")
+                // With no card left the reset has nothing to clear, so the notebook drops it and shows its empty state.
+                native.assertActionGone(BULK_ACTION, bulk)
+                native.visible("Sổ từ đang trống.", window = bulk.window)
+                Log.i("OLT-Library", "bulkActionGone=true")
                 checkpoint("allDeleted", expected)
             }
         } finally {

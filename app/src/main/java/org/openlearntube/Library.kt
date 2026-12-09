@@ -58,7 +58,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.roundToLong
 import org.openlearntube.ui.AppIcons
 import org.openlearntube.ui.Dimens
 import org.openlearntube.ui.LocalWidthClass
@@ -190,12 +189,6 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
 
 private fun Card.sourceLine()="$title · ${clock(start)}"
 
-/** Decimal megabytes, as file managers show them: "6,2 MB" below ten, "48 MB" above. */
-internal fun packSize(bytes:Long):String {
-    val mb=bytes/1_000_000.0
-    return if(mb>=10) "${mb.roundToLong()} MB" else String.format(Locale("vi"),"%.1f MB",mb)
-}
-
 /** A section title with an optional action at the end, wrapping under the title at large text sizes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun SectionHeader(text:String,action:@Composable ()->Unit={}) =
@@ -226,7 +219,7 @@ internal fun packSize(bytes:Long):String {
                 // Screen readers hear the pack and its kind as one phrase; the kind line below adds only the size.
                 Text(p.title,Modifier.clearAndSetSemantics { text=AnnotatedString("${p.title} · $kind") },
                     style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold))
-                val size=bytes?.takeIf { it>0 }?.let(::packSize)
+                val size=bytes?.takeIf { it>0 }?.let { byteSize(it) }
                 Text(listOfNotNull(if(audio) "Âm thanh" else "Video có tiếng",size).joinToString(" · "),
                     Modifier.clearAndSetSemantics { if(size!=null) text=AnnotatedString(size) },
                     style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
@@ -410,14 +403,8 @@ internal fun packSize(bytes:Long):String {
                     PageTitle("Sổ từ")
                     OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),label={Text("Tìm từ, nghĩa hoặc câu")},
                         leadingIcon={Icon(Icons.Outlined.Search,null)},singleLine=true,shape=RoundedCornerShape(28.dp))
-                    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalArrangement=Arrangement.Center) {
-                        Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
-                            Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        // Bulk means all cards, even when the filter shows none of them.
-                        StudyButton("Xóa toàn bộ thẻ và lịch ôn",AppIcons.DeleteOutline,Emphasis.Text,enabled=cards.isNotEmpty(),danger=true) {
-                            confirm=Confirm("Xóa toàn bộ thẻ và lịch ôn?",CLEAR_CARDS) { m.work { m.dao.clearCards() } }
-                        }
+                    Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
+                        Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -431,6 +418,11 @@ internal fun packSize(bytes:Long):String {
                     if(row.size==1) Spacer(Modifier.weight(1f))
                 }
             } else items(shownCards,key={it.id}) { c -> VocabCard(m,c,Modifier,{ editing=c },{ delete(c) }) }
+            // Bulk means all cards, even when the filter shows none of them. It closes the list instead of opening it,
+            // so a tap meant for search or the first card cannot land on it.
+            if(cards.isNotEmpty()) item(key=CLEAR_ALL_KEY) {
+                ClearNotebook { confirm=Confirm("Xóa toàn bộ thẻ và lịch ôn?",CLEAR_CARDS) { m.work { m.dao.clearCards() } } }
+            }
         }
     }
     editing?.let { c -> var g by remember(c){mutableStateOf(c.gloss)}
