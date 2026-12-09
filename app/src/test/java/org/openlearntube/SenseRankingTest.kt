@@ -71,6 +71,9 @@ class SenseRankingTest {
             s("verb","Đánh đai (thùng).",entry=1),s("verb","Lượn vòng bay lên (chim ưng... ).",entry=2),
             s("noun","Tiếng chuông điện thoại; sự gọi dây nói.",entry=3),s("verb","Rung, reo, kêu keng keng (chuông).",entry=4),
             s("verb","Rung chuông báo hiệu.",entry=5)),
+        // The bundled "bear" files carrying, enduring and giving birth in one verb entry.
+        "bear" to listOf(s("verb","Mang, cầm, vác, đội, đeo, ôm.",entry=0),s("verb","Chịu, chịu đựng.",entry=0),
+            s("verb","Sinh, sinh sản, sinh lợi.",entry=0),s("noun","Con gấu.",entry=1)),
         // A cross-reference filed as a noun, to a headword whose relevant meaning is an adjective.
         "acidness" to listOf(s("noun","Xem acid")),
         "acid" to listOf(s("noun","Axit.",entry=0),s("adj","Chua.",entry=1)),
@@ -237,6 +240,12 @@ class SenseRankingTest {
         // A pointer whose part of speech the headword lacks still borrows every meaning.
         assertEquals(listOf("Sớm nhất có thể, càng sớm càng tốt."),offered("asap").map { it.gloss })
         assertEquals(listOf("Màu sắc."),offered("colour").map { it.gloss })
+    }
+
+    @Test fun bornIsOnlyTheBirthOfBear() {
+        // "She was born here": not carrying or enduring, which take "borne".
+        assertEquals(listOf("Sinh, sinh sản, sinh lợi."),offered("born").map { it.gloss })
+        assertEquals(listOf("Mang, cầm, vác, đội, đeo, ôm.","Chịu, chịu đựng.","Sinh, sinh sản, sinh lợi."),offered("borne").map { it.gloss })
     }
 
     @Test fun aCrossReferenceKeepsEveryPartOfSpeech() {

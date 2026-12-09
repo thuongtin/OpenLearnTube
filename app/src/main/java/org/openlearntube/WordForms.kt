@@ -21,8 +21,10 @@ internal enum class FormKind(val pos:Set<String>?,private val label:String) {
 /**
  * [unlike] marks a headword entry that belongs to a homograph with another paradigm: "lain" is the
  * reclining "lie", so an entry of "lie" with a gloss about lying to someone is not borrowed.
+ * [only] keeps the meanings of one sense when the headword files them all in one entry: "born" is
+ * the giving birth of "bear", while carrying and enduring take "borne".
  */
-internal data class FormOf(val base:String,val kind:FormKind,val unlike:Regex?=null)
+internal data class FormOf(val base:String,val kind:FormKind,val unlike:Regex?=null,val only:Regex?=null)
 
 // Lower-cased gloss prefixes the bundled lexicon uses for "<form> của <headword>".
 private val pointerKinds:Map<String,FormKind> = buildMap {
@@ -106,6 +108,7 @@ private val irregular:Map<String,FormOf> = buildMap {
     put("lied",FormOf("lie",FormKind.PAST,Regex("Nằm")))
     // "led" is the guiding "lead", not the verb for coating with the metal ("Buộc chì; đổ chì").
     put("led",FormOf("lead",FormKind.PAST,Regex("chì")))
+    put("born",FormOf("bear",FormKind.PAST,only=Regex("^Sinh")))
     // "rang" and "rung" are the sounding "ring"; putting on a ring or circling has the regular "ringed".
     val encircle=Regex("nhẫn|Đánh đai|Lượn vòng")
     for(f in listOf("rang","rung")) put(f,FormOf("ring",FormKind.PAST,encircle))

@@ -85,6 +85,7 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         // A homograph entry is left out as a whole: "Được coi là hợp lệ" stays with "Nằm", not "Nói dối".
         val unlike=group.mapNotNull { it.unlike }
         val foreign=all.filter { s -> unlike.any { it.containsMatchIn(s.gloss) } }.mapTo(HashSet()) { it.entry }
+        val only=group.mapNotNull { it.only }
         // A spelling or abbreviation stands for the headword in its own part of speech: the adjective
         // "2nd" is the ordinal "second", not the unit of time or the verb. A "Xem X" line is not: the
         // noun "acidness" is about the adjective "acid", so it keeps every meaning. So does a variant
@@ -92,7 +93,7 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         val pointerPos=pointers.filter { (f,_) -> f.kind==FormKind.VARIANT && f.base.lowercase(Locale.ROOT)==base }.mapTo(HashSet()) { it.second.pos }
             .takeIf { pos -> all.any { it.pos in pos } }.orEmpty()
         val senses=all.filter { s ->
-            s.entry !in foreign && formOf(s.gloss)==null && kinds.any { it.allows(s.pos,pointerPos) } && (!guessed || s.pos !in ownPos)
+            s.entry !in foreign && (only.isEmpty() || only.any { it.containsMatchIn(s.gloss) }) && formOf(s.gloss)==null && kinds.any { it.allows(s.pos,pointerPos) } && (!guessed || s.pos !in ownPos)
         }
         if(senses.isEmpty()) continue
         resolved+=base
