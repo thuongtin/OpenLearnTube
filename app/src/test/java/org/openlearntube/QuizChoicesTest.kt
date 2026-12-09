@@ -51,6 +51,12 @@ class QuizChoicesTest {
             "Việc ai hay cái gì đó bị bỏ rơi, từ bỏ, bỏ mặc.",
         ),
         "added" to listOf("Quá khứ và phân từ quá khứ của add"),
+        "ezine" to listOf("Viết tắt của Electronic Magazine (Tạp chí điện tử)."),
+        "yours" to listOf(
+            "Cái của anh, cái của chị, cái của ngài, cái của mày; cái của các anh, cái của các chị, cái của các ngài, cái của chúng mày.",
+            "Thân mến.",
+        ),
+        "sadden" to listOf("Làm (ai) buồn rầu, làm (ai) buồn bã."),
         "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
     private val lookups = mutableListOf<String>()
@@ -134,22 +140,52 @@ class QuizChoicesTest {
     }
 
     @Test fun inflectionNotesAreNotSharedMeanings() {
-        // Thousands of forms share "Dạng phân từ hiện tại và danh động từ (gerund) của ..."; it names no meaning.
-        assertTrue(QuizChoices.fragments("Dạng phân từ hiện tại và danh động từ (gerund) của add.").isEmpty())
-        assertTrue(QuizChoices.fragments("Động từ chia ở ngôi thứ ba số ít của adapt").isEmpty())
-        assertTrue(QuizChoices.fragments("Cách viết khác : marihuana.").isEmpty())
-        // A real meaning that happens to start with "dạng" and contain "của" stays a meaning.
-        assertTrue("dạng in trên giấy của một tài liệu" in QuizChoices.fragments("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"))
-        // An object slot is part of the meaning around it, so "(ai)" alone is never shared.
-        assertEquals(setOf("cho mượn"), QuizChoices.fragments("Cho (ai) mượn."))
+        // Thousands of forms share "Dạng phân từ hiện tại và danh động từ (gerund) của ..."; only the word after it is kept.
+        assertEquals(setOf("add"), QuizChoices.fragments("Dạng phân từ hiện tại và danh động từ (gerund) của add."))
+        assertEquals(setOf("adapt"), QuizChoices.fragments("Động từ chia ở ngôi thứ ba số ít của adapt"))
+        assertEquals(setOf("marihuana"), QuizChoices.fragments("Cách viết khác : marihuana."))
         val adding = card("adding", "thêm vào"); val abandoning = card("abandoning", "từ bỏ"); val cat = card("cat", "Con mèo.")
         assertEquals(setOf(adding.gloss, abandoning.gloss, cat.gloss), choices(adding, listOf(adding, abandoning, cat)).toSet())
         assertEquals(setOf(adding.gloss, abandoning.gloss, cat.gloss), choices(abandoning, listOf(adding, abandoning, cat)).toSet())
-        // A saved note gives fill-in only, and a bundled meaning still vetoes: "từ bỏ" is a sense of abandoning.
+        // Two forms of one word still clash through the word they point at, and "từ bỏ" is a bundled sense of abandoning.
         val note = card("added", "Quá khứ và phân từ quá khứ của add")
-        assertTrue(choices(note, listOf(note, abandoning, cat)).isEmpty())
+        assertEquals(setOf(note.gloss, abandoning.gloss, cat.gloss), choices(note, listOf(note, adding, abandoning, cat)).toSet())
         val quit = card("quit", "từ bỏ, thôi")
         assertTrue(choices(quit, listOf(quit, abandoning, cat)).isEmpty())
+    }
+
+    @Test fun aReferenceNoteKeepsItsTranslation() {
+        // "Viết tắt của Electronic Magazine (Tạp chí điện tử)." still says ezine means "tạp chí điện tử".
+        assertEquals(setOf("electronic magazine", "tạp chí điện tử"), QuizChoices.fragments("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
+        val ezine = card("ezine", "Tạp chí trực tuyến"); val magazine = card("electronic magazine", "Tạp chí điện tử")
+        val mountain = card("mountain", "Núi."); val cat = card("cat", "Con mèo.")
+        assertTrue(choices(ezine, listOf(ezine, magazine, mountain)).isEmpty())
+        assertEquals(setOf(ezine.gloss, mountain.gloss, cat.gloss), choices(ezine, listOf(ezine, magazine, mountain, cat)).toSet())
+    }
+
+    @Test fun onlyWholeGrammarNotesArePointers() {
+        // "Cái của anh" is a translation of yours, not a note; neither is "Dạng in trên giấy của một tài liệu".
+        val gloss = "Cái của anh, cái của chị, cái của ngài, cái của mày; cái của các anh, cái của các chị, cái của các ngài, cái của chúng mày."
+        assertTrue("cái của anh" in QuizChoices.fragments(gloss))
+        assertTrue("dạng in trên giấy của một tài liệu" in QuizChoices.fragments("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"))
+        val yours = card("yours", gloss); val cat = card("cat", "Con mèo."); val mountain = card("mountain", "Núi.")
+        assertEquals(setOf(yours.gloss, cat.gloss, mountain.gloss), choices(yours, listOf(yours, cat, mountain)).toSet())
+    }
+
+    @Test fun anObjectSlotMatchesTheWordsWrittenOut() {
+        val slot = QuizChoices.SLOT
+        assertEquals(setOf("cho $slot mượn"), QuizChoices.fragments("Cho (ai) mượn."))
+        assertEquals(setOf("đánh"), QuizChoices.fragments("Đánh (ai)."))
+        assertTrue(QuizChoices.overlaps("làm $slot buồn bã", "làm ai đó buồn bã"))
+        assertTrue(QuizChoices.overlaps("làm buồn bã", "làm $slot buồn bã"))
+        assertTrue(QuizChoices.overlaps("buồn bã", "làm $slot buồn bã"))
+        // A slot alone never makes two meanings meet: "cho $slot mượn" and "cho ai đó ăn" differ after the slot.
+        assertTrue(!QuizChoices.overlaps("cho $slot mượn", "cho ai đó ăn"))
+        val sadden = card("sadden", "Làm (ai) buồn rầu, làm (ai) buồn bã."); val upset = card("upset", "Làm ai đó buồn bã.")
+        val mountain = card("mountain", "Núi."); val cat = card("cat", "Con mèo.")
+        assertTrue(choices(sadden, listOf(sadden, upset, mountain)).isEmpty())
+        assertTrue(choices(upset, listOf(upset, sadden, mountain)).isEmpty())
+        assertEquals(setOf(sadden.gloss, mountain.gloss, cat.gloss), choices(sadden, listOf(sadden, upset, mountain, cat)).toSet())
     }
 
     @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {

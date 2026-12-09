@@ -14,7 +14,11 @@ internal object QuizChoices {
 
     private val bracketed = Regex("""\[[^\]]*]""")
     private val parenthesized = Regex("""\(([^()]*)\)""")
-    private val separators = Regex("""[,;/:.()\[\]!?…&]|\s(?:hoặc|hay|or)\s""")
+    private val separators = Regex("""[,;/:.()\[\]!?…&"“”«»]|\s(?:hoặc|hay|or)\s""")
+
+    /** Stands for an object slot such as "(ai)"; it matches up to [MAX_SLOT_WORDS] words, as "ai đó" does. */
+    const val SLOT = "\uE000"
+    private const val MAX_SLOT_WORDS = 4
 
     /** "(nghĩa đen) & (nghĩa bóng)" and its spellings say a sense is both literal and figurative. */
     private val literalAndFigurative = Regex("""[(<]\s*(?:nghĩa\s+)?đen\s*\)?\s*&\s*\(?\s*(?:nghĩa\s+)?bóng\s*[)>]*""")
@@ -42,51 +46,73 @@ internal object QuizChoices {
         "điều gì", "nơi nào", "cho ai", "với ai", "của ai", "một vấn đề",
     )
 
-    /** Every word of an inflection or spelling note such as "Dạng phân từ hiện tại và danh động từ của add". */
-    private val grammarWords = (
-        "dạng động từ chia ở ngôi thứ ba hai nhất số ít nhiều phân hiện tại và danh quá khứ đơn trần thuật so sánh hơn " +
-            "viết tắt thay thế khác đồng nghĩa lỗi thời không còn dùng sai chính tả theo cách phát âm chữ đầu với đọc " +
-            "từng cái biệt hoa thường tỉnh lược cổ xưa nhấn mạnh tiêu chuẩn mỹ cắt hiếm archaic"
-        ).split(' ').toSet()
+    /**
+     * Whole inflection and spelling notes of the bundled EN-VI senses, as in "Dạng phân từ hiện tại và danh động từ
+     * (gerund) của add". Thousands of words share each note, so it says nothing about what either word means.
+     */
+    private val referenceNotes = setOf(
+        "động từ chia ở ngôi thứ ba số ít", "động từ chia ở ngôi thứ hai số ít", "số nhiều", "dạng số nhiều", "danh từ số nhiều",
+        "dạng phân từ hiện tại và danh động từ", "danh động từ", "phân từ hiện tại", "quá khứ và phân từ quá khứ",
+        "quá khứ và quá khứ phân từ", "dạng quá khứ và phân từ quá khứ", "dạng quá khứ đơn và phân từ quá khứ", "dạng quá khứ đơn",
+        "dạng phân từ quá khứ", "dạng quá khứ phân từ", "quá khứ phân từ", "quá khứ", "động từ quá khứ", "thời quá khứ", "quá khứ cổ",
+        "quá khứ ở ngôi thứ hai", "dạng trần thuật hiện tại đơn ở ngôi thứ ba số ít", "dạng trần thuật hiện tại đơn ở ngôi thứ hai số ít",
+        "dạng trần thuật quá khứ đơn ở ngôi thứ hai số ít", "dạng ngôi thứ ba số ít hiện tại đơn trần thuật",
+        "dạng hiện tại đơn số ít ngôi thứ ba", "ngôi thứ ba số ít thời hiện tại", "so sánh hơn", "so sánh nhất",
+        "dạng viết tắt", "viết tắt", "từ viết tắt", "cách viết tắt", "từ tắt", "từ viết tắt từ chữ đầu với cách đọc từng chữ cái",
+        "dạng thay thế", "dạng viết khác", "cách viết khác", "cách viết cổ xưa", "dạng viết phân biệt chữ hoa chữ thường",
+        "đồng nghĩa", "từ đồng nghĩa", "lỗi thời", "dạng lỗi thời", "dạng không còn dùng", "dạng cổ", "dạng hiếm", "dạng nhấn mạnh",
+        "dạng tỉnh lược", "dạng cắt từ", "từ sai chính tả", "lỗi chính tả", "viết theo cách phát âm", "danh từ",
+        "dạng chính tả lỗi thời", "dạng chính tả tiêu chuẩn", "dạng chính tả tiêu chuẩn mỹ", "dạng chính tả mỹ",
+        "dạng chính tả không tiêu chuẩn",
+    )
 
     private fun only(group: String, labels: Set<String>) =
         group.split(',', ';').map { it.trim().trimEnd('.', '…', ' ') }.let { items -> items.any { it.isNotEmpty() } && items.all { it.isEmpty() || it in labels } }
 
     /**
-     * True for a sense that only points at another word, as "Số nhiều của child" or "Cách viết khác : X" do.
-     * Thousands of words share such a note, so it says nothing about what either word means.
+     * Drops a note that only points at another word, as "Số nhiều của" or "Cách viết khác :" does, and keeps what
+     * follows it: the word pointed at and any translation, as in "Viết tắt của Electronic Magazine (Tạp chí điện tử)".
      */
-    private fun isCrossReference(text: String): Boolean {
-        if (otherSpelling.containsMatchIn(text)) return true
-        val head = text.substringBefore(" của ", missingDelimiterValue = "")
-        val tokens = head.replace(parenthesized, " ").split(nonWord).filter { it.isNotEmpty() }
-        return tokens.isNotEmpty() && tokens.all { it in grammarWords }
+    private fun withoutReferenceNote(text: String): String {
+        otherSpelling.find(text)?.let { return "," + text.substring(it.range.last + 1) }
+        val at = text.indexOf(" của ")
+        if (at < 0) return text
+        val note = text.substring(0, at).replace(parenthesized, " ").split(nonWord).filter { it.isNotEmpty() }.joinToString(" ")
+        return if (note in referenceNotes) "," + text.substring(at + " của ".length) else text
     }
 
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
-    fun fragments(gloss: String): Set<String> {
-        val text = normalizeStudyText(gloss).replace(bracketed, " ")
-        if (isCrossReference(text)) return emptySet()
-        return text.replace(literalAndFigurative, ",")
+    fun fragments(gloss: String): Set<String> =
+        withoutReferenceNote(normalizeStudyText(gloss).replace(bracketed, " "))
+            .replace(literalAndFigurative, ",")
             .replace(parenthesized) {
                 when {
                     // A dropped label still ends the meaning before it, as its parentheses did.
                     only(it.groupValues[1], usageLabels) -> ","
-                    only(it.groupValues[1], placeholders) -> " "
+                    only(it.groupValues[1], placeholders) -> " $SLOT "
                     else -> it.value
                 }
             }
-            .split(separators).map { collapseStudyWhitespace(it) }
+            .split(separators)
+            .map { part -> words(collapseStudyWhitespace(part)).dropWhile { it == SLOT }.dropLastWhile { it == SLOT }.joinToString(" ") }
             // A connector or a stray symbol left between labels is not a meaning.
             .filter { fragment -> fragment.any { it.isLetterOrDigit() } }.toSet()
-    }
 
     private fun words(text: String) = text.split(' ')
 
-    /** True when one meaning repeats the other whole word for word, as "xe" does inside "xe lửa". */
-    fun overlaps(a: String, b: String): Boolean {
-        val (short, long) = if (words(a).size <= words(b).size) words(a) to words(b) else words(b) to words(a)
-        return (0..long.size - short.size).any { long.subList(it, it + short.size) == short }
+    /**
+     * True when one meaning repeats the other whole word for word, as "xe" does inside "xe lửa". A [SLOT] stands
+     * for a few words, so "làm (ai) buồn bã" repeats "làm ai đó buồn bã".
+     */
+    fun overlaps(a: String, b: String): Boolean = within(words(a), words(b)) || within(words(b), words(a))
+
+    private fun within(pattern: List<String>, text: List<String>): Boolean =
+        (0..text.size).any { matches(pattern, 0, text, it) }
+
+    private fun matches(pattern: List<String>, i: Int, text: List<String>, j: Int): Boolean = when {
+        i == pattern.size -> true
+        pattern[i] == SLOT -> (0..MAX_SLOT_WORDS).any { j + it <= text.size && matches(pattern, i + 1, text, j + it) }
+        else -> j < text.size && pattern[i] == text[j] && matches(pattern, i + 1, text, j + 1)
     }
 
     fun conflict(a: Set<String>, b: Set<String>): Boolean = a.any { x -> b.any { y -> overlaps(x, y) } }
