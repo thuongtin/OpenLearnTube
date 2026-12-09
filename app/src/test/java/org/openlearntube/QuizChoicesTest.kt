@@ -25,6 +25,10 @@ class QuizChoicesTest {
         "cat" to listOf("Con mèo.", "Thú thuộc giống mèo (sư tử, hổ, báo...)."),
         "sister" to listOf("Chị, em gái.", "Nữ tu sĩ, ni cô."),
         "apple" to listOf("Quả táo, quả táo tây. [từ thế kỷ IX]", "Thứ gì đó giống với quả táo (tây), như quả địa cầu, quả bóng hay bầu ngực."),
+        "sofa" to listOf("Ghế xôfa, ghế trường kỷ."),
+        "couch" to listOf("Trường kỷ, đi văng.", "Giường."),
+        "vehicle" to listOf("Xe, xe cộ.", "Phương tiện giao thông và vận tải (nói chung)"),
+        "bicycle" to listOf("Xe đạp.", "Đi xe đạp."),
     )
     private val lookups = mutableListOf<String>()
     private val dictionary: suspend (String) -> List<String>? = { lookups += it; bundled[it].orEmpty() }
@@ -58,6 +62,25 @@ class QuizChoicesTest {
         assertEquals(setOf(train.gloss, coach.gloss, water.gloss), choices(train, listOf(train, coach, water)).toSet())
         val carriage = card("carriage", "toa tàu")
         assertEquals(setOf(big.gloss, carriage.gloss, cat.gloss), choices(big, listOf(big, carriage, cat)).toSet())
+    }
+
+    @Test fun synonymsSharingOnlyADictionarySenseAreNeverDistractors() {
+        // The saved glosses share no word; only the bundled senses do ("ghế trường kỷ" and "trường kỷ").
+        val sofa = card("sofa", "ghế sô pha"); val couch = card("couch", "ghế dài")
+        val water = card("water", "Nước."); val cat = card("cat", "Con mèo.")
+        assertTrue(choices(sofa, listOf(sofa, couch, water)).isEmpty())
+        assertTrue(choices(couch, listOf(couch, sofa, water)).isEmpty())
+        assertEquals(setOf(sofa.gloss, water.gloss, cat.gloss), choices(sofa, listOf(sofa, couch, water, cat)).toSet())
+    }
+
+    @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {
+        // "xe" clashes with both other glosses, but "xe lửa" and "xe đạp" are a valid pair in every order.
+        repeat(12) {
+            val ticket = card("ticket", "vé")
+            val vehicle = card("vehicle", "xe"); val train = card("train", "xe lửa"); val bicycle = card("bicycle", "xe đạp")
+            val got = choices(ticket, listOf(ticket, vehicle, train, bicycle))
+            assertEquals("target id ${ticket.id}", setOf(ticket.gloss, train.gloss, bicycle.gloss), got.toSet())
+        }
     }
 
     @Test fun twoGlossesOfTheSameWordOrMeaningAreNotBothOffered() {
@@ -124,20 +147,21 @@ class QuizChoicesTest {
             val senses: suspend (String) -> List<String>? = { dict[it]?.toList() }
             val got = QuizChoices.choices(target, cards, senses)
             assertEquals(got, QuizChoices.choices(target, cards.reversed(), senses))
+            // Oracle: the oldest card of each other word whose saved and bundled meanings both stay clear
+            // of the target's, in both directions. Fewer cards than the lookup cap, so every one is seen.
+            fun meanings(card: Card) = QuizChoices.fragments(card.gloss) + dict[card.word()].orEmpty().flatMap { QuizChoices.fragments(it) }
+            val targetMeanings = meanings(target)
+            val vetted = cards.filter { it.word() != target.word() }.sortedBy { it.id }.distinctBy { it.word() }
+                .filter { QuizChoices.fragments(it.gloss).isNotEmpty() && !QuizChoices.conflict(meanings(it), targetMeanings) }
+            val pairExists = vetted.indices.any { i -> (i + 1 until vetted.size).any { j ->
+                !QuizChoices.conflict(QuizChoices.fragments(vetted[i].gloss), QuizChoices.fragments(vetted[j].gloss)) } }
+            assertEquals(pairExists && QuizChoices.fragments(target.gloss).isNotEmpty(), got.isNotEmpty())
             if (got.isEmpty()) { fillIn++; return@checkAll }
             offered++
             assertEquals(3, got.size)
             assertEquals(1, got.count { it == target.gloss })
-            val byGloss = cards.filter { it.word() != target.word() }
-            val targetMeanings = QuizChoices.fragments(target.gloss) + dict[target.word()].orEmpty().flatMap { QuizChoices.fragments(it) }
             val distractors = got.filter { it != target.gloss }
-            distractors.forEach { d ->
-                assertFalse(QuizChoices.conflict(QuizChoices.fragments(d), targetMeanings))
-                assertTrue(byGloss.filter { it.gloss == d }.any { owner ->
-                    val ownerMeanings = QuizChoices.fragments(d) + dict[owner.word()].orEmpty().flatMap { QuizChoices.fragments(it) }
-                    !QuizChoices.conflict(QuizChoices.fragments(target.gloss), ownerMeanings)
-                })
-            }
+            distractors.forEach { d -> assertTrue(vetted.any { it.gloss == d }) }
             assertFalse(QuizChoices.conflict(QuizChoices.fragments(distractors[0]), QuizChoices.fragments(distractors[1])))
         }
         // Both outcomes must actually occur, or the property says nothing.

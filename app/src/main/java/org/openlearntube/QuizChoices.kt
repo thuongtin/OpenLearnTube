@@ -46,21 +46,26 @@ internal object QuizChoices {
             return known[word]
         }
         val targetMeanings = (meanings(target) ?: return emptyList()) + own
-        val picked = mutableListOf<Pair<Card, Set<String>>>()
         val candidates = all.asSequence()
             .filter { key(it) != key(target) }
             .sortedBy { it.id }.distinctBy { key(it) }.toList()
             .shuffled(kotlin.random.Random(target.id)).take(MAX_CANDIDATES)
+        // Every vetted candidate stays available, so an early clash never hides a later valid pair.
+        val vetted = mutableListOf<Pair<Card, Set<String>>>()
         for (candidate in candidates) {
             val label = fragments(candidate.gloss)
             if (label.isEmpty() || conflict(label, targetMeanings)) continue
-            if (picked.any { conflict(label, it.second) }) continue
+            // A repeated meaning can pair only where its first copy already could, so skip its lookup.
+            if (vetted.any { it.second == label }) continue
             val other = meanings(candidate) ?: continue
-            if (conflict(own, other + label)) continue
-            picked += candidate to label
-            if (picked.size == 2) break
+            // Saved or bundled, no meaning of the target may also be a meaning of the distractor.
+            if (conflict(targetMeanings, other)) continue
+            val partner = vetted.firstOrNull { !conflict(label, it.second) }
+            if (partner != null) {
+                return listOf(partner.first.gloss, candidate.gloss, target.gloss).shuffled(kotlin.random.Random(target.id))
+            }
+            vetted += candidate to label
         }
-        if (picked.size != 2) return emptyList()
-        return (picked.map { it.first.gloss } + target.gloss).shuffled(kotlin.random.Random(target.id))
+        return emptyList()
     }
 }
