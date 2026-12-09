@@ -521,7 +521,12 @@ internal fun packSize(bytes:Long):String {
                     r.due?.let { d -> m.work {
                         // An unsaved grade leaves the card due, so the sitting offers it again instead of hiding it.
                         try { m.dao.grade(c.id,d.revision,q) }
-                        catch(e:Exception) { if(e !is CancellationException) sitting.update(day) { it.failed(r) }; throw e }
+                        catch(e:Exception) {
+                            // The page may have been recreated since the tap, leaving [sitting] stale. Leaving the
+                            // sent grades makes App take the mark back in the current sitting as well.
+                            if(e !is CancellationException) { sitting.update(day) { it.failed(r) }; m.sentGrades-=d }
+                            throw e
+                        }
                     } }
                 }
             }

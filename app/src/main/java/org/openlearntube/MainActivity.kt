@@ -117,12 +117,13 @@ private fun contentMax(page:String)=when(page) {
     val sitting=rememberSaveable(saver=ReviewSitting.saver) { ReviewSitting(ReviewSession(day)) }
     // A sitting ends once nothing is left, on any page: a forgotten card deleted from Sổ từ must not carry its turns
     // into the next sitting. Both queries must have answered: with the cards still loading, no forgotten card would
-    // look known. A grade restored without its write is offered again. Read in a snapshot flow, so a grade does not
+    // look known. A grade restored without its write, or whose write failed after a recreation, is offered again. Read in a snapshot flow, so a grade does not
     // recompose the whole app.
     LaunchedEffect(sitting) {
-        snapshotFlow { Triple(day,dueOrNull,cardsOrNull) to sitting.on(day) }.collect { (state,_) ->
-            val (now,due,cards)=state
-            if(due!=null && cards!=null) sitting.settle(now,due,cards.mapTo(HashSet()) { it.id },m.sentGrades)
+        snapshotFlow { listOf(day,dueOrNull,cardsOrNull,m.sentGrades,sitting.on(day)) }.collect {
+            val due=dueOrNull
+            val cards=cardsOrNull
+            if(due!=null && cards!=null) sitting.settle(day,due,cards.mapTo(HashSet()) { it.id },m.sentGrades)
         }
     }
     val view=LocalView.current

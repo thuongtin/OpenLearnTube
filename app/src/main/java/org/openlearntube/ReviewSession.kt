@@ -41,9 +41,10 @@ data class ReviewSession(
 
     /**
      * Takes back [graded] for a due [turn] whose grade did not reach the database, so the card is due again and can be
-     * graded once more. A forgotten card queued by that grade leaves the queue with it.
+     * graded once more. A forgotten card queued by that grade leaves the queue with it. A grade already taken back is
+     * left alone, so the page and App may both report the same failure.
      */
-    fun failed(turn:ReviewTurn)=copy(count=(count-1).coerceAtLeast(0),again=again-turn.card,done=turn.due?.let { done-it } ?: done)
+    fun failed(turn:ReviewTurn)=if(turn.due!=null && turn.due !in done) this else copy(count=(count-1).coerceAtLeast(0),again=again-turn.card,done=turn.due?.let { done-it } ?: done)
 
     /**
      * Takes back each grade in [done] that this process never [sent] but that Room still reports [due]. Such a mark was

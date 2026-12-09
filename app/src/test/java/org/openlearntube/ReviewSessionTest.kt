@@ -206,4 +206,34 @@ class ReviewSessionTest {
         assertEquals(ReviewSession(day),sitting.on(day))
         assertEquals(ReviewTurn(1,Due(1,0)),sitting.on(day).turn(listOf(Due(1,0)),setOf(1)))
     }
+
+    @Test fun aWriteThatFailsAfterRecreationReachesTheRestoredSitting() {
+        val d=Due(1,2)
+        // A second due card keeps the sitting open.
+        val due=listOf(d,Due(2,0))
+        val sent=mutableSetOf(d)
+        val old=ReviewSitting(ReviewSession(day))
+        old.update(day) { it.graded(ReviewTurn(1,d),5) }
+        // The activity is recreated while the write runs: App now holds a sitting restored from the saved state.
+        val scope=SaverScope { true }
+        val restored=ReviewSitting.saver.restore(with(ReviewSitting.saver) { scope.save(old) }!!)!!
+        restored.settle(day,due,setOf(1,2),sent)
+        assertEquals(old.on(day),restored.on(day))
+        // The write fails: the page rolls back the sitting it captured and leaves the sent grades.
+        old.update(day) { it.failed(ReviewTurn(1,d)) }
+        sent-=d
+        restored.settle(day,due,setOf(1,2),sent)
+        assertEquals(ReviewSession(day),restored.on(day))
+        assertEquals(ReviewTurn(1,d),restored.on(day).turn(due,setOf(1,2)))
+    }
+
+    @Test fun takingAGradeBackTwiceTakesItBackOnce() { runBlocking {
+        checkAll(Arb.list(Arb.element(2,3,5),1..6),Arb.int(0..5)) { qs,pick ->
+            val turns=qs.mapIndexed { i,q -> ReviewTurn(i+1L,Due(i+1L,0)) to q }
+            val s=turns.fold(ReviewSession(day)) { acc,(t,q) -> acc.graded(t,q) }
+            val t=turns[pick%turns.size].first
+            assertEquals(s.failed(t),s.failed(t).failed(t))
+            assertEquals(s.failed(t),s.failed(t).reconciled(listOf(t.due!!),emptySet()))
+        }
+    } }
 }
