@@ -536,8 +536,7 @@ internal fun packSize(bytes:Long):String {
     // Declared before the keyed scroll state: placed after it, the first frame of the next card read the
     // initial value on a loaded device and flashed the fill-in exercise.
     var meaningMode by rememberSaveable {mutableStateOf(false)}
-    // Fixed for the sitting, so crossing midnight does not reorder the choices on screen.
-    val day=rememberSaveable { today() }
+    val day=rememberQuizDay(i)
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
     val scroll=key(c?.id,i){rememberKeptScrollState()}
