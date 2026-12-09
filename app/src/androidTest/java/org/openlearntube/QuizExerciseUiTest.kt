@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import kotlinx.coroutines.flow.first
@@ -19,8 +20,11 @@ class QuizExerciseUiTest {
     private fun showing(label: String) = ui.onAllNodesWithText(label).fetchSemanticsNodes().size
     // Meaning choices appear once the bundled dictionary has vetted the distractors.
     private fun waitFor(label: String) = ui.waitUntil(15000) { showing(label) == 1 }
+    // Activates the control the way an accessibility service does. After typing, the keyboard can
+    // cover "Kiểm tra" on the 320x640 dp CI emulators, and an injected touch then lands on the keyboard.
     private fun click(label: String) =
-        ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        ui.onNode(hasText(label) and hasClickAction()).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
     private fun save(word: String, gloss: String, sentence: String): Card = runBlocking {
         val start = sentence.indexOf(word).also { check(it >= 0) }
         val id = dao.save(Card(source = Sample.id, title = "Quiz fixture", start = 3000L,
