@@ -83,10 +83,12 @@ class Desk internal constructor(
     /** The status banner text. Every assignment is a new event for screen readers. */
     var message:String
         get()=status.text
-        set(value) { status=Status(value); spoken.post(value) }
+        set(value) { status=Status(value); messageSerial++; spoken.post(value) }
     /** True when the banner reports a failure, which the design shows in the error colours. */
     internal val messageIsError get()=status.error
-    private fun fail(text:String) { status=Status(text,error=true); spoken.post(text) }
+    /** Counts status assignments, so a repeat of the same text starts its own notice timer. */
+    internal var messageSerial by mutableIntStateOf(0); private set
+    private fun fail(text:String) { status=Status(text,error=true); messageSerial++; spoken.post(text) }
     /** The last source request failed for lack of a network route, not because the source refused it. */
     var offline by mutableStateOf(false); private set
     /** The submitted search has run and the source returned nothing for it. */

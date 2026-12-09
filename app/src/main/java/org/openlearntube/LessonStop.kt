@@ -1,0 +1,48 @@
+package org.openlearntube
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.media3.common.Player
+import kotlinx.coroutines.delay
+
+/** Where the lesson in the player is now, read from the running playback service. */
+internal data class LiveStop(val id:String,val position:Long,val playing:Boolean)
+
+/**
+ * The resume line for a lesson. The stored stop is saved at checkpoints, so for the lesson that
+ * is loaded in the player the live position wins, and a lesson that is still playing says so
+ * instead of claiming it stopped.
+ */
+internal fun resumeLine(id:String,stored:Long,live:LiveStop?):String=when {
+    live==null || live.id!=id -> "Dừng ở ${clock(stored)}"
+    live.playing -> "Đang phát · ${clock(live.position)}"
+    else -> "Dừng ở ${clock(live.position)}"
+}
+
+/** Playing as the learner sees it: buffering after Play still counts, an ended lesson does not. */
+internal fun playingNow(playWhenReady:Boolean,state:Int)=
+    playWhenReady && (state==Player.STATE_READY || state==Player.STATE_BUFFERING)
+
+/** The live stop of the lesson in the player, refreshed every second while shown. */
+@Composable internal fun rememberLiveStop():LiveStop? {
+    val service by Playback.running.collectAsState()
+    var live by remember { mutableStateOf<LiveStop?>(null) }
+    LaunchedEffect(service) {
+        val running=service
+        while(true) {
+            live=running?.source?.let { source ->
+                runCatching {
+                    val engine=running.engine
+                    LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState))
+                }.getOrNull()
+            }
+            delay(1000)
+        }
+    }
+    return live
+}

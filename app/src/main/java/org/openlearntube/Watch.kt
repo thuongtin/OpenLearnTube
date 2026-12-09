@@ -1,7 +1,8 @@
 package org.openlearntube
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -204,7 +205,9 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         else { service?.continuous();pl.seekTo(line.start);pl.play() }
         Unit
     }
-    val listState=rememberLazyListState()
+    // Another lesson starts at its first line; one LazyListState kept across lessons would open
+    // the new transcript at the old scroll offset.
+    val listState=rememberSaveable(v.id,saver=LazyListState.Saver) { LazyListState() }
     LessonWithLookup(m,s,closeLookup) { width,height ->
         val expanded=studying && width>=840.dp
         val compact=compactStudyControls(height,expanded)
