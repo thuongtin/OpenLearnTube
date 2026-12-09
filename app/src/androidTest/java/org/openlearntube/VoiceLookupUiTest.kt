@@ -194,7 +194,10 @@ class VoiceLookupUiTest {
         phase("open-lookup")
         click("ticket")
         val firstMeaning=button("Vé.")
-        val adjust=button("Thêm từ trước")
+        // On a small screen the part-of-speech line under each meaning can push the selection
+        // buttons below the footer, so compare with the section heading above them.
+        lateinit var adjust:AccessibilityNodeInfo
+        until("Chọn cụm") { match(visible(),"Chọn cụm").singleOrNull()?.also { adjust=it }!=null }
         assertNotEquals("Lookup must have its own Android window",lessonWindow,firstMeaning.windowId)
         val heading=match(visible(),"ticket").singleOrNull { it.isHeading && it.windowId==firstMeaning.windowId }
         assertNotNull("Lookup entry must be an accessibility heading",heading)
