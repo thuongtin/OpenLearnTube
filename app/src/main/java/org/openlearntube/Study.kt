@@ -158,12 +158,15 @@ internal fun clozePrompt(sentence:String,lo:Int,hi:Int,covered:List<IntRange> = 
  * An exact gloss wins, so "Số nhiều của street" is not merged with the surname "Số nhiều của Street".
  * A lightly edited gloss matches after normalizing; a custom gloss falls back to the whole entry list.
  * Null unless exactly one IPA remains, so "august" never shows the adjective's stress next to the month.
+ * A meaning borrowed from a headword is left out: its IPA belongs to "go", and the card under "went"
+ * has no room to say so.
  */
 internal fun cardIpaFor(entries:List<Entry>,gloss:String):String? {
     fun meaning(text:String)=normalizeStudyText(text).removeSuffix(".")
     val saved=meaning(gloss)
-    val senses=entries.filter { it.gloss==gloss }
-        .ifEmpty { entries.filter { meaning(it.gloss)==saved } }
-        .ifEmpty { entries }
+    val own=entries.filter { it.base==null }
+    val senses=own.filter { it.gloss==gloss }
+        .ifEmpty { own.filter { meaning(it.gloss)==saved } }
+        .ifEmpty { own }
     return senses.map { it.ipa.trim().trim('/','[',']').trim() }.distinct().singleOrNull()?.takeIf { it.isNotBlank() }
 }

@@ -44,7 +44,7 @@ class CaptionSelectionUiTest {
         ui.onNode(captionWord).performScrollTo().performClick()
         val meaning = hasTestTag("lookup-primary-meaning")
         ui.waitUntil(20_000) { ui.onAllNodes(meaning).fetchSemanticsNodes().size == 1 }
-        ui.onNode(meaning).assertTextEquals(gloss)
+        ui.onNode(meaning).assertTextEquals(gloss, "danh từ")
         ui.onNode(hasText(word) and !hasClickAction()).assertExists()
         ui.onNode(hasText("Lưu từ và câu") and hasClickAction()).assertIsDisplayed().performClick()
         ui.waitUntil(10_000) { runBlocking { dao.cards().first().size } == 1 }

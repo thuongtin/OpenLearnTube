@@ -58,7 +58,8 @@ class LookupSenseUiTest {
         val ipa = "ˈækt"
         assertEquals(0, runBlocking { dao.cards().first().size })
         openActLookup(sentence)
-        ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first).assertIsSelected()
+        // Screen readers hear the part of speech after the meaning.
+        ui.onNode(hasTestTag("lookup-primary-meaning")).assertTextEquals(first, "danh từ").assertIsSelected()
         val alternateMeaning = ui.onNode(button(second)).assertIsNotSelected()
         ui.onNodeWithText(ipa, substring = true).assertExists()
         val sourceDetails = ui.onNodeWithText(firstOrigin, substring = true).assertExists()

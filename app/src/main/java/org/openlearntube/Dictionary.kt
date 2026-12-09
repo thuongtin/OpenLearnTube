@@ -2,7 +2,6 @@ package org.openlearntube
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import org.json.JSONArray
 import java.io.File
 import java.security.DigestInputStream
 import java.security.MessageDigest
@@ -10,7 +9,26 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.text.Normalizer
 
-data class Entry(val gloss:String,val ipa:String,val source:String,val note:String)
+/**
+ * One meaning offered for a looked-up word. [base] and [relation] name the headword a form borrows
+ * this meaning and its [ipa] from, such as "rule" and "dạng chia của rule" for "rules".
+ */
+data class Entry(
+    val gloss:String,
+    val ipa:String,
+    val source:String,
+    val note:String,
+    val pos:String="",
+    val base:String?=null,
+    val relation:String?=null,
+    /** Rare, archaic, poetic or religious; listed after everyday meanings. */
+    val marginal:Boolean=false,
+    /**
+     * A line such as "Số nhiều của street" whose headword's meanings are listed instead. It stays
+     * so cards saved with it, and the spelling's own pronunciation, still match; it is never offered.
+     */
+    val pointer:Boolean=false,
+)
 class Dictionary(private val ctx:Context) {
     private val db by lazy {
         val file = File(ctx.noBackupFilesDir,"en-vi-72c1f2a1.sqlite")
@@ -40,17 +58,11 @@ class Dictionary(private val ctx:Context) {
             val laidOut=collapseStudyWhitespace(key)
             sequenceOf(laidOut,laidOut.replace('’','\''),laidOut.replace('\'','’'))
                 .distinct().filter{it!=key}.mapNotNull(::entry).firstOrNull()
-        } ?: return emptyList()
-        val arr=JSONArray(raw)
-        return buildList {
-            for(i in 0 until arr.length()) {
-                val e=arr.getJSONObject(i); val ipa=e.optJSONArray("ipa")?.optJSONObject(0)?.optString("text").orEmpty()
-                val senses=e.getJSONArray("senses")
-                for(j in 0 until senses.length()) {
-                    val g=senses.getJSONObject(j).getJSONArray("glosses")
-                    for(k in 0 until g.length()) add(Entry(g.getString(k),ipa,e.optString("sourceUrl"),e.optString("editorialNote")))
-                }
-            }
-        }.distinct()
+        }
+        // A headword a form points to, such as "rule" for "rules", is read by its lower-cased spelling.
+        return resolveSenses(key) { word ->
+            (if(word==key) raw else entry(Normalizer.normalize(word.lowercase(Locale.ROOT),Normalizer.Form.NFC)))
+                ?.let(::parseSenses).orEmpty()
+        }
     }
 }
