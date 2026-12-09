@@ -10,7 +10,7 @@ import org.junit.Test
 class StudyLayoutOrderTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
-    private fun press(label:String)=button(label).performScrollTo().performClick()
+    private fun press(label:String)=button(label).scrollIntoView().performClick()
 
     // The design puts the study card (cue sentence and its word chips) above the transcript and keeps
     // the listen controls in a footer below it, so a learner reaches the sentence before the list.
@@ -36,13 +36,17 @@ class StudyLayoutOrderTest {
         press("Ẩn lời")
         ui.onNodeWithText("ticket").assertDoesNotExist()
         ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()
-        button("Đánh dấu bài").performScrollTo().assertIsDisplayed()
+        // The bookmark and the study switch live in the app bar, not below the transcript.
+        button("Đánh dấu bài").assertIsDisplayed()
         listen.assertIsEnabled()
         button("Lặp câu").assertIsEnabled()
         press("Hiện lời")
         word.assertExists()
-        // Three fixture rows follow the learning header; management follows all three.
-        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
-        button("Đánh dấu bài").performScrollTo().assertIsDisplayed()
+        // Three fixture rows follow the learning header and nothing follows them; the lesson's
+        // actions stay in the app bar at the last line.
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+        button("Đánh dấu bài").assertIsDisplayed()
+        button("Tắt chế độ Học").assertIsDisplayed()
+        ui.onNodeWithText("Tải chỉ âm thanh").assertDoesNotExist()
     }
 }

@@ -56,7 +56,7 @@ class CaptionUiTest {
     private val ctx get()=ui.activity.applicationContext
     private fun until(f:()->Boolean)=ui.waitUntil(16000,f)
     private fun has(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
-    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).performScrollTo().performClick()
+    private fun click(t:String)=ui.onNode(hasText(t) and hasClickAction()).scrollIntoView().performClick()
     private val missing="Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử."
     private val failed="Chưa tải được lời EN. Bạn vẫn có thể xem và đánh dấu bài."
     private val limited="Nguồn đang giới hạn tải lời EN (HTTP 429). Bạn vẫn có thể xem và đánh dấu bài."
@@ -171,7 +171,7 @@ class CaptionUiTest {
         // Never interpret a missing toggle as proof that Học is already on.
         awaitCaptionStage(k,"study-toggle-ready") { toggleCount(toggle)==1 }
         if(toggleCount(off)==1) {
-            ui.onNode(off).performScrollTo().assertIsDisplayed().performClick()
+            ui.onNode(off).scrollIntoView().assertIsDisplayed().performClick()
         }
         awaitCaptionStage(k,"study-enabled") { toggleCount(on)==1 }
     }
@@ -329,7 +329,6 @@ class CaptionUiTest {
                 assertAbsentControls()
             }
             advance(k)
-            ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Đánh dấu bài") and hasClickAction())
             click("Đánh dấu bài");until{has("Bỏ đánh dấu bài")}
             val dao=StudyDb.get(ctx).dao()
             until{runBlocking{(dao.lesson(ids.getValue(k))?.position ?: 0)>0}}

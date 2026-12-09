@@ -3,6 +3,7 @@ package org.openlearntube
 import android.app.Application
 import android.net.ConnectivityManager
 import androidx.compose.runtime.*
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
@@ -21,6 +22,8 @@ data class Selection(val cue:Line,val first:Int,val last:Int,val position:Long,v
 }
 internal data class ActiveDownload(val title:String,val kind:String,val progress:Transfer)
 internal data class ResumeRequest(val id:String,val position:Long?,val cue:CuePlayback?=null)
+
+private const val LOOKUP_HINT_SEEN="lookupHintSeen"
 
 class Desk internal constructor(
     private val app:Application,
@@ -215,6 +218,9 @@ class Desk internal constructor(
         }
     }
     var hidden by mutableStateOf(false)
+    // A local display preference only: the word-tap hint shows until the first lookup opens.
+    private val uiPrefs=app.getSharedPreferences("olt-ui",android.content.Context.MODE_PRIVATE)
+    var lookupHintSeen by mutableStateOf(uiPrefs.getBoolean(LOOKUP_HINT_SEEN,false)); private set
     var selection by mutableStateOf<Selection?>(null)
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
     var gloss by mutableStateOf(""); private set
@@ -506,6 +512,7 @@ class Desk internal constructor(
         val previous=selection
         selection=Selection(cue,index,index,previous?.position ?: pl.currentPosition,previous?.playing ?: pl.playWhenReady)
         pl.pause(); lookup()
+        if(!lookupHintSeen) { lookupHintSeen=true; uiPrefs.edit { putBoolean(LOOKUP_HINT_SEEN,true) } }
     }
     fun adjust(first:Int,last:Int) {
         val s=selection ?:return

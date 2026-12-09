@@ -81,7 +81,7 @@ class PartialTransferUiTest {
     }
     private fun until(f:()->Boolean)=ui.waitUntil(15000,f)
     private fun present(t:String)=ui.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
-    private fun click(t:String)=ui.onNodeWithText(t).performScrollTo().performClick()
+    private fun click(t:String)=ui.onNodeWithText(t).scrollIntoView().performClick()
     // Today keeps the open lesson in a mini player under the scrolling page, so it needs no scroll.
     private fun backToPlayer()=ui.onNode(hasText("Về trình phát") and hasClickAction()).assertIsDisplayed().performClick()
     // Toggling study mode recomposes the lesson list. Matching it before exactly one list
@@ -134,8 +134,18 @@ class PartialTransferUiTest {
     // computed from one frame. Tap with real input once the target has settled.
     private fun settledClick(t:String){
         val node=ui.onNode(hasText(t) and hasClickAction())
-        node.performScrollTo()
+        node.scrollIntoView()
         pressInRealWindow(node)
+    }
+    // Studying moves the pack rows into the app bar's download dialog; watching keeps them in
+    // the lesson list. The dialog is its own window and holds still, so a semantics click lands
+    // where a tap computed against the activity window would not.
+    private fun tapPackRow(t:String){
+        val row=hasText(t) and hasClickAction()
+        if(!present("Tải gói về máy")) return settledClick(t)
+        if(ui.onAllNodes(row).fetchSemanticsNodes().isEmpty()) ui.onNodeWithText("Tải gói về máy").performClick()
+        until{ui.onAllNodes(row).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNode(row).scrollIntoView().assertIsDisplayed().assertIsEnabled().performClick()
     }
     private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
         if(!node.isDisplayed())node.performScrollTo()
@@ -205,11 +215,7 @@ class PartialTransferUiTest {
     }
     private fun startPartial(origin:PartialTlsOrigin,mode:PartialTlsOrigin.Mode):PartialTlsOrigin.Exchange {
         val ex=origin.expect(mode)
-        val audio=hasText("Tải chỉ âm thanh") and hasClickAction()
-        // Study management follows the lazy transcript. Reveal the real button
-        // before starting the transfer; a node outside composition cannot be clicked.
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(audio)
-        ui.onNode(audio).assertIsDisplayed().assertIsEnabled().performClick()
+        tapPackRow("Tải chỉ âm thanh")
         until {
             origin.healthy()
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
@@ -408,12 +414,7 @@ class PartialTransferUiTest {
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
             nav("Hôm nay");backToPlayer();attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            val retry=hasText("Tải chỉ âm thanh") and hasClickAction()
-            // Watch may have retained the deep transcript scroll position.
-            val viewport=ui.onNode(hasScrollToIndexAction())
-            viewport.performScrollToIndex(0)
-            viewport.performScrollToNode(retry)
-            ui.onNode(retry).assertIsDisplayed().performClick()
+            tapPackRow("Tải chỉ âm thanh")
             until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy();assertEquals(2,s.requests.get())
             val p=rows().single{it.kind=="audio"}
@@ -454,14 +455,7 @@ class PartialTransferUiTest {
             val free=root.usableSpace
             // Known-length asset: the original usableSpace check must reject it before copying.
             withReserve(524288){ _->
-                val audio = ui.onNode(hasText("Tải chỉ âm thanh") and hasClickAction())
-                val viewport = ui.onNode(hasScrollToIndexAction())
-                viewport.performScrollToIndex(0)
-                viewport.performScrollToNode(hasText("Tải chỉ âm thanh") and hasClickAction())
-                audio.assertIsDisplayed().assertIsEnabled()
-                // Move the button away from the navigation inset before tapping it.
-                viewport.performTouchInput { swipeUp(startY = height * .85f, endY = height * .62f, durationMillis = 450) }
-                pressInRealWindow(audio)
+                tapPackRow("Tải chỉ âm thanh")
                 try {
                     until { present("Không đủ dung lượng.") }
                 } catch (e: ComposeTimeoutException) {
@@ -504,7 +498,7 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use { s->
             attach(s);val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            tapPackRow("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
@@ -542,7 +536,7 @@ class PartialTransferUiTest {
         origin(lines[1].toInt()).use { s->
             attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            tapPackRow("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()))
@@ -604,14 +598,21 @@ class PartialTransferUiTest {
             }
         }}}
         val watch=ui.onNode(hasScrollAction())
+        // Where the transcript keeps its room the sentence card is pinned above the list, so only
+        // scroll the list for a line the pinned card does not already show.
+        val pinned=!hasAnyAncestor(hasTestTag("lesson-list"))
+        val show={ m:SemanticsMatcher ->
+            if(ui.onAllNodes(m and pinned).fetchSemanticsNodes().isEmpty()) watch.performScrollToNode(m)
+        }
         val translation=hasText("Bạn có thể lấy vé giúp tôi không?")
-        watch.performScrollToNode(translation)
+        show(translation)
         ui.onNode(translation).assertIsDisplayed()
         val ticket=hasText("ticket") and hasClickAction()
-        watch.performScrollToNode(ticket)
+        show(ticket)
         // The token sits inside the tall first item. The two-row status banner leaves a
         // short compact viewport, so finish with the node's own scroll-into-view.
-        ui.onNode(ticket).performScrollTo().assertIsDisplayed().performClick()
+        val inList=ui.onAllNodes(ticket and pinned).fetchSemanticsNodes().isEmpty()
+        ui.onNode(ticket).apply { if(inList) performScrollTo() }.assertIsDisplayed().performClick()
         until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].gloss.isNotBlank()}}
         ui.onNodeWithText("Đóng bảng tra").assertIsDisplayed()
         unchanged()
