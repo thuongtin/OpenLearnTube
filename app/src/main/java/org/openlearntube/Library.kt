@@ -451,13 +451,18 @@ internal fun packSize(bytes:Long):String {
 
 /**
  * Context review: the front hides the saved word in its sentence; the back shows the answer, the
- * whole sentence and the three grades. [reviewed] counts the cards already graded today.
+ * whole sentence and the three grades. A forgotten card comes back before the sitting ends; see
+ * [ReviewSession]. [due] is null until Room reports the due cards.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>,reviewed:Int=0) {
-    val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
-    // Keep position for the same review across recreation, not for a different prompt.
-    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberKeptScrollState()}
+@Composable fun Review(m:Desk,due:List<Due>?,cards:List<Card>,day:Long=today()) {
+    var session by rememberSaveable(day,stateSaver=ReviewSession.saver) { mutableStateOf(ReviewSession(day)) }
+    val known=remember(cards) { cards.mapTo(HashSet()) { it.id } }
+    val r=due?.let { session.turn(it,known) }; val c=cards.find {it.id==r?.card}
+    // A sitting ends once nothing is left, so the next card saved today counts from one again.
+    if(due!=null && r==null && session.count>0) LaunchedEffect(session) { session=session.finished() }
+    // Keep position for the same turn across recreation, not for a different prompt or a repeat.
+    val scroll=key(c?.id,r?.due?.revision,session.count){rememberKeptScrollState()}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -469,9 +474,11 @@ internal fun packSize(bytes:Long):String {
             }
             return@Column
         }
-        var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
+        val turn=session.count
+        var flip by rememberSaveable(c.id,r.due?.revision,turn){mutableStateOf(false)}
         LaunchedEffect(c.id,c.gloss,flip,m.showIpa) { if(flip && m.showIpa) m.requestCardIpa(listOf(c)) }
-        Text("Thẻ ${reviewed+1} / ${reviewed+due.size}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         SectionCard(padding=24.dp) {
             Eyebrow("Nhớ lại từ còn thiếu")
@@ -504,7 +511,12 @@ internal fun packSize(bytes:Long):String {
         Text("Bạn nhớ thẻ này thế nào?",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=3) {
             listOf(Triple("Quên",2,Emphasis.Outlined),Triple("Khó",3,Emphasis.Tonal),Triple("Nhớ",5,Emphasis.Filled)).forEach { (label,q,look) ->
-                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) { m.work {m.dao.grade(c.id,r.revision,q)} }
+                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) {
+                    // A second tap before the next card is drawn must not grade the next turn too.
+                    if(session.count!=turn) return@StudyButton
+                    session=session.graded(r,q)
+                    r.due?.let { d -> m.work {m.dao.grade(c.id,d.revision,q)} }
+                }
             }
         }
     }

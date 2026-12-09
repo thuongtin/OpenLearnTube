@@ -270,7 +270,7 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     "channel" -> ChannelPage(m,history,cards.orEmpty())
     "library" -> Library(m,packs,history)
     "vocab" -> Vocab(m,cards.orEmpty())
-    "review" -> Review(m,due.orEmpty(),cards.orEmpty(),reviewed)
+    "review" -> Review(m,due,cards.orEmpty(),day)
     "quiz" -> Quiz(m,cards.orEmpty())
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
