@@ -19,3 +19,7 @@
 Mỗi bước là best effort, lệnh và đầu ra được ghi vào `device-suite-evidence/guest-quiet.txt`; kết quả pass/fail vẫn do suite quyết định. Job `device` có `timeout-minutes: 30` để guest treo thì fail sớm thay vì giữ runner 6 giờ.
 
 **Bài học.** Lỗi CI lặp lại cùng dạng thì đọc artifact `guest-crash.log` và `guest-system.log` trước khi chạy lại; ba lần rerun mù không thêm thông tin.
+
+## API 35: bàn phím hiện muộn khi guest vừa boot
+
+Run 48197822076 (PR #173, lượt 1): `device (35)` lỗi 1/94 ở `AdaptiveFrameUiTest.crossingCompactWidthKeepsThePageState` vì không thấy `navigation-bar` ngay sau khi đổi về 400 dp. Đây là test đầu tiên sau boot, `guest-system.log` có Gboard khởi động và `mem-pressure-event`. Thanh điều hướng cố ý tránh chỗ khi bàn phím mở, nên bàn phím hiện muộn làm assert tức thời thất bại. Lần lỗi trước của `device (35)` (run 48101050901) là test khác. Test nay chờ tối đa 5 giây cho khung đúng sau mỗi lần đổi kích thước; vẫn fail nếu khung không bao giờ xuất hiện.

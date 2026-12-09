@@ -55,6 +55,8 @@ class AdaptiveFrameUiTest {
         // Bar to rail, rail to bar, and bar to the expanded rail.
         for((width,frame) in listOf(700.dp to "navigation-rail",400.dp to "navigation-bar",900.dp to "navigation-rail")) {
             resize(width)
+            // A keyboard that a busy guest shows late still steps the bar aside for a moment.
+            ui.waitUntil(5_000) { ui.onAllNodesWithTag(frame).fetchSemanticsNodes().size==1 }
             ui.onNodeWithTag(frame).assertExists()
             ui.onNode(filter).assertTextContains("ticket")
             ui.onNode(hasText("Sổ từ") and tab).assertIsSelected()
