@@ -49,6 +49,11 @@ object Transcript {
     }
     fun active(lines: List<Line>, time: Long) = lines.lastOrNull { it.start <= time && time < it.end }
     /**
+     * The sentence the study card shows: the one under the playhead or, once the media has ended,
+     * the one heard last, so the closing sentence stays open for lookup instead of vanishing.
+     */
+    fun shown(lines: List<Line>, time: Long, ended: Boolean) = active(lines, time) ?: if (ended) around(lines, time).first else null
+    /**
      * The sentences before and after [time] when no sentence covers it, such as in a gap or after the last line.
      * The previous one is the sentence that ended last, since a long line can outlast a shorter one that
      * starts inside it; equal ends pick the later entry, as [active] does.

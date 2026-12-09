@@ -33,4 +33,26 @@ class CueDisplayUiTest {
         button("Đóng bảng tra").performClick()
         ui.waitUntil(10000) { ui.runOnIdle { player.isPlaying && player.currentPosition>=3000 } }
     }
+
+    @Test fun closingSentenceStaysOpenAfterTheLessonEnds() {
+        val hasWord={ word:String -> ui.onAllNodes(hasText(word) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        val button={ text:String -> ui.onNode(hasText(text) and hasClickAction()) }
+        button("Học thử bài mẫu cục bộ").performClick()
+        ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
+        val player=ui.runOnIdle { Playback.running.value!!.engine }
+        ui.runOnIdle { player.pause();player.seekTo(6500) }
+        button("Bật chế độ Học").performScrollTo().performClick()
+        ui.waitUntil(10000) { hasWord("train") }
+        // Continuous play runs past the last sentence into the end of the media.
+        ui.runOnIdle { player.play() }
+        ui.waitUntil(15000) { ui.runOnIdle { player.playbackState==androidx.media3.common.Player.STATE_ENDED } }
+        // Let the 100 ms transcript sampler see the ended position several times before checking the card.
+        android.os.SystemClock.sleep(1000)
+        ui.waitForIdle()
+        // Pad QA: the card used to fall back to "choose a line" here, so the last sentence could not be looked up.
+        ui.onAllNodesWithText("Chọn một dòng lời bên dưới để học câu đó.").assertCountEquals(0)
+        button("train").performScrollTo().performClick()
+        ui.waitUntil(10000) { ui.onAllNodes(hasText("Đóng bảng tra") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        button("Đóng bảng tra").performClick()
+    }
 }
