@@ -1,12 +1,67 @@
 # Nghiệm thu OpenLearnTube Android
 
-**Bản release ký `d00a8cd`:** [Build, chữ ký và diễn tập nâng cấp](evidence/release-d00a8cd.md). PR #164 sửa các lỗi TalkBack tìm ra ở [phiên Pad `e2b8f35`](evidence/g5-pad-talkback-e2b8f35.md); 78/78 instrumentation trên AVD API 36 và API 24, bản ký cùng chứng thư `e7539939…`. Kết luận theo từng gate ở [ma trận nghiệm thu `d00a8cd`](#ma-trận-nghiệm-thu-tại-d00a8cd). Bản sửa chưa được kiểm lại trên Pad.
+**Bản release ký `6e104e7`:** [Build, chữ ký, diễn tập nâng cấp và các phiên Pad](evidence/release-6e104e7.md). [Đối chiếu PRD ở `105a355`](evidence/prd-audit-105a355.md) chỉ còn F7 "Chọn nghĩa" ở mức một phần; PR #171 làm đủ. Bốn lỗi tìm ra trên Xiaomi Pad Mini được sửa ở #172, #175, #176, #177, mỗi bản có test hồi quy và đã kiểm lại trên Pad; #178 chặn lỗi mất thông báo "Đã lưu vào sổ từ." bằng hàng đợi. CI trên `main` 15/15, bản ký cùng chứng thư `e7539939…`. Kết luận theo từng gate ở [ma trận nghiệm thu `6e104e7`](#ma-trận-nghiệm-thu-tại-6e104e7).
+
+**Bản release ký `d00a8cd`:** [Build, chữ ký và diễn tập nâng cấp](evidence/release-d00a8cd.md). PR #164 sửa các lỗi TalkBack tìm ra ở [phiên Pad `e2b8f35`](evidence/g5-pad-talkback-e2b8f35.md); 78/78 instrumentation trên AVD API 36 và API 24, bản ký cùng chứng thư `e7539939…`. Kết luận theo từng gate ở [ma trận nghiệm thu `d00a8cd`](#ma-trận-nghiệm-thu-tại-d00a8cd). Bản sửa được kiểm lại trên Pad ở đợt `6e104e7`.
 
 **Ứng viên cuối `1feabfe`:** [Build sạch, Field QA và luồng học trên AVD](evidence/candidate-1feabfe.md). Clone sạch đạt 37 unit test (1 bỏ qua) và 74/74 instrumentation trên AVD API 36. Luồng chọn, lặp, tra, lưu, quiz, ôn và Nghe nguồn đạt trên AVD; không cần sửa mã. APK Field QA cùng chứng chỉ với tệp G4 của Pad nhưng chưa cài lên Pad.
 
 **Ứng viên alpha sau PR #152:** [Nguồn APK, checksum và kết quả F3 tại `30fa5ee`](evidence/handoff-30fa5ee.md). Bản sửa giữ nghĩa đầu trong vùng nhìn trước khi người dùng chọn nhập trên AVD API 24. TalkBack ở cỡ chữ 200% được kiểm riêng trên AVD API 36 bằng APK build từ main. Chưa nghiệm thu G5, Pad hoặc nghiên cứu người học.
 
 **Lịch sử sau PR #149:** [Snapshot và checksum `52c6bdd`](evidence/handoff-52c6bdd.md). Đầu vào build khớp checkout CI, không phải toàn cây Git. Đúng cặp APK CI đạt 7/7 ca giao diện trên AVD ở lượt đã ghi; G1/G2/G4 trên Pad và nghiên cứu 5 người vẫn mở.
+
+## Ma trận nghiệm thu tại `6e104e7`
+
+Chốt ngày 09/12/2026 theo gate ở [FIELD-TEST.md](FIELD-TEST.md). Mỗi dòng có đúng một kết quả: **Đạt**, **Không đạt** hoặc **Chưa đo**. Phép trên AVD không được tính thay phép trên máy thật. Ma trận `d00a8cd` bên dưới nay là lịch sử; khi khác nhau, ma trận này được ưu tiên.
+
+Trên Xiaomi Pad Mini chỉ dùng gói Field QA, trên màn hình ảo riêng có focus riêng. Các phiên Field QA `6d8a591`, `773936a`, `573a095` và `6e104e7` đều của đợt này. Các dòng G1, audio focus và riêng tư log vẫn dựa vào phiên Pad `1feabfe` và `e2b8f35`: từ đó tới `6e104e7`, phần phát chỉ đổi nhãn nút theo ngôn ngữ app (#177) và nơi đọc vị trí phát (#174, chỉ trên main looper); không đổi nguồn phát, NewPipeExtractor, Room, SM-2, gói offline hay mạng.
+
+| Gate | Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|---|
+| G1 | Phát khi khóa trên 60 phút, pause/play từ điều khiển hệ thống, xoay, mở lại lệch ≤2 giây, không crash | **Đạt** | [Pad `1feabfe`](evidence/pad-gates-1feabfe-e2b8f35.md#g1-phát-youtube): 3638,6 giây khi khóa, mở lại lệch +16 ms, 0 FATAL, 0 ANR |
+| G1 | Ba ID cố định với NewPipeExtractor v0.27.1 | **Đạt** | [Pad `e2b8f35`](evidence/pad-gates-1feabfe-e2b8f35.md#g1-phát-youtube) |
+| G1 | Nút trình phát và thông báo media đọc theo ngôn ngữ app | **Đạt** | [Pad Field QA `573a095`](evidence/release-6e104e7.md#phiên-trên-xiaomi-pad-mini): bảy nút trình phát đọc tiếng Việt, thông báo media đọc "Tua về mục trước", "Phát" khi máy đặt en-US; `PlayerLanguageUiTest` |
+| G2 | 20/20 mốc TTML | **Đạt** | Probe parser production trên Pad và unit test |
+| G2 | Đúng nghĩa 30/30 từ trên Pad | **Đạt** | [Pad Field QA](evidence/g2-g4-pad-fieldqa.md) |
+| G2 | Hết bài vẫn giữ câu cuối trên thẻ học | **Đạt** | [Pad Field QA `573a095`](evidence/release-6e104e7.md#phiên-trên-xiaomi-pad-mini): câu 3/3 và nghĩa còn sau 6 giây; `ShownCueTest`, `CueDisplayUiTest` |
+| G2 | p95 tra ≤300 ms trên máy tham chiếu | **Chưa đo** | AVD có lượt đạt và lượt vượt (xem ma trận `d00a8cd`); AVD không phải máy tham chiếu |
+| G2 | Sai lệch âm thanh khi tua và lặp ≤250 ms | **Chưa đo** | Chỉ có đồng hồ player và [đầu ra âm thanh số trên AVD](evidence/g2-digital-summary.md) |
+| G3 | Lưu từ, cụm, sửa, xóa và ôn SM-2 | **Đạt** | CI; Pad Field QA `6d8a591` (offline: lưu, sửa, xóa, chấm) và `6e104e7` (lưu "time" hiện "Đã lưu vào sổ từ.", Sổ từ và Hôm nay lên 4 thẻ, xóa về 3) |
+| G3 | Nâng cấp tại chỗ giữ dữ liệu học | **Đạt** | [AVD, bản ký và Field QA từ `573a095` lên `6e104e7`](evidence/release-6e104e7.md#diễn-tập-nâng-cấp-trên-avd): digest dữ liệu khớp, appId, `firstInstallTime`, chữ ký giữ nguyên; Pad Field QA `6e104e7` nâng cấp giữ 3 thẻ và vị trí 1:29 |
+| G4 | Tải hai gói, hủy tải, học offline với 0 byte mạng, xóa gói giữ thẻ | **Đạt** | [Pad `1feabfe`](evidence/pad-gates-1feabfe-e2b8f35.md#g4-gói-offline-phiên-a); Pad Field QA `6d8a591` học gói khi chặn mạng riêng UID |
+| G4 | Gói hỏng: chặn học và báo trạng thái cho accessibility | **Đạt** | [Pad `e2b8f35`](evidence/pad-gates-1feabfe-e2b8f35.md#g45-gói-hỏng) |
+| G4 | "Kiểm tra dữ liệu hiện tại" khi đã có gói | **Đạt** | Pad Field QA `573a095` và `6e104e7`: hiện "Đã kiểm tra", đếm `OfflinePack: 1`; bản `6d8a591` từng báo lỗi, đã sửa ở #172 |
+| G4 | Hết dung lượng trên Pad | **Chưa đo** | Có phép riêng [trên filesystem giới hạn](evidence/g4-hard-space.md), không tính thay Pad |
+| G5 | CI API 24, 35 và 36 trên `main` | **Đạt** | [CI 48270861598](https://github.com/thuongtin/OpenLearnTube/actions/runs/48270861598) tại `6e104e7`: 15/15 job |
+| G5 | Cỡ chữ 200%, chế độ tối và xoay giữ vùng chọn | **Đạt** | Pad Field QA `6d8a591` (200%, tối) và [Pad `e2b8f35`](evidence/pad-gates-1feabfe-e2b8f35.md#g5-chất-lượng-android-và-riêng-tư) (xoay); cài đặt đã hoàn nguyên |
+| G5 | Mất audio focus tạm thời và vĩnh viễn | **Đạt** | [Pad `1feabfe`](evidence/pad-gates-1feabfe-e2b8f35.md#g5-chất-lượng-android-và-riêng-tư) |
+| G5 | Network trace và log riêng tư khi học bằng gói | **Đạt** | [Pad `1feabfe`](evidence/pad-gates-1feabfe-e2b8f35.md#g5-chất-lượng-android-và-riêng-tư) |
+| G5 | Luồng học bằng TalkBack trên Pad, bản `e2b8f35` | **Không đạt** | [Phiên TalkBack](evidence/g5-pad-talkback-e2b8f35.md); giữ làm lịch sử, đã sửa ở PR #164 |
+| G5 | Bản sửa TalkBack PR #164 trên Pad, thao tác bằng hành động trợ năng ngữ nghĩa | **Đạt** | [Pad Field QA `6d8a591`](evidence/release-6e104e7.md#phiên-trên-xiaomi-pad-mini), TalkBack bật thật: 8/8 mục |
+| G5 | Thông báo trạng thái không bị mất | **Đạt** | #178: `StatusQueueTest` (property test), `TalkBackFlowUiTest` 20/20 lần local và trong CI, kiểm cả phía app lẫn phía nền tảng |
+| G5 | Thao tác cử chỉ TalkBack (vuốt, chạm đúp) trên Pad | **Chưa đo** | Input tiêm vào màn hình ảo không đi qua bộ khám phá bằng chạm |
+| G5 | Chủ sở hữu tự kiểm TalkBack khoảng 5 phút trên Pad | **Chưa đo** | |
+| G5 | Themed icon | **Chưa đo** | APK có icon monochrome; chưa nhìn trên launcher |
+| G6 | Quiz không đổi `dueAt`, tiến độ qua hai ngày thật | **Đạt** | [Hai ngày lịch thật trên AVD](evidence/g6-real-calendar-avd.md), [ma trận quiz](evidence/g6-quiz-matrix.md) |
+| G6 | F7 "Chọn nghĩa" từ nghĩa đã lưu, giữ loại bài ở thẻ sau | **Đạt** | Pad Field QA `573a095`: chọn nghĩa đúng ở thẻ "my", thẻ thiếu nhiễu chỉ có Điền từ, quay vòng tự về "Chọn nghĩa"; `QuizChoicesTest`, `chosenMeaningKindCarriesOverToTheNextCard` |
+| G6 | Nghiên cứu 5 người, ít nhất 4 người đạt cả hai việc | **Chưa đo** | Có [phiếu và quy trình](FIELD-TEST.md), chưa có người học tham gia |
+
+### Chưa đo
+
+Các mục này không được ghi là đạt và không suy ra từ phép trên AVD:
+
+1. G2 trên máy thật: p95 tra từ lúc nhấc ngón tới frame nghĩa, và sai lệch âm thanh tua/lặp ≤250 ms.
+2. G6: nghiên cứu 5 người học.
+3. G4: hết dung lượng trên Pad.
+4. Nghe bằng tai: phát, tua, lặp, giọng TTS và lời TalkBack chỉ có bằng chứng từ sự kiện trợ năng, hệ thống âm thanh và log.
+5. Thao tác cử chỉ TalkBack trên Pad.
+6. Chủ sở hữu tự kiểm TalkBack khoảng 5 phút trên màn hình chính của Pad.
+7. Themed icon trên màn hình chính.
+8. Bản release ký trên máy thật: mới diễn tập nâng cấp trên AVD; trên Pad chỉ dùng Field QA.
+
+### Phát hành
+
+Bản phát hành `6e104e7` dừng ở PR đã merge cộng APK ký cục bộ (SHA-256 ở [biên bản release](evidence/release-6e104e7.md)). Không tạo tag, không tạo GitHub Release, không gửi F-Droid và không đăng APK công khai. Mọi chức năng PRD trong phạm vi dùng cá nhân đã có trong app và không còn dòng **Không đạt** ở bản hiện tại; các mục trên còn **Chưa đo**, nên bản này chưa đủ điều kiện nghiệm thu đầy đủ theo PRD 2.0.
 
 ## Ma trận nghiệm thu tại `d00a8cd`
 
@@ -56,7 +111,7 @@ Bản phát hành `d00a8cd` dừng ở PR đã merge cộng APK ký cục bộ (
 
 ## Trạng thái nghiệm thu theo PRD 2.0
 
-Đây là bảng lịch sử trước ma trận `d00a8cd`; khi khác nhau, ma trận ở trên được ưu tiên. Bảng này tách kết quả kỹ thuật theo môi trường. **Bản alpha chưa đủ bằng chứng phát hành.** Các mục cũ phía dưới là lịch sử từng phép, không phải kết quả đã chạy lại trên cùng bản hoặc cùng thiết bị.
+Đây là bảng lịch sử trước ma trận `d00a8cd`; khi khác nhau, ma trận `6e104e7` ở trên được ưu tiên. Bảng này tách kết quả kỹ thuật theo môi trường. **Bản alpha chưa đủ bằng chứng phát hành.** Các mục cũ phía dưới là lịch sử từng phép, không phải kết quả đã chạy lại trên cùng bản hoặc cùng thiết bị.
 
 | Mục | Đã có bằng chứng | Phần còn mở |
 |---|---|---|
