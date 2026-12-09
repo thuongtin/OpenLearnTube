@@ -24,6 +24,10 @@ import androidx.compose.ui.semantics.requestFocus
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** Input focus of one button, kept so its semantics can still report and request focus. */
 @Stable internal class ButtonFocus {
@@ -72,7 +76,28 @@ internal fun Modifier.buttonSemantics(
  */
 internal fun View.announce(text:String) {
     if(text.isBlank())return
+    AnnouncementLog.sink?.invoke(text)
     @Suppress("DEPRECATION") announceForAccessibility(text)
+}
+
+/**
+ * Lets instrumentation see each text the app hands to the platform, so a test can tell an
+ * announcement the app never sent from one the platform did not deliver. Null in normal use.
+ */
+internal object AnnouncementLog {
+    @Volatile var sink:((String)->Unit)?=null
+}
+
+/**
+ * Holds each status text until the screen reader route takes it, so every status is spoken once
+ * and in order. Comparing the shown status during composition merged two statuses set before the
+ * next frame, and a save could go unspoken. Blank text clears a banner and is never spoken.
+ */
+internal class StatusQueue(capacity:Int=8) {
+    private val pending=Channel<String>(capacity,BufferOverflow.DROP_OLDEST)
+    fun post(text:String) { if(text.isNotBlank()) pending.trySend(text) }
+    /** One collector at a time; a text taken by an activity that is gone is not repeated. */
+    val texts:Flow<String> get()=pending.receiveAsFlow()
 }
 
 /** Lets instrumentation pin touch exploration without enabling a real screen reader. */

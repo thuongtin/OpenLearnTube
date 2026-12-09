@@ -18,12 +18,14 @@ internal class A11yProbe : AutoCloseable {
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     val automation:UiAutomation=instrumentation.uiAutomation
     private val spoken=CopyOnWriteArrayList<String>()
+    private val sent=CopyOnWriteArrayList<String>()
 
     init {
         // Dialog windows such as the lookup are separate from the activity window.
         automation.serviceInfo=automation.serviceInfo.apply {
             flags=flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
+        AnnouncementLog.sink={ sent+=it }
         automation.setOnAccessibilityEventListener { event ->
             if(event.eventType==AccessibilityEvent.TYPE_ANNOUNCEMENT) spoken+=event.text.joinToString("")
         }
@@ -34,6 +36,10 @@ internal class A11yProbe : AutoCloseable {
     }
 
     val announcements:List<String> get()=spoken.toList()
+
+    /** Texts the app handed to the platform, whether or not they reached this probe. */
+    val sentByApp:List<String> get()=sent.toList()
+    fun sentByApp(text:String,from:Int=0)=sent.drop(from).any { it==text }
 
     /** True once an announcement equal to [text] arrived after the first [from] ones. */
     fun announced(text:String,from:Int=0)=spoken.drop(from).any { it==text }
@@ -67,7 +73,7 @@ internal class A11yProbe : AutoCloseable {
         automation.windows.map { "${it.type}/${it.id}:${it.root?.packageName}" } +
             "active:${automation.rootInActiveWindow?.let { "${it.windowId}:${it.packageName}" }}"
 
-    override fun close() { automation.setOnAccessibilityEventListener(null) }
+    override fun close() { AnnouncementLog.sink=null; automation.setOnAccessibilityEventListener(null) }
 }
 
 internal fun AccessibilityNodeInfo.descendants(depth:Int=0):Sequence<AccessibilityNodeInfo> = sequence {

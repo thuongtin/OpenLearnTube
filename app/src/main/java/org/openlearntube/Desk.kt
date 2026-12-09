@@ -71,15 +71,16 @@ class Desk internal constructor(
     var page by mutableStateOf("home")
     var query by mutableStateOf("")
     var hits by mutableStateOf(emptyList<Hit>())
-    private var status by mutableStateOf(Status("",0))
+    private var status by mutableStateOf(Status(""))
+    /** Each non-blank status, in order, for the screen reader; a repeat of the same text included. */
+    internal val spoken=StatusQueue()
     /** The status banner text. Every assignment is a new event for screen readers. */
     var message:String
         get()=status.text
-        set(value) { status=Status(value,status.serial+1) }
-    internal val messageSerial get()=status.serial
+        set(value) { status=Status(value); spoken.post(value) }
     /** True when the banner reports a failure, which the design shows in the error colours. */
     internal val messageIsError get()=status.error
-    private fun fail(text:String) { status=Status(text,status.serial+1,error=true) }
+    private fun fail(text:String) { status=Status(text,error=true); spoken.post(text) }
     /** The last source request failed for lack of a network route, not because the source refused it. */
     var offline by mutableStateOf(false); private set
     /** The submitted search has run and the source returned nothing for it. */
@@ -498,6 +499,6 @@ class Desk internal constructor(
     }
 }
 
-private data class Status(val text:String,val serial:Int,val error:Boolean=false)
+private data class Status(val text:String,val error:Boolean=false)
 /** The search result message, which the search page shows as its empty state. */
 internal const val NO_HITS="Không tìm thấy video phù hợp."

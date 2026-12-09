@@ -115,8 +115,7 @@ private fun contentMax(page:String)=when(page) {
     val view=LocalView.current
     // Speak each new status, including a repeat of the same text such as a second save.
     // A recreated activity does not repeat the banner it already showed.
-    val shownSerial=remember { m.messageSerial }
-    LaunchedEffect(m.messageSerial) { if(m.messageSerial!=shownSerial) view.announce(m.message) }
+    LaunchedEffect(m,view) { m.spoken.texts.collect { view.announce(it) } }
     val goBack={ if(m.selection!=null)m.closeLookup() else m.back() }
     BackHandler(m.page!="home" || m.selection!=null, goBack)
     fun open(p:String) {
