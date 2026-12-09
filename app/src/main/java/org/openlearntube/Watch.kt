@@ -258,8 +258,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                             StudyButton(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học",AppIcons.MenuBook,
                                 if(m.learning) Emphasis.Outlined else Emphasis.Tonal) {
                                 m.toggleLearning()
-                                // The quiz owns its cue end independently of the study display mode.
-                                if(service?.quizSample==null) service?.continuous()
+                                // A card's sentence owns its cue end independently of the study display mode.
+                                if(service?.cardSample==null) service?.continuous()
                             }
                         }
                         if(!m.learning) Text("Học từng câu: nghe lại, chạm từ để tra và lưu vào sổ từ.",

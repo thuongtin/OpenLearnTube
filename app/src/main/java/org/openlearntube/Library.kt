@@ -364,7 +364,7 @@ internal fun packSize(bytes:Long):String {
         Text(highlighted(c),style=StudyType.sourceCard)
         Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            StudyButton("Nghe nguồn",AppIcons.VolumeUp,Emphasis.Tonal) { m.open(c.source,c.start,consent=false) }
+            StudyButton("Nghe nguồn",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
             StudyButton("Sửa",Icons.Outlined.Edit,Emphasis.Text,onClick=edit)
             StudyButton("Xóa thẻ",AppIcons.DeleteOutline,Emphasis.Text,danger=true,onClick=delete)
         }
@@ -495,7 +495,7 @@ internal fun packSize(bytes:Long):String {
                 Eyebrow("Câu gốc")
                 Text(highlighted(c),style=StudyType.source)
                 Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-                StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.open(c.source,c.start,consent=false) }
+                StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.playCardSentence(c) }
             }
         }
         if(LocalWidthClass.current==WidthClass.Expanded) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -607,7 +607,7 @@ internal fun packSize(bytes:Long):String {
                 }
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     StudyButton("Hiện đáp án",AppIcons.Visibility,Emphasis.Text,enabled=!reveal) { reveal=true;bring=true }
-                    StudyButton("Nghe mẫu",AppIcons.VolumeUp,Emphasis.Tonal) { m.playQuizSample(c) }
+                    StudyButton("Nghe mẫu",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
                     StudyButton("Câu tiếp",AppIcons.SkipNext,Emphasis.Outlined) { i++ }
                 }
             }

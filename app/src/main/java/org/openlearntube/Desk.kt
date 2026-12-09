@@ -113,6 +113,8 @@ class Desk internal constructor(
         else { page=destination;returnPage=null }
     }
     fun back() {
+        // Leaving a card's sentence returns to the card, so the sentence must not play on behind it.
+        if(page=="watch") player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
         if(page=="channel" && channelReturn=="watch") {
             // Back to the lesson that opened the channel, with the player's own Back destination intact.
             leaveSourceRoute()
@@ -358,9 +360,13 @@ class Desk internal constructor(
                 null
             }
         }
-    fun playQuizSample(card:Card) {
+    /**
+     * Plays a saved card's own sentence once and pauses at its end, for Vocabulary, Review and Quiz.
+     * The learner came to hear that sentence, not to keep watching the video from there.
+     */
+    fun playCardSentence(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
-        openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.QUIZ))
+        openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.CARD))
     }
     // An explicit denial belongs to this expired item, not to subsequent independent opens.
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
