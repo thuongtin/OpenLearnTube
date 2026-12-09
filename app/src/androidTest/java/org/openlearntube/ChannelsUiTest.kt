@@ -154,4 +154,54 @@ class ChannelsUiTest {
         waitFor(hasText("Fixture English") and hasClickAction())
         assertEquals(ChannelProblem.NONE,runBlocking { desk.channels.dao.channel(a)?.problem })
     }
+
+    @Test fun shortWideWindowScrollsTheHeaderWithTheLists() {
+        show(width=900.dp,height=300.dp)
+        followFixture()
+        ui.runOnIdle { desk.back() }
+        // The follow banner stays up; the lists are still reachable because everything scrolls together.
+        ui.onNodeWithText("Đã theo dõi Fixture English.").assertExists()
+        val upload=hasText("Phrasal verbs at work") and hasClickAction()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(upload)
+        ui.onNode(upload).assertIsDisplayed()
+        val channelsTab=hasText("Kênh (1)") and hasClickAction()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(channelsTab)
+        ui.onNode(channelsTab).performClick()
+        val row=hasText("Fixture English") and hasClickAction()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
+        ui.onNode(row).assertIsDisplayed().performClick()
+        ui.runOnIdle { assertEquals("channel",desk.page) }
+    }
+
+    @Test fun channelOpenedFromThePlayerReturnsToTheLesson() {
+        show()
+        ui.runOnIdle {
+            desk.navigate("search")
+            desk.watch()
+            desk.openChannel(a)
+            assertEquals("channel",desk.page)
+            desk.back()
+            assertEquals("watch",desk.page)
+            // The player keeps its own way back to where the lesson was opened.
+            desk.back()
+            assertEquals("search",desk.page)
+        }
+    }
+
+    @Test fun sharedChannelLinkWaitsForConfirmation() {
+        show()
+        ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
+        ui.onNodeWithText("Theo dõi kênh được chia sẻ?").assertExists()
+        ui.onNodeWithText("https://www.youtube.com/@fixtureenglish").assertExists()
+        assertEquals(0,source.calls.get())
+        button("Hủy").performClick()
+        ui.onAllNodes(hasText("Theo dõi kênh được chia sẻ?")).assertCountEquals(0)
+        assertEquals(0,source.calls.get())
+        assertEquals(null,runBlocking { desk.channels.dao.channel(a) })
+
+        ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
+        ui.onAllNodes(hasText("Theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).performClick()
+        ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
+        ui.onNode(hasText("Fixture English") and isHeading()).assertExists()
+    }
 }

@@ -85,6 +85,8 @@ private fun markLabel(mark:StudyMark)=when(mark) {
 
 private const val IMPORT_HINT="Nhập subscriptions.csv từ Google Takeout hoặc tệp JSON xuất từ NewPipe. Ứng dụng chỉ đọc tệp bạn chọn."
 private const val PROBE_BATCH=10
+/** The window height, at normal text size, below which the feed header would leave the two lists too little room. */
+private val TWO_COLUMN_MIN_HEIGHT=560.dp
 
 /** Videos opened in this app and videos with saved words, for the marks in the lists. */
 @Composable private fun studyMarks(history:List<Lesson>,cards:List<Card>):Pair<Set<String>,Set<String>> {
@@ -139,9 +141,10 @@ private const val PROBE_BATCH=10
             }
         }
     }
-    val channelItems:LazyListScope.()->Unit={
+    // Beside the feed, the feed column already explains an empty list.
+    val channelItems:LazyListScope.(Boolean)->Unit={ besideFeed ->
         val list=channels.orEmpty()
-        if(list.isEmpty() && channels!=null && !expanded) item(key="no-channels-list") {
+        if(list.isEmpty() && channels!=null && !besideFeed) item(key="no-channels-list") {
             EmptyState(AppIcons.Subscriptions,"Chưa theo dõi kênh nào",IMPORT_HINT)
         }
         items(list,key={ "channel-"+it.id }) { c -> ChannelRow(c,now) { m.openChannel(c.id) } }
@@ -152,28 +155,37 @@ private const val PROBE_BATCH=10
             ChannelsHeader(m,channels?.size ?: 0,unknown.take(PROBE_BATCH).map { it.video.id },
                 onAdd={ adding=true },onImport=pickFile)
         }
-        if(expanded) Column(Modifier.fillMaxSize().padding(horizontal=pad)) {
-            header()
-            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
-                LazyColumn(Modifier.weight(.36f).fillMaxHeight(),contentPadding=PaddingValues(bottom=pad)) {
-                    item(key="channels-title") { ColumnTitle("Kênh đang theo dõi (${channels?.size ?: 0})") }
-                    channelItems()
+        // The two lists sit under a fixed header, so they need height left over; short windows scroll everything.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val twoColumns=expanded && maxHeight>=TWO_COLUMN_MIN_HEIGHT*LocalDensity.current.fontScale.coerceAtLeast(1f)
+            if(twoColumns) Column(Modifier.fillMaxSize().padding(horizontal=pad)) {
+                header()
+                Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
+                    LazyColumn(Modifier.weight(.36f).fillMaxHeight(),contentPadding=PaddingValues(bottom=pad)) {
+                        item(key="channels-title") { ColumnTitle("Kênh đang theo dõi (${channels?.size ?: 0})") }
+                        channelItems(true)
+                    }
+                    LazyColumn(Modifier.weight(.64f).fillMaxHeight(),contentPadding=PaddingValues(bottom=pad)) {
+                        item(key="feed-title") { ColumnTitle("Video mới") }
+                        feedItems()
+                    }
                 }
-                LazyColumn(Modifier.weight(.64f).fillMaxHeight(),contentPadding=PaddingValues(bottom=pad)) {
-                    item(key="feed-title") { ColumnTitle("Video mới") }
-                    feedItems()
+            } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=pad,end=pad,bottom=pad)) {
+                item(key="header") { header() }
+                item(key="tabs") {
+                    SegmentedButtons("Xem danh sách",listOf("Video mới","Kênh (${channels?.size ?: 0})"),tab,
+                        Modifier.padding(vertical=8.dp)) { tab=it }
                 }
+                if(tab==0) feedItems() else channelItems(false)
             }
-        } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=pad,end=pad,bottom=pad)) {
-            item(key="header") { header() }
-            item(key="tabs") {
-                SegmentedButtons("Xem danh sách",listOf("Video mới","Kênh (${channels?.size ?: 0})"),tab,
-                    Modifier.padding(vertical=8.dp)) { tab=it }
-            }
-            if(tab==0) feedItems() else channelItems()
         }
     }
     if(adding) AddChannelDialog(board.busy,{ adding=false },m::followThenOpen)
+    m.sharedChannel?.let { link ->
+        ConfirmDialog("Theo dõi kênh được chia sẻ?",
+            "Một ứng dụng khác vừa chia sẻ liên kết kênh này. Theo dõi sẽ lưu kênh trên máy này và tải danh sách video mới của kênh.",
+            "Theo dõi",destructive=false,onConfirm=m::followSharedChannel,onDismiss=m::dismissSharedChannel,detail=link)
+    }
 }
 
 @Composable private fun ColumnTitle(text:String) =

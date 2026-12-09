@@ -95,26 +95,49 @@ class Desk internal constructor(
     private var returnPage:String?=null
     /** The followed channel the "channel" page shows. */
     var channelId by mutableStateOf<String?>(null); private set
-    /** The destination the channel page returns to: the feed or the search that opened it. */
+    /** The destination the channel page returns to: the page that opened it, the player included. */
     private var channelReturn="channels"
+    /** The player's own Back destination, kept while a channel opened from the player is shown. */
+    private var playerReturn:String?=null
+    /**
+     * A channel link another app shared, waiting for the learner to confirm the follow.
+     * Nothing is requested or stored until they do.
+     */
+    var sharedChannel by mutableStateOf<String?>(null); private set
     fun watch(){if(page!="watch")returnPage=page;page="watch"}
     internal fun navigate(destination:String) {
         if(page==destination)return
+        sharedChannel=null
         leaveSourceRoute()
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
-    fun back() = navigate(when(page) {
-        "watch" -> returnPage ?: "home"
-        "channel" -> channelReturn
-        else -> "home"
-    })
+    fun back() {
+        if(page=="channel" && channelReturn=="watch") {
+            // Back to the lesson that opened the channel, with the player's own Back destination intact.
+            leaveSourceRoute()
+            page="watch"; returnPage=playerReturn
+            return
+        }
+        navigate(when(page) {
+            "watch" -> returnPage ?: "home"
+            "channel" -> channelReturn
+            else -> "home"
+        })
+    }
     /**
      * Follows a typed, pasted or shared channel and opens it, unless the learner has moved on meanwhile.
      * Returns false when nothing started: the text is not a channel or another channel task is running.
      */
     internal fun followThenOpen(text:String):Boolean =
         channels.follow(text) { id -> if(page=="channels") openChannel(id) }
+    /** Follows the shared channel the learner just confirmed. */
+    internal fun followSharedChannel() {
+        val text=sharedChannel ?: return
+        sharedChannel=null
+        followThenOpen(text)
+    }
+    internal fun dismissSharedChannel() { sharedChannel=null }
     /** Follows a channel already identified on this page and opens it while the page is still shown. */
     internal fun followChannel(id:String,name:String) {
         val from=page
@@ -122,7 +145,10 @@ class Desk internal constructor(
     }
     /** Shows the uploads of one followed channel. */
     internal fun openChannel(id:String) {
-        if(page!="channel") channelReturn=if(isTopLevel(page)) page else "channels"
+        if(page!="channel") {
+            channelReturn=if(page=="watch" || isTopLevel(page)) page else "channels"
+            playerReturn=if(page=="watch") returnPage else null
+        }
         channelId=id
         navigate("channel")
     }
@@ -258,6 +284,7 @@ class Desk internal constructor(
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
+        sharedChannel=null
         resumeAsk=null
         page="search"
         query=text
@@ -267,10 +294,10 @@ class Desk internal constructor(
         if(id!=null) {
             open(id)
         } else if(channel!=null) {
-            // A shared channel link is a request to follow it; the channel page lists its uploads.
+            // Any app can share text here, so following waits for the learner's confirmation.
             retireLoad()
             page="channels"; query=""
-            followThenOpen(text)
+            sharedChannel=text
         } else {
             // Invalid input still supersedes the old request and its retry action.
             retireLoad()
