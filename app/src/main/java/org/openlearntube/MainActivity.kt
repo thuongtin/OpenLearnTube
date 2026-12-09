@@ -35,8 +35,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.ui.Alignment
 import org.openlearntube.ui.AppIcons
 import org.openlearntube.ui.Dimens
@@ -140,7 +138,8 @@ private fun contentMax(page:String)=when(page) {
     val pages=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     OpenLearnTubeTheme {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val width=WidthClass.of(maxWidth)
+            val window=maxWidth
+            val width=WidthClass.of(window)
             CompositionLocalProvider(LocalWidthClass provides width) {
                 androidx.compose.material3.Surface(Modifier.fillMaxSize(),color=androidx.compose.material3.MaterialTheme.colorScheme.background) {
                     val topLevel=isTopLevel(m.page)
@@ -150,7 +149,7 @@ private fun contentMax(page:String)=when(page) {
                     Row(Modifier.fillMaxSize()) {
                         val rail=topLevel && width!=WidthClass.Compact
                         if(rail) NavigationRail(
-                            Modifier.width(Dimens.rail).testTag("navigation-rail"),
+                            Modifier.width(railWidth(window)).testTag("navigation-rail"),
                             containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
                             windowInsets=insets.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start),
                         ) {
@@ -204,18 +203,7 @@ private fun contentMax(page:String)=when(page) {
     )
 
 @Composable private fun ColumnScope.NavItem(m:Desk,d:Destination,open:()->Unit) =
-    NavigationRailItem(
-        selected=m.page==d.page,onClick=open,
-        icon={Icon(d.icon,contentDescription=null)},label={Text(d.label,style=androidx.compose.material3.MaterialTheme.typography.labelMedium)},
-        modifier=navSemantics(m,d,open).padding(vertical=4.dp),
-        colors=NavigationRailItemDefaults.colors(
-            indicatorColor=androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
-            selectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-            unselectedIconColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor=androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    )
+    RailItem(d.label,d.icon,m.page==d.page,navSemantics(m,d,open),open)
 
 @Composable private fun navBarColors()=NavigationBarItemDefaults.colors(
     indicatorColor=androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,

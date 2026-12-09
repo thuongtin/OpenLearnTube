@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -262,8 +263,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                 header(withCard)
             }
         }
-        val pinnedCard=@Composable { modifier:Modifier ->
-            Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal=SIDE,vertical=6.dp),
+        val pinnedCard=@Composable { modifier:Modifier,scroll:ScrollState ->
+            Column(modifier.verticalScroll(scroll).padding(horizontal=SIDE,vertical=6.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)) { card() }
         }
         // Every layout keeps the player as the first child of the same start column, so the Study
@@ -279,7 +280,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                     // Enjoy's wide layout: the video, the sentence and its controls on the start
                     // side, the transcript beside them.
                     expanded -> {
-                        pinnedCard(Modifier.weight(1f))
+                        pinnedCard(Modifier.weight(1f),rememberScrollState())
                         StudyControls(actions,compact)
                     }
                     studying -> {
@@ -290,9 +291,17 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                             // Body text scale: Android scales large sp values less than body text.
                             val text=with(LocalDensity.current) { 16.sp.toDp() }/16.dp
+                            // A pinned card that has to scroll inside itself hides what is below its
+                            // fold, such as the playback modes with large text. Once the card overflows,
+                            // it scrolls with the transcript for the rest of this lesson and window, so
+                            // the layout does not switch back and forth between sentences.
+                            val cardScroll=rememberScrollState()
+                            var overflowed by remember(v.id,maxHeight,text) { mutableStateOf(false) }
+                            LaunchedEffect(cardScroll.maxValue) { if(cardScroll.maxValue>0) overflowed=true }
                             val cardMax=pinnedCardMax(height,maxHeight,MIN_TRANSCRIPT_SPACE*text,MIN_PINNED_CARD*text)
+                                ?.takeUnless { overflowed }
                             Column(Modifier.fillMaxSize()) {
-                                if(cardMax!=null) pinnedCard(Modifier.heightIn(max=cardMax))
+                                if(cardMax!=null) pinnedCard(Modifier.heightIn(max=cardMax),cardScroll)
                                 transcript(Modifier.fillMaxWidth().weight(1f),cardMax==null,cardMax!=null)
                             }
                         }

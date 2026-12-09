@@ -323,6 +323,15 @@ internal const val SAVED_WORD_STATE="đã lưu"
     }
 }
 
+/**
+ * The pill behind a playback mode's icon. It grows with the label under it, so the icon and its
+ * caption keep their proportions at any font size.
+ */
+@Composable private fun Modifier.modeIconTile():Modifier {
+    val (width,height)=with(LocalDensity.current) { textIconSize(48.dp) to textIconSize(32.dp) }
+    return size(width=width,height=height)
+}
+
 /** A labelled two-state control such as Lặp câu or Liên tục. */
 @Composable internal fun StudyToggle(label:String,icon:ImageVector,on:Boolean,enabled:Boolean=true,modifier:Modifier=Modifier,onChange:(Boolean)->Unit) {
     val scheme=MaterialTheme.colorScheme
@@ -337,9 +346,9 @@ internal const val SAVED_WORD_STATE="đã lưu"
         horizontalAlignment=Alignment.CenterHorizontally,
     ) {
         val tint=when { !enabled -> scheme.onSurface.copy(alpha=.38f); on -> scheme.onSecondaryContainer; else -> scheme.onSurfaceVariant }
-        Box(Modifier.size(width=48.dp,height=32.dp).clip(CircleShape)
+        Box(Modifier.modeIconTile().clip(CircleShape)
             .background(if(on) scheme.secondaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
-            Icon(icon,null,Modifier.size(22.dp),tint=tint)
+            TextIcon(icon,22.dp,tint=tint)
         }
         Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
             color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
@@ -358,7 +367,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         horizontalAlignment=Alignment.CenterHorizontally,
     ) {
         val tint=if(enabled) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha=.38f)
-        Box(Modifier.size(width=48.dp,height=32.dp),contentAlignment=Alignment.Center) { Icon(icon,null,Modifier.size(24.dp),tint=tint) }
+        Box(Modifier.modeIconTile(),contentAlignment=Alignment.Center) { TextIcon(icon,24.dp,tint=tint) }
         Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
             color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
     }
@@ -453,7 +462,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
                 .padding(horizontal=4.dp,vertical=4.dp),
             horizontalAlignment=Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(width=48.dp,height=32.dp),contentAlignment=Alignment.Center) {
+            Box(Modifier.modeIconTile(),contentAlignment=Alignment.Center) {
                 Text(current,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
             }
             Text("Tốc độ",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,color=scheme.onSurface)
@@ -485,9 +494,9 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
             .padding(4.dp),
         horizontalAlignment=Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(Dimens.playButton).clip(CircleShape)
+        Box(Modifier.size(with(LocalDensity.current) { textIconSize(Dimens.playButton) }).clip(CircleShape)
             .background(if(enabled) scheme.primary else scheme.onSurface.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
-            Icon(AppIcons.Headphones,null,Modifier.size(26.dp),tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
+            TextIcon(AppIcons.Headphones,26.dp,tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
         }
         Text("Nghe một lần",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
     } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),onClick=a.listen)
