@@ -90,8 +90,7 @@ internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line
 internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample =
     withContext(Dispatchers.Main.immediate) {
         val time=currentPosition
-        TranscriptSample(Transcript.active(lines,time),Transcript.around(lines,time),
-            Transcript.shown(lines,time,playbackState==Player.STATE_ENDED))
+        TranscriptSample(Transcript.active(lines,time),Transcript.around(lines,time),Transcript.shown(lines,time))
     }
 
 @Composable fun Watch(m:Desk) {
@@ -130,10 +129,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     var current by remember(pl,trackedLines) { mutableStateOf(Transcript.active(trackedLines,pl.currentPosition)) }
     // Neighbours of the playhead when no sentence covers it. Equal pairs do not recompose.
     var around by remember(pl,trackedLines) { mutableStateOf(Transcript.around(trackedLines,pl.currentPosition)) }
-    // The card keeps the closing sentence after the media ends; the transcript only marks what is playing.
-    var shown by remember(pl,trackedLines) {
-        mutableStateOf(Transcript.shown(trackedLines,pl.currentPosition,pl.playbackState==Player.STATE_ENDED))
-    }
+    // The card keeps the closing sentence once the playhead passes it; the transcript only marks what is playing.
+    var shown by remember(pl,trackedLines) { mutableStateOf(Transcript.shown(trackedLines,pl.currentPosition)) }
     LaunchedEffect(pl,trackedLines) {
         if(trackedLines.isEmpty())return@LaunchedEffect
         while(true) {

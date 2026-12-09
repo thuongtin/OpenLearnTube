@@ -47,7 +47,9 @@ class CueDisplayUiTest {
         ui.runOnIdle { player.play() }
         ui.waitUntil(15000) { ui.runOnIdle { player.playbackState==androidx.media3.common.Player.STATE_ENDED } }
         // Let the 100 ms transcript sampler see the ended position several times before checking the card.
-        android.os.SystemClock.sleep(1000)
+        // Its delay runs on the test clock, so advance that clock as well as real time.
+        android.os.SystemClock.sleep(500)
+        ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
         // Pad QA: the card used to fall back to "choose a line" here, so the last sentence could not be looked up.
         ui.onAllNodesWithText("Chọn một dòng lời bên dưới để học câu đó.").assertCountEquals(0)

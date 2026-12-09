@@ -19,34 +19,45 @@ class ShownCueTest {
     private val c=Line(6000,9000,"The train is on time.")
     private val lesson=listOf(a,b,c)
 
-    @Test fun closingSentenceStaysAfterTheMediaEnds() {
-        // The sample lesson ends at 9.0 s, exactly where its last sentence ends.
-        assertNull(Transcript.shown(lesson,9000,ended=false))
-        assertEquals(c,Transcript.shown(lesson,9000,ended=true))
-        assertEquals(c,Transcript.shown(lesson,9500,ended=true))
+    @Test fun closingSentenceStaysOnceThePlayheadPassesIt() {
+        // The sample lesson ends at 9.0 s, exactly where its last sentence ends. The playhead can reach
+        // that end a moment before the player reports the ended state, so the card must not wait for it.
+        assertEquals(c,Transcript.shown(lesson,9000))
+        // A real video often runs on after its last sentence, such as closing music.
+        assertEquals(c,Transcript.shown(lesson,9500))
+        assertEquals(c,Transcript.shown(lesson,600_000))
     }
 
-    @Test fun playingOrPausedFollowsThePlayhead() {
-        assertEquals(b,Transcript.shown(lesson,4500,ended=false))
-        assertEquals(b,Transcript.shown(lesson,4500,ended=true))
-        // A gap before the first sentence has nothing heard yet, even at the end of a short media.
-        assertNull(Transcript.shown(listOf(Line(2000,3000,"late")),1000,ended=true))
-        assertNull(Transcript.shown(emptyList(),1000,ended=true))
+    @Test fun playheadAndGapsBeforeTheEnd() {
+        assertEquals(b,Transcript.shown(lesson,4500))
+        // A gap between sentences still shows none.
+        assertNull(Transcript.shown(listOf(Line(0,1000,"one"),Line(2000,3000,"two")),1500))
+        // Nothing has been heard before the first sentence.
+        assertNull(Transcript.shown(listOf(Line(2000,3000,"late")),1000))
+        assertNull(Transcript.shown(emptyList(),1000))
+        // A long sentence that outlasts a shorter later one is the one heard last.
+        val long=Line(0,5000,"long")
+        assertEquals(long,Transcript.shown(listOf(long,Line(1000,2000,"short")),6000))
     }
 
-    @Test fun shownIsTheActiveLineOrTheLastHeardOneOnlyAfterTheEnd() { runBlocking {
+    @Test fun shownIsTheActiveLineOrTheClosingOneAfterTheLast() { runBlocking {
         val line=Arb.long(0L..20_000L)
         val lines=Arb.list(Arb.int(0..12),0..8).map { seeds ->
             seeds.mapIndexed { i,len -> Line(i*1000L+len*137L,i*1000L+len*137L+1+len*500L,"l$i") }.sortedBy { it.start }
         }
         checkAll(PropTestConfig(seed=20261209),lines,line) { ls,time ->
             val active=Transcript.active(ls,time)
-            assertEquals(active,Transcript.shown(ls,time,ended=false))
-            val ended=Transcript.shown(ls,time,ended=true)
-            if(active!=null) assertEquals(active,ended)
-            else assertEquals(Transcript.around(ls,time).first,ended)
-            // Whatever the card shows after the end was really heard: it started at or before the playhead.
-            if(ended!=null) assertTrue(ended.start<=time)
+            val shown=Transcript.shown(ls,time)
+            val (before,after)=Transcript.around(ls,time)
+            when {
+                active!=null -> assertEquals(active,shown)
+                after!=null -> assertNull(shown)
+                else -> assertEquals(before,shown)
+            }
+            // Whatever the card shows was really reached: it started at or before the playhead.
+            if(shown!=null) assertTrue(shown.start<=time)
+            // Past every sentence, the card is never empty.
+            if(ls.isNotEmpty() && ls.all { it.end<=time }) assertTrue(shown!=null)
         }
     } }
 }
