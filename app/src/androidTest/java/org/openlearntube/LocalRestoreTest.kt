@@ -49,4 +49,17 @@ class LocalRestoreTest {
             assertEquals(good,LocalRestore.inspect(db))
         } finally {db.close()}
     }
+    @Test fun inspectWithDownloadedPacksKeepsTheDocumentDigest(){
+        val db=Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(),StudyDb::class.java).build()
+        try {
+            val good=LocalRestore.import(db,doc().inputStream())
+            db.openHelper.writableDatabase.execSQL("INSERT INTO OfflinePack (source,kind,directory,title) VALUES ('sample-local','audio','d','Fixture')")
+            val seen=LocalRestore.inspect(db)
+            assertEquals(good.digest,seen.digest)
+            assertEquals(good.counts.dropLast(1)+1,seen.counts)
+            assertTrue(seen.display().contains("không tính vào SHA-256"))
+            assertFalse(good.display().contains("không tính vào SHA-256"))
+            assertTrue(runCatching { LocalRestore.import(db,doc().inputStream()) }.exceptionOrNull() is LocalRestore.Occupied)
+        } finally {db.close()}
+    }
 }
