@@ -516,6 +516,7 @@ internal fun packSize(bytes:Long):String {
                 StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) {
                     // A second tap before the next card is drawn must not grade the next turn too.
                     if(sitting.on(day).count!=turn) return@StudyButton
+                    r.due?.let { m.sentGrades+=it }
                     sitting.update(day) { it.graded(r,q) }
                     r.due?.let { d -> m.work {
                         // An unsaved grade leaves the card due, so the sitting offers it again instead of hiding it.

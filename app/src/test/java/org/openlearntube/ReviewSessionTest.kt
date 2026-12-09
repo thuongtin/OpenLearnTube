@@ -154,10 +154,10 @@ class ReviewSessionTest {
         val sitting=ReviewSitting(ReviewSession(day))
         sitting.update(day) { it.graded(ReviewTurn(1,Due(1,0)),2) }
         // Still owed while the card exists, even with nothing due in Room.
-        sitting.settle(day,emptyList(),setOf(1))
+        sitting.settle(day,emptyList(),setOf(1),emptySet())
         assertEquals(1,sitting.on(day).count)
         // Deleted from Sổ từ: nothing is left, so the next saved card starts a sitting at one.
-        sitting.settle(day,emptyList(),emptySet())
+        sitting.settle(day,emptyList(),emptySet(),emptySet())
         assertEquals(0,sitting.on(day).count)
         assertEquals(emptyList<Long>(),sitting.on(day).again)
         assertEquals(1,sitting.on(day).total(listOf(Due(2,0)),setOf(2)))
@@ -165,11 +165,45 @@ class ReviewSessionTest {
 
     @Test fun settlingLeavesAnUnstartedOrOpenSittingAlone() {
         val sitting=ReviewSitting(ReviewSession(day))
-        sitting.settle(day,emptyList(),emptySet())
+        sitting.settle(day,emptyList(),emptySet(),emptySet())
         assertEquals(ReviewSession(day),sitting.on(day))
         sitting.update(day) { it.graded(ReviewTurn(1,Due(1,0)),5) }
         val open=sitting.on(day)
-        sitting.settle(day,listOf(Due(1,0),Due(2,0)),setOf(1,2))
+        sitting.settle(day,listOf(Due(1,0),Due(2,0)),setOf(1,2),setOf(Due(1,0)))
         assertEquals(open,sitting.on(day))
+    }
+
+    @Test fun aRestoredGradeThatNeverReachedRoomIsOfferedAgain() {
+        val graded=ReviewSession(day).graded(ReviewTurn(1,Due(1,4)),2).graded(ReviewTurn(2,Due(2,0)),5)
+        val due=listOf(Due(1,4),Due(3,0))
+        // Card 1 is still due at the graded revision and this process never sent its grade: the write was lost.
+        val back=graded.reconciled(due,emptySet())
+        assertEquals(ReviewSession(day,1,emptyList(),setOf(Due(2,0))),back)
+        assertEquals(ReviewTurn(1,Due(1,4)),back.turn(due,setOf(1,2,3)))
+        // A grade sent by this process is in flight or committed, so its mark stays.
+        assertEquals(graded,graded.reconciled(due,setOf(Due(1,4))))
+        // Once Room reports the new revision, nothing is taken back.
+        assertEquals(graded,graded.reconciled(listOf(Due(1,5),Due(3,0)),emptySet()))
+    }
+
+    @Test fun reconcilingNeverTakesBackACommittedOrSentGrade() { runBlocking {
+        val grade=Arb.list(Arb.element(2,3,5),1..8)
+        checkAll(grade,Arb.int(0..3),Arb.set(Arb.long(1L..8L),0..8)) { qs,rev,stillDue ->
+            val turns=qs.mapIndexed { i,q -> ReviewTurn(i+1L,Due(i+1L,rev)) to q }
+            val s=turns.fold(ReviewSession(day)) { acc,(t,q) -> acc.graded(t,q) }
+            val due=stillDue.map { Due(it,rev) }
+            assertEquals(s,s.reconciled(due,s.done))
+            val r=s.reconciled(due,emptySet())
+            assertEquals(s.done.filterNot { it in due }.toSet(),r.done)
+            assertEquals(s.count-s.done.count { it in due },r.count)
+            assertTrue(r.again.none { id -> due.any { it.id==id } })
+        }
+    } }
+
+    @Test fun settlingOffersARestoredUnwrittenGradeAgain() {
+        val sitting=ReviewSitting(ReviewSession(day,1,listOf(1L),setOf(Due(1,0))))
+        sitting.settle(day,listOf(Due(1,0)),setOf(1),emptySet())
+        assertEquals(ReviewSession(day),sitting.on(day))
+        assertEquals(ReviewTurn(1,Due(1,0)),sitting.on(day).turn(listOf(Due(1,0)),setOf(1)))
     }
 }

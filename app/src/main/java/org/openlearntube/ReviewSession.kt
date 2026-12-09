@@ -15,7 +15,7 @@ data class ReviewTurn(val card:Long,val due:Due?) { val repeat get()=due==null }
  * due, and keeps coming back until the learner recalls it; those repeats never reach the schedule,
  * which the first grade of the day already set. [count] numbers the turns of this sitting only, so
  * cards graded in an earlier sitting do not inflate the counter. [done] hides the due cards already
- * graded until Room reports their new schedule.
+ * graded until Room reports their new schedule; a mark restored without its write is taken back by [reconciled].
  */
 data class ReviewSession(
     val day:Long,
@@ -44,6 +44,15 @@ data class ReviewSession(
      * graded once more. A forgotten card queued by that grade leaves the queue with it.
      */
     fun failed(turn:ReviewTurn)=copy(count=(count-1).coerceAtLeast(0),again=again-turn.card,done=turn.due?.let { done-it } ?: done)
+
+    /**
+     * Takes back each grade in [done] that this process never [sent] but that Room still reports [due]. Such a mark was
+     * saved with the page while its write was in flight and the process died before the write committed, so the card
+     * must be offered again instead of hidden for the rest of the day. A sent write is still in flight or has already
+     * committed, and a committed grade bumps the revision, so its old mark no longer matches anything due.
+     */
+    fun reconciled(due:List<Due>,sent:Set<Due>):ReviewSession =
+        done.filter { it !in sent && it in due }.fold(this) { s,d -> s.failed(ReviewTurn(d.id,d)) }
 
     /** Starts the count again for the next sitting, still hiding the cards graded in this one. */
     fun finished()=copy(count=0,again=emptyList())
@@ -74,13 +83,15 @@ data class ReviewSession(
     fun update(day:Long,change:(ReviewSession)->ReviewSession) { kept=change(on(day)) }
 
     /**
-     * Ends the sitting for [day] once it has nothing left, so the next card saved today counts from one again. It runs
-     * wherever the cards are observed: a queued repeat whose card was deleted from Sổ từ ends the sitting even when the
-     * review page is not open.
+     * Brings the sitting for [day] in line with Room. A grade restored from a process that died before writing it is
+     * taken back (see [ReviewSession.reconciled]; [sent] holds the grades written by this process). A sitting with
+     * nothing left ends, so the next card saved today counts from one again. It runs wherever the cards are observed:
+     * a queued repeat whose card was deleted from Sổ từ ends the sitting even when the review page is not open.
      */
-    fun settle(day:Long,due:List<Due>,known:Set<Long>) {
-        val s=on(day)
-        if(s.count>0 && s.turn(due,known)==null) kept=s.finished()
+    fun settle(day:Long,due:List<Due>,known:Set<Long>,sent:Set<Due>) {
+        val s=on(day).reconciled(due,sent)
+        val next=if(s.count>0 && s.turn(due,known)==null) s.finished() else s
+        if(next!=kept) kept=next
     }
 
     companion object {

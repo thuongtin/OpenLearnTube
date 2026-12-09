@@ -245,6 +245,11 @@ class Desk internal constructor(
             if(video!=active) { closeLookup(false);video=active }
         } }
     }
+    /**
+     * Review grades whose write this process started, on the main thread only. It lives as long as the process, unlike
+     * the saved review sitting, so a restored grade missing from it never reached Room unless Room says so.
+     */
+    internal val sentGrades=HashSet<Due>()
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }
