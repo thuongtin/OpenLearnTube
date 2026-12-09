@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.dp
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.float
 import io.kotest.property.arbitrary.int
-import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,24 +44,28 @@ class PlayerLayoutTest {
         assertEquals(375.75f,h.value,.01f)
     }
 
-    @Test fun followPausesWhileDraggingAndForAMomentAfter() {
-        val clock=FollowClock(pauseMs=4000)
-        assertFalse(clock.paused(0))
-        clock.dragStarted()
-        assertTrue(clock.paused(100_000))
-        clock.dragEnded(10_000)
-        assertTrue(clock.paused(13_999))
-        assertFalse(clock.paused(14_000))
-        clock.dragStarted();clock.dragEnded(20_000)
-        clock.resume()
-        assertFalse(clock.paused(20_001))
+    @Test fun aHandScrollHoldsTheListUntilTheLearnerGivesItBack() {
+        val hold=FollowHold()
+        assertFalse(hold.held)
+        hold.dragStarted()
+        assertTrue(hold.held)
+        // Resting away from the playing line keeps the hold, however long the lesson waits.
+        hold.settled(playingOnScreen=false)
+        assertTrue(hold.held)
+        hold.settled(playingOnScreen=true)
+        assertFalse(hold.held)
+        hold.dragStarted();hold.resume()
+        assertFalse(hold.held)
     }
 
-    @Test fun followPauseNeverOutlastsItsWindow() { runBlocking {
-        checkAll(Arb.long(0L..1_000_000L),Arb.long(0L..20_000L)) { released,after ->
-            val clock=FollowClock(pauseMs=4000)
-            clock.dragStarted();clock.dragEnded(released)
-            assertEquals(after<4000,clock.paused(released+after))
+    @Test fun onlyTheLearnerReleasesAHold() { runBlocking {
+        // 0 drag, 1 rest away from the playing line, 2 rest on it, 3 the chip.
+        checkAll(Arb.list(Arb.int(0..3),0..20)) { events ->
+            val hold=FollowHold()
+            events.forEach { when(it) { 0->hold.dragStarted(); 1->hold.settled(false); 2->hold.settled(true); else->hold.resume() } }
+            val lastDrag=events.lastIndexOf(0)
+            val lastRelease=events.indexOfLast { it==2 || it==3 }
+            assertEquals(lastDrag>lastRelease,hold.held)
         } }
     }
 

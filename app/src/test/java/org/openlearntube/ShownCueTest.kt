@@ -60,4 +60,22 @@ class ShownCueTest {
             if(ls.isNotEmpty() && ls.all { it.end<=time }) assertTrue(shown!=null)
         }
     } }
+
+    @Test fun aStopPastTheSentenceKeepsCardAndListOnIt() {
+        // Listening once to the second sentence stops a moment into the third.
+        assertEquals(b,Transcript.card(b,Transcript.shown(lesson,6100)))
+        assertEquals(b,Transcript.marked(b,Transcript.active(lesson,6100)))
+    }
+
+    @Test fun theListMarksOnlyWhatTheCardShows() { runBlocking {
+        val line=Arb.long(0L..20_000L)
+        val lines=Arb.list(Arb.int(0..12),0..8).map { seeds ->
+            seeds.mapIndexed { i,len -> Line(i*1000L+len*137L,i*1000L+len*137L+1+len*500L,"l$i") }.sortedBy { it.start }
+        }
+        checkAll(PropTestConfig(seed=20261210),lines,line,Arb.int(-1..8)) { ls,time,pick ->
+            val studied=ls.getOrNull(pick)
+            val marked=Transcript.marked(studied,Transcript.active(ls,time))
+            if(marked!=null) assertEquals(marked,Transcript.card(studied,Transcript.shown(ls,time)))
+        }
+    } }
 }

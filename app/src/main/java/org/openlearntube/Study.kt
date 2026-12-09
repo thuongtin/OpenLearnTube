@@ -55,6 +55,17 @@ object Transcript {
      */
     fun shown(lines: List<Line>, time: Long) = active(lines, time) ?: around(lines, time).let { (before, after) -> if (after == null) before else null }
     /**
+     * The sentence on the study card: the one the learner chose to hear, which stays after a play-once
+     * or loop stops a moment past its end, or else [shown].
+     */
+    fun card(studied: Line?, shown: Line?) = studied ?: shown
+    /**
+     * The line the transcript marks. It follows the same choice as [card], so the list never marks the
+     * next line while the card still holds the sentence just heard; only the closing sentence the card
+     * keeps after the last one ends goes unmarked.
+     */
+    fun marked(studied: Line?, active: Line?) = studied ?: active
+    /**
      * The sentences before and after [time] when no sentence covers it, such as in a gap or after the last line.
      * The previous one is the sentence that ended last, since a long line can outlast a shorter one that
      * starts inside it; equal ends pick the later entry, as [active] does.
