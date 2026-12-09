@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -57,10 +58,15 @@ class ChannelsUiTest {
                 Box(frame) { App(desk) }
             }
         }
-        ui.onNode(hasText("Kênh") and tab).performClick()
+        ui.onNode(hasText("Kênh") and tab).tap()
         ui.runOnIdle { assertEquals("channels",desk.page) }
     }
 
+    /**
+     * Activates a node the way an accessibility service does. The test frames are larger than the
+     * 320x640 dp CI emulators, so injected touches can land outside the window.
+     */
+    private fun SemanticsNodeInteraction.tap()=performSemanticsAction(SemanticsActions.OnClick)
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
     private fun present(m:SemanticsMatcher)=ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(m:SemanticsMatcher)=ui.waitUntil(15_000) { present(m) }
@@ -70,9 +76,9 @@ class ChannelsUiTest {
     }
 
     private fun followFixture() {
-        button("Thêm kênh").performClick()
+        button("Thêm kênh").tap()
         ui.onNode(hasSetTextAction()).performTextInput("youtube.com/@fixtureenglish")
-        button("Theo dõi").performClick()
+        button("Theo dõi").tap()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
     }
 
@@ -88,12 +94,12 @@ class ChannelsUiTest {
 
     @Test fun addDialogRejectsVideoLinksBeforeAnyRequest() {
         show()
-        button("Thêm kênh").performClick()
+        button("Thêm kênh").tap()
         ui.onNode(hasSetTextAction()).performTextInput("https://youtu.be/dQw4w9WgXcQ")
-        button("Theo dõi").performClick()
+        button("Theo dõi").tap()
         ui.onNodeWithText(ChannelBoard.NOT_A_CHANNEL).assertExists()
         assertEquals(0,source.calls.get())
-        button("Hủy").performClick()
+        button("Hủy").tap()
     }
 
     @Test fun followListsUploadsWithCaptionMarksAndUnfollowReturns() {
@@ -114,16 +120,16 @@ class ChannelsUiTest {
         ui.runOnIdle { desk.back() }
         ui.runOnIdle { assertEquals("channels",desk.page) }
         waitFor(hasText("Weather words"))
-        ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).performClick().assertIsOn()
+        ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).tap().assertIsOn()
         waitFor(hasText("Phrasal verbs at work"))
         ui.onAllNodes(hasText("Weather words")).assertCountEquals(0)
         ui.onNode(hasText("Kiểm tra phụ đề của 1 video mới nhất chưa rõ") and hasClickAction()).assertExists()
 
         // Unfollowing asks first, then leaves the channel page.
         ui.runOnIdle { desk.openChannel(a) }
-        button("Bỏ theo dõi Fixture English").performClick()
+        button("Bỏ theo dõi Fixture English").tap()
         ui.onNodeWithText("Bỏ theo dõi kênh?").assertExists()
-        ui.onAllNodes(hasText("Bỏ theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).performClick()
+        ui.onAllNodes(hasText("Bỏ theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).tap()
         ui.waitUntil(10_000) { runBlocking { desk.channels.dao.channel(a)==null } }
         ui.runOnIdle { assertEquals("channels",desk.page) }
     }
@@ -157,7 +163,7 @@ class ChannelsUiTest {
         }
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
         scrollTo(channelsTab)
-        ui.onNode(channelsTab).assertIsDisplayed().performClick()
+        ui.onNode(channelsTab).assertIsDisplayed().tap()
         waitFor(hasText("Fixture English") and hasClickAction())
         assertEquals(ChannelProblem.NONE,runBlocking { desk.channels.dao.channel(a)?.problem })
     }
@@ -173,10 +179,10 @@ class ChannelsUiTest {
         ui.onNode(upload).assertIsDisplayed()
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(channelsTab)
-        ui.onNode(channelsTab).performClick()
+        ui.onNode(channelsTab).tap()
         val row=hasText("Fixture English") and hasClickAction()
         ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
-        ui.onNode(row).assertIsDisplayed().performClick()
+        ui.onNode(row).assertIsDisplayed().tap()
         ui.runOnIdle { assertEquals("channel",desk.page) }
     }
 
@@ -215,13 +221,13 @@ class ChannelsUiTest {
         ui.onNodeWithText("Theo dõi kênh được chia sẻ?").assertExists()
         ui.onNodeWithText("https://www.youtube.com/@fixtureenglish").assertExists()
         assertEquals(0,source.calls.get())
-        button("Hủy").performClick()
+        button("Hủy").tap()
         ui.onAllNodes(hasText("Theo dõi kênh được chia sẻ?")).assertCountEquals(0)
         assertEquals(0,source.calls.get())
         assertEquals(null,runBlocking { desk.channels.dao.channel(a) })
 
         ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
-        ui.onAllNodes(hasText("Theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).performClick()
+        ui.onAllNodes(hasText("Theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).tap()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
         ui.onNode(hasText("Fixture English") and isHeading()).assertExists()
     }
