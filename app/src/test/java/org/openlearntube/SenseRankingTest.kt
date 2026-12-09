@@ -20,6 +20,12 @@ class SenseRankingTest {
         "during" to listOf(s("prep","Trong lúc.")),
         "interesting" to listOf(s("verb","phân từ hiện tại của interest"),s("adj","Thú vị.")),
         "orphaned" to listOf(s("verb","Quá khứ và phân từ quá khứ của nosuchword")),
+        "read" to listOf(s("verb","Đọc.","/ɹiːd/"),s("verb","Xem lesson")),
+        "lesson" to listOf(s("noun","Bài học.","/ˈlɛsən/"),s("verb","Dạy, ra bài cho (ai).")),
+        "colour" to listOf(s("noun","Xem color")),
+        "color" to listOf(s("noun","Màu sắc.","/ˈkʌlɚ/")),
+        "women" to listOf(s("noun","Đàn bà, phụ nữ.","/ˈwɪm.ɛn/")),
+        "woman" to listOf(s("noun","Đàn bà, phụ nữ.","/ˈwʊ.mən/"),s("noun","Vợ, người yêu.","/ˈwʊ.mən/")),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
@@ -57,6 +63,23 @@ class SenseRankingTest {
         assertEquals(listOf("Đi."),went.map { it.gloss })
         assertEquals("dạng chia của go",went.single().relation)
         assertEquals(listOf("Tốt."),offered("better").map { it.gloss })
+    }
+
+    @Test fun crossReferencesBesideOwnMeaningsBorrowNothing() {
+        // "Xem lesson" under "read" points elsewhere; "read" does not mean "lesson".
+        assertEquals(listOf("Đọc.","Xem lesson"),resolveSenses("read",::fetch).map { it.gloss })
+        assertTrue(resolveSenses("read",::fetch).none { it.base!=null || it.pointer })
+        // A spelling that is only a pointer is an alias and takes its headword's meanings.
+        assertEquals(listOf("Màu sắc."),offered("colour").map { it.gloss })
+        assertEquals("xem color",offered("colour").single().relation)
+    }
+
+    @Test fun borrowedMeaningsNeverRepeatTheSpellingsOwn() {
+        val women=offered("women")
+        assertEquals(listOf("Đàn bà, phụ nữ.","Vợ, người yêu."),women.map { it.gloss })
+        // The shared meaning keeps the spelling's own pronunciation, so a saved card finds one IPA.
+        assertEquals("/ˈwɪm.ɛn/",women.first().ipa)
+        assertEquals("số nhiều của woman",women.last().relation)
     }
 
     @Test fun pointersWithoutAHeadwordStay() {

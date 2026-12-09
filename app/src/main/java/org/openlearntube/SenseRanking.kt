@@ -58,6 +58,9 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         val form=formOf(s.gloss)
         if(form==null || form.base.lowercase(Locale.ROOT)==key) plain+=s.entry() else pointers+=form to s.entry()
     }
+    // "Xem lesson" beside meanings of its own is a cross-reference, not an alias: "read" does not
+    // mean "lesson", so the line stays as written and nothing is borrowed for it.
+    if(plain.isNotEmpty()) pointers.removeAll { (form,e) -> (form.kind==FormKind.SEE).also { see -> if(see) plain+=e } }
     val ownPos=plain.map { it.pos }.toSet()
     val forms=(pointers.map { it.first } + listOfNotNull(irregularForm(key))).toMutableList()
     if(forms.isEmpty()) {
@@ -68,6 +71,9 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
     val guessed=forms.isNotEmpty() && pointers.isEmpty() && irregularForm(key)==null
     val borrowed=mutableListOf<Entry>()
     val resolved=mutableSetOf<String>()
+    // A meaning the spelling already has keeps its own pronunciation: "women" lists "Đàn bà, phụ
+    // nữ." itself, and a second copy with the IPA of "woman" would leave saved cards two to pick from.
+    val glosses=plain.mapTo(mutableSetOf()) { it.gloss.trim() }
     for((base,group) in forms.groupBy { it.base.lowercase(Locale.ROOT) }.entries.take(3)) {
         val kinds=group.map { it.kind }.distinct()
         val label=kinds.first().describe(base)
@@ -76,7 +82,7 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         }
         if(senses.isEmpty()) continue
         resolved+=base
-        borrowed+=senses.map { it.entry(base,label) }
+        borrowed+=senses.filter { glosses.add(it.gloss.trim()) }.map { it.entry(base,label) }
     }
     // A pointer whose headword is missing still tells the learner something; a resolved one stays
     // behind its headword's meanings for saved cards and the spelling's own pronunciation.
