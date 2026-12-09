@@ -353,7 +353,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
     SectionCard(modifier) {
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(c.word(),style=StudyType.termCard)
-            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
             Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
         }
         Text(highlighted(c),style=StudyType.sourceCard)
@@ -490,7 +490,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
             SectionCard(mod,padding=24.dp) {
                 Eyebrow("Đáp án")
                 Text(c.word(),style=StudyType.term)
-                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text("/$it/",style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
                 Text(c.gloss,style=MaterialTheme.typography.titleMedium)
             }
         }

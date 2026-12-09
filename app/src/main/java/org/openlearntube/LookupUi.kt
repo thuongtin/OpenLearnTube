@@ -178,7 +178,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         // Do not request focus when the selection or dictionary results change.
         Text(s.term,style=StudyType.term,modifier=Modifier.semantics { heading() }.focusable())
         val active=m.selectedEntry
-        active?.ipa?.takeIf(String::isNotBlank)?.let { Text(it,style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+        active?.ipa?.takeIf(String::isNotBlank)?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
         // A form borrows its headword's meaning and pronunciation; say whose they are.
         active?.relation?.let { Text(it,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant) }
         val selected=voice

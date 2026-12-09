@@ -14,7 +14,8 @@ internal fun parseSenses(raw:String):List<Sense> {
     return buildList {
         for(i in 0 until arr.length()) {
             val e=arr.getJSONObject(i)
-            val ipa=e.optJSONArray("ipa")?.optJSONObject(0)?.optString("text").orEmpty()
+            // Every transcription the entry lists, so "system" shows /ˈsɪstəm/ rather than its respelling first.
+            val ipa=pickIpa(e.optJSONArray("ipa")?.let { a -> List(a.length()) { a.optJSONObject(it)?.optString("text").orEmpty() } }.orEmpty())
             val senses=e.getJSONArray("senses")
             for(j in 0 until senses.length()) {
                 val s=senses.getJSONObject(j)
