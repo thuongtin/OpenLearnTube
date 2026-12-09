@@ -122,7 +122,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(10.dp),
     ) {
-        Icon(if(chosen) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,null,Modifier.size(20.dp),
+        TextIcon(if(chosen) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,20.dp,
             tint=if(chosen) scheme.primary else scheme.onSurfaceVariant)
         Text(gloss,style=MaterialTheme.typography.bodyLarge,color=if(chosen) scheme.onPrimaryContainer else scheme.onSurface)
     }

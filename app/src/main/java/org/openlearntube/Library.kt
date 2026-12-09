@@ -512,7 +512,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
     val color=if(ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Row(verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Icon(if(ok) Icons.Outlined.Check else AppIcons.ErrorOutline,null,tint=color)
+        TextIcon(if(ok) Icons.Outlined.Check else AppIcons.ErrorOutline,24.dp,tint=color)
         Text(result,style=MaterialTheme.typography.titleSmall,color=color)
     }
 }

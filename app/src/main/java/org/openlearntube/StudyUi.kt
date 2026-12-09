@@ -58,7 +58,7 @@ internal fun clock(ms:Long)="%d:%02d".format(ms/60000,ms/1000%60)
         contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(horizontal=12.dp,vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Icon(icon,null,Modifier.size(20.dp))
+            TextIcon(icon,20.dp)
             Text(text,style=MaterialTheme.typography.bodyMedium)
         }
     }
@@ -99,7 +99,7 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
         verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),
     ) {
-        if(icon!=null) Icon(icon,null,Modifier.size(18.dp),tint=shown)
+        if(icon!=null) TextIcon(icon,18.dp,tint=shown)
         Text(label,style=MaterialTheme.typography.labelLarge,color=shown)
     }
 }
@@ -198,7 +198,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
             }
             when {
                 m.hidden -> Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Icon(AppIcons.VisibilityOff,null,Modifier.size(20.dp),tint=scheme.onSurfaceVariant)
+                    TextIcon(AppIcons.VisibilityOff,20.dp,tint=scheme.onSurfaceVariant)
                     Text("Lời đang ẩn để luyện nghe. Bấm Hiện lời khi muốn đọc.",style=MaterialTheme.typography.bodyMedium,
                         color=scheme.onSurfaceVariant)
                 }
@@ -260,7 +260,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
             horizontalArrangement=Arrangement.spacedBy(4.dp),
         ) {
             val tint=if(on) scheme.onSecondaryContainer else scheme.onSurfaceVariant
-            Icon(if(on) AppIcons.Visibility else AppIcons.VisibilityOff,null,Modifier.size(16.dp),tint=tint)
+            TextIcon(if(on) AppIcons.Visibility else AppIcons.VisibilityOff,16.dp,tint=tint)
             Text(text,style=MaterialTheme.typography.labelLarge,color=tint)
         }
     }
@@ -465,7 +465,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
                 DropdownMenuItem(
                     text={ Text(label,style=MaterialTheme.typography.labelLarge) },
                     onClick=choose,
-                    leadingIcon={ Icon(if(on) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,null,Modifier.size(20.dp)) },
+                    leadingIcon={ TextIcon(if(on) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,20.dp) },
                     modifier=Modifier.semantics { selected=on }
                         .buttonSemantics(label,true,remember { ButtonFocus() },role=Role.RadioButton,onClick=choose),
                 )

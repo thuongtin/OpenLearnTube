@@ -46,7 +46,7 @@ import org.openlearntube.ui.AppIcons
     Surface(Modifier.fillMaxWidth().padding(vertical=4.dp),shape=MaterialTheme.shapes.medium,color=scheme.surfaceContainerHigh) {
         Column(Modifier.padding(start=12.dp,end=4.dp,top=4.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Icon(AppIcons.Download,null,Modifier.size(20.dp),tint=scheme.primary)
+                TextIcon(AppIcons.Download,20.dp,tint=scheme.primary)
                 Column(Modifier.weight(1f).padding(vertical=6.dp)) {
                     Text("Gói đang tải: ${download.title} · $label",style=MaterialTheme.typography.titleSmall,
                         maxLines=1,overflow=TextOverflow.Ellipsis)
