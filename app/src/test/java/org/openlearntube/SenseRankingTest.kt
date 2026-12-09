@@ -62,6 +62,15 @@ class SenseRankingTest {
         "did" to listOf(s("verb","Quá khứ của do (nghĩa là “làm, thực hiện”)Biến thể hình thái động từ tiếng Anh")),
         "do" to listOf(s("verb","Làm, thực hiện.","/duː/")),
         "wait" to listOf(s("noun","Sự chờ đợi.","/weɪt/"),s("verb","Chờ, đợi.","/weɪt/",entry=1)),
+        // An abbreviation filed under one part of speech, for a headword that has several.
+        "2nd" to listOf(s("adj","Dạng viết tắt của second.")),
+        "second" to listOf(s("adj","Thứ hai, thứ nhì.",entry=0),s("noun","Giây (1 thoành 0 phút).",entry=1),
+            s("verb","Tán thành (một đề nghị).",entry=2)),
+        // The bundled "ring" verbs: putting on a ring, circling upwards, and sounding, whose past is "rang".
+        "ring" to listOf(s("noun","Cái nhẫn.",entry=0),s("verb","Đeo nhẫn cho (ai), đeo vòng cho (ai).",entry=1),
+            s("verb","Đánh đai (thùng).",entry=1),s("verb","Lượn vòng bay lên (chim ưng... ).",entry=2),
+            s("noun","Tiếng chuông điện thoại; sự gọi dây nói.",entry=3),s("verb","Rung, reo, kêu keng keng (chuông).",entry=4),
+            s("verb","Rung chuông báo hiệu.",entry=5)),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
@@ -217,6 +226,21 @@ class SenseRankingTest {
         val drinks=resolveSenses("drinks",::fetch)
         assertEquals("Uống.",rankSenses(drinks,expectedPos(listOf("She","drinks","tea"),1)).first().gloss)
         assertEquals("Liên quan đến rượu.",rankSenses(drinks,expectedPos(listOf("a","drinks","cupboard"),1)).first().gloss)
+    }
+
+    @Test fun anAbbreviationBorrowsOnlyItsOwnPartOfSpeech() {
+        // "the 2nd floor": the ordinal, not the unit of time or the verb "second".
+        assertEquals(listOf("Thứ hai, thứ nhì."),offered("2nd").map { it.gloss })
+        // A pointer whose part of speech the headword lacks still borrows every meaning.
+        assertEquals(listOf("Sớm nhất có thể, càng sớm càng tốt."),offered("asap").map { it.gloss })
+        assertEquals(listOf("Màu sắc."),offered("colour").map { it.gloss })
+    }
+
+    @Test fun rangAndRungAreTheSoundingRing() {
+        for(w in listOf("rang","rung")) {
+            assertEquals(listOf("Rung, reo, kêu keng keng (chuông).","Rung chuông báo hiệu."),offered(w).map { it.gloss })
+            assertTrue(offered(w).all { it.base=="ring" && it.relation=="dạng chia của ring" })
+        }
     }
 
     @Test fun anAnnotatedPastPointerStillLeadsToItsVerb() {

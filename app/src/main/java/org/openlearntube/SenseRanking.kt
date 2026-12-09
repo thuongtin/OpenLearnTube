@@ -85,8 +85,13 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         // A homograph entry is left out as a whole: "Được coi là hợp lệ" stays with "Nằm", not "Nói dối".
         val unlike=group.mapNotNull { it.unlike }
         val foreign=all.filter { s -> unlike.any { it.containsMatchIn(s.gloss) } }.mapTo(HashSet()) { it.entry }
+        // A spelling or abbreviation stands for the headword in its own part of speech: the adjective
+        // "2nd" is the ordinal "second", not the unit of time or the verb. A pointer whose part of
+        // speech the headword lacks still borrows every meaning rather than none.
+        val pointerPos=pointers.filter { (f,_) -> f.kind.pos==null && f.base.lowercase(Locale.ROOT)==base }.mapTo(HashSet()) { it.second.pos }
+            .takeIf { pos -> all.any { it.pos in pos } }.orEmpty()
         val senses=all.filter { s ->
-            s.entry !in foreign && formOf(s.gloss)==null && kinds.any { it.allows(s.pos) } && (!guessed || s.pos !in ownPos)
+            s.entry !in foreign && formOf(s.gloss)==null && kinds.any { it.allows(s.pos,pointerPos) } && (!guessed || s.pos !in ownPos)
         }
         if(senses.isEmpty()) continue
         resolved+=base
@@ -116,7 +121,8 @@ private fun headwordSenses(base:String,fetch:(String)->List<Sense>):List<Sense> 
     return senses
 }
 
-private fun FormKind.allows(pos:String)=this.pos==null || pos in this.pos
+private fun FormKind.allows(pos:String,pointerPos:Set<String> = emptySet())=
+    if(this.pos==null) pointerPos.isEmpty() || pos in pointerPos else pos in this.pos
 
 private val subjects=setOf("i","you","we","they","he","she","who","people")
 private val modals=setOf("can","could","will","would","shall","should","may","might","must","do","does","did",

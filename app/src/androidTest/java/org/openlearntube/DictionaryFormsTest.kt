@@ -46,6 +46,14 @@ import org.junit.runner.RunWith
         val lied=rankSenses(dictionary.lookup("lied"),null)
         assertTrue(lied.any { "dối" in it.gloss })
         assertTrue(lied.none { it.gloss.startsWith("Nằm") || "hợp lệ" in it.gloss })
+        // "2nd" is the ordinal adjective, never the unit of time or the verb "second".
+        val second=rankSenses(dictionary.lookup("2nd"),null)
+        assertTrue(second.first().gloss.startsWith("Thứ hai"))
+        assertTrue(second.all { it.pos=="adj" })
+        // "The phone rang" is the sounding "ring", not putting on a ring or cutting into rings.
+        val rang=rankSenses(dictionary.lookup("rang"),null)
+        assertTrue(rang.first().gloss.startsWith("Rung"))
+        assertTrue(rang.none { "nhẫn" in it.gloss || "khoanh" in it.gloss || "Lượn" in it.gloss })
         // "organised" -> "organise" ("Xem organize") -> "organize", which holds the meanings.
         val organised=rankSenses(dictionary.lookup("organised"),null)
         assertTrue(organised.first().gloss.startsWith("Tổ chức"))

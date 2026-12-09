@@ -106,6 +106,9 @@ private val irregular:Map<String,FormOf> = buildMap {
     put("lied",FormOf("lie",FormKind.PAST,Regex("Nằm")))
     // "led" is the guiding "lead", not the verb for coating with the metal ("Buộc chì; đổ chì").
     put("led",FormOf("lead",FormKind.PAST,Regex("chì")))
+    // "rang" and "rung" are the sounding "ring"; putting on a ring or circling has the regular "ringed".
+    val encircle=Regex("nhẫn|Đánh đai|Lượn vòng")
+    for(f in listOf("rang","rung")) put(f,FormOf("ring",FormKind.PAST,encircle))
     for((base,forms) in verbs) for(f in forms.split(' ')) putIfAbsent(f,FormOf(base,FormKind.PAST))
     // Common verb forms whose spelling has a rare meaning of its own in the lexicon, such as
     // "comes" (an anatomy term) or "drinks" (an adjective). Spelling rules alone leave these as
