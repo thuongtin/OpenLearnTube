@@ -136,7 +136,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         modifier.semantics {
             if(chosen) selected=true
             // buttonSemantics clears the visible IPA line, so say it as the chip's state.
-            val state=listOfNotNull(SAVED_WORD_STATE.takeIf { saved },ipa?.takeIf { showIpa && it.isNotBlank() }?.let { "/$it/" })
+            val state=listOfNotNull(SAVED_WORD_STATE.takeIf { saved },ipa?.takeIf { showIpa && it.isNotBlank() }?.let(::ipaLine))
             if(state.isNotEmpty()) stateDescription=state.joinToString(", ")
         }.buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
             .heightIn(min=if(showIpa) 56.dp else Dimens.touch).widthIn(min=Dimens.touch)
@@ -151,7 +151,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         Text(word,style=if(saved) style.copy(fontWeight=FontWeight.SemiBold) else style,
             color=when { chosen->scheme.onPrimaryContainer; saved->scheme.primary; else->scheme.onSurface })
         // Keep the slot while a dictionary read is pending so the row does not jump.
-        if(showIpa) Text(ipa?.let { "/$it/" } ?: " ",
+        if(showIpa) Text(ipa?.let(::ipaLine) ?: " ",
             style=if(large) StudyType.ipaWordLarge else StudyType.ipaWord,color=scheme.onSurfaceVariant)
     }
 }
