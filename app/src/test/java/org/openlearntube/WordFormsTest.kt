@@ -27,6 +27,8 @@ class WordFormsTest {
         assertEquals(FormOf("as soon as possible",FormKind.VARIANT),formOf("Dạng viết tắt của as soon as possible (“càng sớm càng tốt”)"))
         // A nested label inside the gloss still ends the pointer.
         assertEquals(FormOf("economic",FormKind.VARIANT),formOf("Dạng viết tắt của economic (“(thuộc về) kinh tế”)."))
+        // A verb form with the lexicon's category name run on after its note is still a pointer.
+        assertEquals(FormOf("do",FormKind.PAST),formOf("Quá khứ của do (nghĩa là “làm, thực hiện”)Biến thể hình thái động từ tiếng Anh"))
     }
 
     @Test fun ordinaryMeaningsAreNotPointers() {

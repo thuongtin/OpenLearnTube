@@ -52,8 +52,10 @@ internal fun formOf(gloss:String):FormOf? {
     val target=m.groupValues[2]
     val open=target.indexOf(" (")
     // "Viết tắt của Frequently (“thường xuyên”) + Asked ..." spells out a whole phrase one word at
-    // a time; the first word is not its headword, so the line stays a meaning of its own.
-    if(open>=0 && outsideParentheses(target.substring(open)).isNotBlank()) return null
+    // a time; the first word is not its headword, so the line stays a meaning of its own. Only an
+    // abbreviation or synonym does that: "Quá khứ của do (nghĩa là “làm”)Biến thể ..." still
+    // points to "do", with the lexicon's category name run on after it.
+    if(kind==FormKind.VARIANT && open>=0 && outsideParentheses(target.substring(open)).isNotBlank()) return null
     val base=(if(open>=0) target.substring(0,open) else target).trim()
     return if(base.isBlank()) null else FormOf(base,kind)
 }
@@ -105,6 +107,11 @@ private val irregular:Map<String,FormOf> = buildMap {
     // "led" is the guiding "lead", not the verb for coating with the metal ("Buộc chì; đổ chì").
     put("led",FormOf("lead",FormKind.PAST,Regex("chì")))
     for((base,forms) in verbs) for(f in forms.split(' ')) putIfAbsent(f,FormOf(base,FormKind.PAST))
+    // Common verb forms whose spelling has a rare meaning of its own in the lexicon, such as
+    // "comes" (an anatomy term) or "drinks" (an adjective). Spelling rules alone leave these as
+    // words in their own right, as they must for "physics", so the verb is listed here.
+    for(f in listOf("bears","comes","drinks","strikes","archives","grits","hoots"))
+        putIfAbsent(f,FormOf(f.dropLast(1),FormKind.THIRD))
     for((form,base) in listOf("children" to "child","men" to "man","women" to "woman","feet" to "foot","teeth" to "tooth",
         "mice" to "mouse","geese" to "goose","lives" to "life","wives" to "wife","knives" to "knife","leaves" to "leaf",
         "halves" to "half","shelves" to "shelf","wolves" to "wolf","thieves" to "thief","analyses" to "analysis",

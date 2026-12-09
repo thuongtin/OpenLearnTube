@@ -76,5 +76,23 @@ import org.junit.runner.RunWith
         val spans=tokens.findAll(cue).map { it.range }.toList()
         val (words,i)=sentenceAround(cue,spans,2)
         assertEquals("Nước.",rankSenses(dictionary.lookup("Water"),expectedPos(words,i)).first().gloss)
+        // "She comes home" and "She drinks tea" reach the verbs behind a rare meaning of the spelling,
+        // which stays on offer.
+        val comes=dictionary.lookup("comes")
+        assertTrue(comes.any { it.base==null && "thần kinh" in it.gloss })
+        assertTrue(rankSenses(comes,expectedPos("She comes home".split(' '),1)).first().gloss.startsWith("Đến, tới"))
+        val drinks=dictionary.lookup("drinks")
+        assertTrue(drinks.any { it.base==null && "rượu" in it.gloss })
+        assertTrue(drinks.any { it.base=="drink" && it.pos=="verb" })
+        assertEquals("verb",rankSenses(drinks,expectedPos("She drinks tea".split(' '),1)).first().pos)
+        // "I did it" offers the meanings of "do", not the pointer line.
+        val did=rankSenses(dictionary.lookup("did"),expectedPos("I did it".split(' '),1))
+        assertEquals("do",did.first().base)
+        assertTrue(did.none { "Biến thể" in it.gloss })
+        // "Please… wait": the pause keeps "Please" in the sentence, so "wait" is the verb.
+        val pause="Please… wait"
+        val pauseSpans=tokens.findAll(pause).map { it.range }.toList()
+        val (pauseWords,at)=sentenceAround(pause,pauseSpans,1)
+        assertEquals("verb",rankSenses(dictionary.lookup("wait"),expectedPos(pauseWords,at)).first().pos)
     }
 }

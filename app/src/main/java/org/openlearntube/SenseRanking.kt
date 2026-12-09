@@ -168,7 +168,8 @@ internal fun expectedPos(words:List<String>,index:Int):List<String>? {
     }
 }
 
-private val sentenceEnd=Regex("""[.!?;…]""")
+// A lone full stop ends a sentence; an ellipsis ("Please… wait", "Please... wait") is a pause.
+private val sentenceEnd=Regex("""[!?;]|(?<![.])[.](?![.])""")
 
 /**
  * The words of the sentence in [text] that holds word [index] of [spans], with its index there.

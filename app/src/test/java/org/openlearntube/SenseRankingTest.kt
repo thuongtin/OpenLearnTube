@@ -53,6 +53,15 @@ class SenseRankingTest {
         "frequently" to listOf(s("adv","Thường xuyên.")),
         "asap" to listOf(s("abbrev","Dạng viết tắt của as soon as possible (“càng sớm càng tốt”)")),
         "as soon as possible" to listOf(s("adv","Sớm nhất có thể, càng sớm càng tốt.")),
+        // Common verb forms whose spelling holds only a rare meaning of its own.
+        "comes" to listOf(s("noun","Mạch máu chạy dọc dây thần kinh.")),
+        "come" to listOf(s("verb","Đến, tới, đi đến, đi tới, đi lại.","/kʌm/")),
+        "drinks" to listOf(s("adj","Liên quan đến rượu.")),
+        "drink" to listOf(s("noun","Đồ uống, thức uống.","/dɹɪŋk/"),s("verb","Uống.","/dɹɪŋk/",entry=1)),
+        // The bundled pointer for "did" runs the lexicon's category name on after its note.
+        "did" to listOf(s("verb","Quá khứ của do (nghĩa là “làm, thực hiện”)Biến thể hình thái động từ tiếng Anh")),
+        "do" to listOf(s("verb","Làm, thực hiện.","/duː/")),
+        "wait" to listOf(s("noun","Sự chờ đợi.","/weɪt/"),s("verb","Chờ, đợi.","/weɪt/",entry=1)),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
@@ -198,6 +207,23 @@ class SenseRankingTest {
         assertEquals(listOf("Sớm nhất có thể, càng sớm càng tốt."),offered("asap").map { it.gloss })
     }
 
+    @Test fun aCommonVerbFormKeepsTheVerbBesideARareMeaningOfItsOwn() {
+        // "She comes home": the anatomy noun stays, and the verb "come" comes first in a clause.
+        val comes=resolveSenses("comes",::fetch)
+        assertTrue(comes.any { it.gloss=="Mạch máu chạy dọc dây thần kinh." && it.base==null })
+        assertTrue(comes.any { it.base=="come" && it.pos=="verb" })
+        assertEquals("Đến, tới, đi đến, đi tới, đi lại.",rankSenses(comes,expectedPos(listOf("She","comes","home"),1)).first().gloss)
+        // "She drinks tea" borrows "drink"; "a drinks cupboard" keeps the adjective first.
+        val drinks=resolveSenses("drinks",::fetch)
+        assertEquals("Uống.",rankSenses(drinks,expectedPos(listOf("She","drinks","tea"),1)).first().gloss)
+        assertEquals("Liên quan đến rượu.",rankSenses(drinks,expectedPos(listOf("a","drinks","cupboard"),1)).first().gloss)
+    }
+
+    @Test fun anAnnotatedPastPointerStillLeadsToItsVerb() {
+        // "I did it": the meaning of "do", not the pointer line with its category name.
+        assertEquals(listOf("Làm, thực hiện."),offered("did").map { it.gloss })
+    }
+
     @Test fun contextStopsAtTheEndOfASentence() {
         fun around(text:String,word:String):Pair<List<String>,Int> {
             val spans=tokens.findAll(text).toList()
@@ -208,13 +234,19 @@ class SenseRankingTest {
         // A comma is not a sentence end.
         assertEquals(listOf("Really","Yes","it","works") to 3,around("Really Yes, it works","works"))
         assertEquals(listOf("it","works") to 1,around("Really? Yes; it works","works"))
+        // An ellipsis is a pause inside the sentence: "Please… wait" asks for the verb.
+        for(cue in listOf("Please… wait","Please... wait")) {
+            val (words,i)=around(cue,"wait")
+            assertEquals(listOf("Please","wait") to 1,words to i)
+            assertEquals("Chờ, đợi.",rankSenses(resolveSenses("wait",::fetch),expectedPos(words,i)).first().gloss)
+        }
         val (words,i)=around("Thank you. Water helps.","Water")
         assertEquals("noun",rankSenses(listOf(e("noun","Nước."),e("verb","Tặng nước (cho động vật).")),expectedPos(words,i)).first().pos)
     }
 
     @Test fun theSentenceAroundAWordHoldsItAndNoSentenceEnd(): Unit = runBlocking {
         val word=Arb.element("you","water","helps","it","works","thank")
-        val gap=Arb.element(" ",", "," - ",". ","? ","! ","; ","… ")
+        val gap=Arb.element(" ",", "," - ",". ","? ","! ","; ","… ","... ")
         checkAll(1000,PropTestConfig(seed=20261209),Arb.list(word,1..8),Arb.list(gap,7..7),Arb.int(0..7)) { words,gaps,pick ->
             val text=words.indices.joinToString("") { i -> words[i]+(if(i<words.size-1) gaps[i] else ".") }
             val spans=tokens.findAll(text).map { it.range }.toList()
@@ -224,10 +256,10 @@ class SenseRankingTest {
             assertEquals(words[index],inside[at])
             assertEquals(words.subList(from,from+inside.size),inside)
             // No sentence end inside the span, and one (or the cue edge) on each side.
-            for(i in from+1 until from+inside.size) assertFalse(gaps[i-1].trim() in setOf(".","?","!",";","…"))
-            if(from>0) assertTrue(gaps[from-1].trim() in setOf(".","?","!",";","…"))
+            for(i in from+1 until from+inside.size) assertFalse(gaps[i-1].trim() in setOf(".","?","!",";"))
+            if(from>0) assertTrue(gaps[from-1].trim() in setOf(".","?","!",";"))
             val end=from+inside.size-1
-            if(end<words.size-1) assertTrue(gaps[end].trim() in setOf(".","?","!",";","…"))
+            if(end<words.size-1) assertTrue(gaps[end].trim() in setOf(".","?","!",";"))
         }
     }
 
