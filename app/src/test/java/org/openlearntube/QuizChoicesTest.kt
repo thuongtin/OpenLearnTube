@@ -29,6 +29,15 @@ class QuizChoicesTest {
         "couch" to listOf("Trường kỷ, đi văng.", "Giường."),
         "vehicle" to listOf("Xe, xe cộ.", "Phương tiện giao thông và vận tải (nói chung)"),
         "bicycle" to listOf("Xe đạp.", "Đi xe đạp."),
+        "jacket" to listOf("Áo vét tông (đành ông), áo vét (đàn bà).", "Cái bao, áo giữ nhiệt (bọc máy... ).",
+            "Bìa bọc sách; (từ Mỹ, nghĩa Mỹ) bìa tài liệu chính thức.", "Da, bộ lông (súc vật); vỏ (khoai tây).",
+            "Mặc áo vét tông cho, mặc áo vét cho.", "Bọc, bao.", "Sửa cho một trận."),
+        "walk" to listOf("Sự đi bộ; sự bước.", "Sự dạo chơi.", "Cách đi, cách bước, dáng đi.", "Quãng đường (đi bộ).",
+            "Đường, đường đi dạo chơi.", "Đường đi, vòng đi thường lệ.", "Cuộc đi bộ thi.",
+            "Tầng lớp xã hội; nghề nghiệp; (từ Mỹ, nghĩa Mỹ) ngành, lĩnh vực hoạt động.", "Bãi rào (chăn nuôi); sân nuôi (gà vịt).",
+            "Đi, đi bộ.", "Đi tản bộ.", "Hiện ra, xuất hiện (ma).", "Sống, ăn ở, cư xử.", "Đi, đi bộ, đi lang thang.",
+            "Cùng đi với; bắt đi; tập cho đi, dắt đi, dẫn đi."),
+        "mountain" to listOf("Núi.", "Núi, đống to."),
     )
     private val lookups = mutableListOf<String>()
     private val dictionary: suspend (String) -> List<String>? = { lookups += it; bundled[it].orEmpty() }
@@ -71,6 +80,20 @@ class QuizChoicesTest {
         assertTrue(choices(sofa, listOf(sofa, couch, water)).isEmpty())
         assertTrue(choices(couch, listOf(couch, sofa, water)).isEmpty())
         assertEquals(setOf(sofa.gloss, water.gloss, cat.gloss), choices(sofa, listOf(sofa, couch, water, cat)).toSet())
+    }
+
+    @Test fun sharedUsageLabelsAreNotSharedMeanings() {
+        // jacket and walk share only the dictionary label "(từ Mỹ, nghĩa Mỹ)", never a translation.
+        val jacket = card("jacket", "áo vét"); val walk = card("walk", "đi bộ"); val mountain = card("mountain", "núi")
+        assertEquals(setOf(jacket.gloss, walk.gloss, mountain.gloss), choices(jacket, listOf(jacket, walk, mountain)).toSet())
+        // A saved gloss copied with its label keeps the label on screen but not in the comparison.
+        val walkLabelled = card("walk", "(từ Mỹ, nghĩa Mỹ) ngành")
+        assertEquals(setOf(jacket.gloss, walkLabelled.gloss, mountain.gloss), choices(jacket, listOf(jacket, walkLabelled, mountain)).toSet())
+        assertEquals(setOf("bìa bọc sách", "bìa tài liệu chính thức"), QuizChoices.fragments("Bìa bọc sách; (từ Mỹ, nghĩa Mỹ) bìa tài liệu chính thức."))
+        assertEquals(setOf("ngựa"), QuizChoices.fragments("(nghĩa bóng; thông tục...) Ngựa ((cũng))."))
+        // A qualifier that is not a usage label still counts, so a carriage of a train stays close to a train.
+        assertEquals(setOf("toa", "xe lửa", "xe điện"), QuizChoices.fragments("Toa (xe lửa, xe điện)."))
+        assertTrue(QuizChoices.fragments("(viết tắt)").isEmpty())
     }
 
     @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {

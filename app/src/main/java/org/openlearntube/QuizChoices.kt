@@ -13,11 +13,31 @@ internal object QuizChoices {
     const val MAX_CANDIDATES = 40
 
     private val bracketed = Regex("""\[[^\]]*]""")
+    private val parenthesized = Regex("""\(([^()]*)\)""")
     private val separators = Regex("""[,;/:.()\[\]!?…]|\s(?:hoặc|hay|or)\s""")
+
+    /**
+     * Register, region, grammar and subject labels of the bundled EN-VI senses, such as "(từ Mỹ, nghĩa Mỹ)".
+     * They describe a sense instead of translating it, so two words that share only a label are not synonyms.
+     * Qualifiers such as "(xe lửa, xe điện)" are not listed and still count as meanings.
+     */
+    private val usageLabels = setOf(
+        "gerund", "thuộc", "cũng", "như", "thường", "xem", "nói chung", "số nhiều", "số ít",
+        "ngoại động từ", "nội động từ", "viết tắt", "thành ngữ tính",
+        "từ mỹ", "nghĩa mỹ", "mỹ", "anh", "từ lóng", "nghĩa bóng", "nghĩa đen", "thông tục", "không trang trọng",
+        "văn", "văn học", "thơ ca", "đùa cợt", "từ cổ", "nghĩa cổ", "cổ xưa", "từ hiếm", "nghĩa hiếm", "hiếm", "không còn dùng",
+        "quân sự", "tôn giáo", "pháp lý", "hàng hải", "chính trị", "thể thao", "thể dục", "kỹ thuật", "kinh tế", "âm nhạc",
+        "y học", "hoá học", "hóa học", "vật lý", "toán học", "sinh vật học", "thực vật học", "động vật học",
+        "thiên văn học", "sử học", "giải phẫu học", "ngôn ngữ học", "triết học",
+    )
+
+    private fun isUsageLabel(group: String) =
+        group.split(',', ';').map { it.trim().trimEnd('.', '…', ' ') }.let { items -> items.any { it.isNotEmpty() } && items.all { it.isEmpty() || it in usageLabels } }
 
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
     fun fragments(gloss: String): Set<String> =
         normalizeStudyText(gloss).replace(bracketed, " ")
+            .replace(parenthesized) { if (isUsageLabel(it.groupValues[1])) " " else it.value }
             .split(separators).map { collapseStudyWhitespace(it) }.filter { it.isNotEmpty() }.toSet()
 
     private fun words(text: String) = text.split(' ')
