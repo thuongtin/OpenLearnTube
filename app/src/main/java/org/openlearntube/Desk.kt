@@ -253,6 +253,13 @@ class Desk internal constructor(
             if(video!=active) { closeLookup(false);video=active }
         } }
     }
+    /**
+     * Review grades whose write this process started, read on the main thread. It lives as long as the process, unlike
+     * the saved review sitting, so a restored grade missing from it never reached Room unless Room says so. A write
+     * that fails leaves it, which also takes the grade back in a sitting restored while the write was running, one
+     * the write itself cannot reach.
+     */
+    internal var sentGrades by mutableStateOf(emptySet<Due>())
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
     }

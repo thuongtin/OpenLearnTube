@@ -443,16 +443,23 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
 
 /**
  * Context review: the front hides the saved word in its sentence; the back shows the answer, the
- * whole sentence and the three grades. [reviewed] counts the cards already graded today.
+ * whole sentence and the three grades. A forgotten card comes back before the sitting ends; see
+ * [ReviewSession]. [due] and [cards] are null until Room reports them; the sitting lives in [sitting], above the
+ * pages, so Today can reopen it and App can end it.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>,reviewed:Int=0) {
-    val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
-    // Keep position for the same review across recreation, not for a different prompt.
-    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberKeptScrollState()}
+@Composable fun Review(m:Desk,due:List<Due>?,cards:List<Card>?,sitting:ReviewSitting,day:Long=today()) {
+    val session=sitting.on(day)
+    val known=remember(cards) { cards.orEmpty().mapTo(HashSet()) { it.id } }
+    val loaded=due!=null && cards!=null
+    val r=if(loaded) session.turn(due.orEmpty(),known) else null; val c=cards?.find {it.id==r?.card}
+    // App ends an exhausted sitting through ReviewSitting.settle, on every page.
+    // Keep position for the same turn across recreation, not for a different prompt or a repeat.
+    val scroll=key(c?.id,r?.due?.revision,session.count){rememberKeptScrollState()}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        if(cards==null || due==null) return@Column
         if(c==null || r==null) {
             if(cards.isEmpty()) EmptyNotebook(m)
             else EmptyState(AppIcons.EventAvailable,"Đã hết thẻ đến hạn.","Thẻ mới lưu sẽ đến hạn ngay. Quiz không đổi lịch ôn.") {
@@ -461,9 +468,11 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
             }
             return@Column
         }
-        var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
+        val turn=session.count
+        var flip by rememberSaveable(c.id,r.due?.revision,turn){mutableStateOf(false)}
         LaunchedEffect(c.id,c.gloss,flip,m.showIpa) { if(flip && m.showIpa) m.requestCardIpa(listOf(c)) }
-        Text("Thẻ ${reviewed+1} / ${reviewed+due.size}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         SectionCard(padding=24.dp) {
             Eyebrow("Nhớ lại từ còn thiếu")
@@ -496,7 +505,22 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
         Text("Bạn nhớ thẻ này thế nào?",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=3) {
             listOf(Triple("Quên",2,Emphasis.Outlined),Triple("Khó",3,Emphasis.Tonal),Triple("Nhớ",5,Emphasis.Filled)).forEach { (label,q,look) ->
-                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) { m.work {m.dao.grade(c.id,r.revision,q)} }
+                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) {
+                    // A second tap before the next card is drawn must not grade the next turn too.
+                    if(sitting.on(day).count!=turn) return@StudyButton
+                    r.due?.let { m.sentGrades+=it }
+                    sitting.update(day) { it.graded(r,q) }
+                    r.due?.let { d -> m.work {
+                        // An unsaved grade leaves the card due, so the sitting offers it again instead of hiding it.
+                        try { m.dao.grade(c.id,d.revision,q) }
+                        catch(e:Exception) {
+                            // The page may have been recreated since the tap, leaving [sitting] stale. Leaving the
+                            // sent grades makes App take the mark back in the current sitting as well.
+                            if(e !is CancellationException) { sitting.update(day) { it.failed(r) }; m.sentGrades-=d }
+                            throw e
+                        }
+                    } }
+                }
             }
         }
     }
