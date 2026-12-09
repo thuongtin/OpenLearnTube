@@ -177,12 +177,16 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     val next=if(index>=0) lines.getOrNull(index+1) else around.second
     val looping=service?.cuePlayback?.mode==CueMode.LOOP
     val continuous=service?.cuePlayback==null && service?.studied==null
+    // Continuous play stops at the end of the sentence playing or, in a gap, the next one. The closing
+    // sentence kept on the card past its end is for lookup only: stopping there would pause the outro.
+    val stopAt=service?.studied ?: current ?: around.second
     val actions=StudyActions(
         cue=cue,
         previous=previous,
         next=next,
         looping=looping,
         continuous=continuous,
+        stopAt=stopAt,
         speed=speed,
         listen={ cue?.let { service?.listen(it,false) } },
         loop={ on -> cue?.let { if(on) service?.listen(it,true) else service?.stopLoop() } },
@@ -194,9 +198,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                 else -> service?.listen(target,false)
             }
         },
-        // In a gap, leaving continuous play stops after the next sentence; PlaybackModes disables
-        // the switch when no sentence is left to finish.
-        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else (cue ?: next)?.let { service?.stopAfter(it) } },
+        // PlaybackModes disables the switch when no sentence is left to finish.
+        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else stopAt?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
     )
     LessonWithLookup(m,s,closeLookup) { width,height ->

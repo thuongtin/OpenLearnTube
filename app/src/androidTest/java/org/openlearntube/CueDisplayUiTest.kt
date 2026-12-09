@@ -53,6 +53,8 @@ class CueDisplayUiTest {
         ui.waitForIdle()
         // Pad QA: the card used to fall back to "choose a line" here, so the last sentence could not be looked up.
         ui.onAllNodesWithText("Chọn một dòng lời bên dưới để học câu đó.").assertCountEquals(0)
+        // The closing sentence is over, so continuous play has nothing left to stop after.
+        ui.onNode(hasText("Liên tục") and isToggleable()).assertIsNotEnabled()
         button("train").performScrollTo().performClick()
         ui.waitUntil(10000) { ui.onAllNodes(hasText("Đóng bảng tra") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         button("Đóng bảng tra").performClick()

@@ -21,8 +21,8 @@ import org.openlearntube.ui.OpenLearnTubeTheme
 class StudyControlsLayoutUiTest {
     @get:Rule val ui=createComposeRule()
 
-    private fun actions(cue:Line?=null,next:Line?=null,continuous:Boolean=true)=StudyActions(
-        cue=cue,previous=null,next=next,looping=false,continuous=continuous,speed=1f,
+    private fun actions(cue:Line?=null,next:Line?=null,stopAt:Line?=cue ?: next,continuous:Boolean=true)=StudyActions(
+        cue=cue,previous=null,next=next,looping=false,continuous=continuous,stopAt=stopAt,speed=1f,
         listen={},loop={},go={},setContinuous={},setSpeed={},
     )
 
@@ -50,6 +50,12 @@ class StudyControlsLayoutUiTest {
 
     @Test fun continuousCannotStopWhenNoSentenceIsLeft() {
         narrow { PlaybackModes(actions(),inline=true) }
+        ui.onNodeWithText("Liên tục").assertIsNotEnabled()
+    }
+
+    @Test fun continuousCannotStopOnTheClosingSentenceOnceItIsOver() {
+        // Past the last sentence the card still shows it for lookup, but there is nothing left to finish.
+        narrow { PlaybackModes(actions(cue=Line(0,1000,"Last"),stopAt=null),inline=true) }
         ui.onNodeWithText("Liên tục").assertIsNotEnabled()
     }
 
