@@ -66,6 +66,15 @@ class QuizChoicesTest {
         "c/n" to listOf("Từ viết tắt từ chữ đầu với cách đọc từng chữ cái của credit note (“giấy báo có”)."),
         "c/ns" to listOf("Số nhiều của C/N"),
         "hundred" to listOf("Trăm.", "Trăm; hàng trăm.", "Hạt, khu vực (ở Anh)."),
+        "jamming" to listOf("Dạng phân từ hiện tại và danh động từ (gerund) của jam."),
+        "jam" to listOf("Mứt lỏng.", "Sự kẹp chặt, sự ép chặt.", "Đám đông chen chúc, đám đông tắc nghẽn.",
+            "Làm tắc nghẽn (đường xá... ).", "Làm mắc kẹt, kẹt chặt, hãm kẹt lại; chêm, chèn."),
+        "jam." to listOf("Dạng viết tắt của James"),
+        "obstruct" to listOf("Làm tắc, làm bế tắc, làm nghẽn.", "Ngăn, che, lấp, che khuất.", "Cản trở, gây trở ngại.", "Làm tắc."),
+        "apts." to listOf("Số nhiều của apt."),
+        "apt." to listOf("Dạng viết tắt của apartment"),
+        "apt" to listOf("Có khuynh hướng hay, dễ.", "Có khả năng, có thể.", "Thích hợp, đúng."),
+        "apartment" to listOf("Căn phòng, buồng.", "Căn hộ: dãy buồng ở một tầng (cho một gia đình)."),
         "add" to listOf("(+ up, together) cộng.", "Thêm vào, làm tăng thêm.", "Nói thêm.", "Kế vào, tính vào, gộp vào."),
         "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
@@ -165,9 +174,9 @@ class QuizChoicesTest {
     }
 
     @Test fun aReferenceNoteBringsInTheSensesOfItsWord() {
-        assertEquals(listOf("add"), QuizChoices.references("Quá khứ và phân từ quá khứ của add"))
-        assertEquals(listOf("marihuana.", "marihuana"), QuizChoices.references("Cách viết khác : marihuana."))
-        assertEquals(listOf("electronic magazine"), QuizChoices.references("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
+        assertEquals(listOf(listOf("add")), QuizChoices.references("Quá khứ và phân từ quá khứ của add"))
+        assertEquals(listOf(listOf("marihuana.", "marihuana")), QuizChoices.references("Cách viết khác : marihuana."))
+        assertEquals(listOf(listOf("electronic magazine")), QuizChoices.references("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
         assertTrue(QuizChoices.references("Cái của anh, cái của chị.").isEmpty())
         assertTrue(QuizChoices.pointsOnly("Số nhiều của C/N"))
         assertFalse(QuizChoices.pointsOnly("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
@@ -183,11 +192,20 @@ class QuizChoicesTest {
         assertTrue(choices(unknown, listOf(unknown, cat, mountain)).isEmpty())
         assertTrue(choices(added, listOf(added, cat, mountain)) { if (it == "add") null else bundled[it].orEmpty() }.isEmpty())
         // The whole headword "C/N" is read before its first letter: "c" also means "Trăm đô la.", "c/n" does not.
-        assertEquals(listOf("c/n", "c"), QuizChoices.references("Số nhiều của C/N"))
+        assertEquals(listOf(listOf("c/n"), listOf("c")), QuizChoices.references("Số nhiều của C/N"))
         val notes = card("c/ns", "Số nhiều của C/N"); val hundred = card("hundred", "Trăm.")
         assertEquals(setOf(notes.gloss, hundred.gloss, mountain.gloss), choices(notes, listOf(notes, hundred, mountain)).toSet())
         // cat is still vetoed there: its bundled sense "báo" is a word of "giấy báo có", the translation c/n points at.
         assertTrue(choices(notes, listOf(notes, hundred, cat)).isEmpty())
+        // "của jam." may be the verb jam or jam. (James): both are read, so "Làm tắc." is never a distractor for jamming.
+        val jamming = card("jamming", "Dạng phân từ hiện tại và danh động từ (gerund) của jam.")
+        val obstruct = card("obstruct", "Làm tắc.")
+        assertTrue(choices(jamming, listOf(jamming, obstruct, mountain)).isEmpty())
+        assertEquals(setOf(jamming.gloss, hundred.gloss, mountain.gloss), choices(jamming, listOf(jamming, obstruct, hundred, mountain)).toSet())
+        // "Số nhiều của apt." reads apt. (apartment) and apt, so "Căn hộ." is not a distractor for apts.
+        val apts = card("apts.", "Số nhiều của apt."); val flat = card("flat", "Căn hộ.")
+        assertTrue(choices(apts, listOf(apts, flat, mountain)).isEmpty())
+        assertEquals(setOf(apts.gloss, hundred.gloss, mountain.gloss), choices(apts, listOf(apts, flat, hundred, mountain)).toSet())
         // Notes pointing at each other end after a bounded number of reads.
         val loop = mapOf("x" to listOf("Số nhiều của y"), "y" to listOf("Số nhiều của x"))
         val ring = card("x", "Số nhiều của y")
