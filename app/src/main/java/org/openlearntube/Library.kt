@@ -535,6 +535,8 @@ internal fun packSize(bytes:Long):String {
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
     val scroll=key(c?.id,i){rememberKeptScrollState()}
+    // The chosen exercise kind carries over to the next card, so a learner practising meanings stays on them.
+    var meaningMode by rememberSaveable {mutableStateOf(false)}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -547,9 +549,8 @@ internal fun packSize(bytes:Long):String {
             return@Column
         }
         key(c.id,i) {
-            // Null while the bundled dictionary vets the distractors; a restored meaning page waits for it.
+            // Null while the bundled dictionary vets the distractors; a restored or carried-over meaning page waits for it.
             val choices by produceState<List<String>?>(null,c,cards) { value=m.quizChoices(c,cards) }
-            var meaningMode by rememberSaveable {mutableStateOf(false)}
             val meaning=meaningMode && !choices.isNullOrEmpty()
             if(!choices.isNullOrEmpty()) {
                 val focus=LocalFocusManager.current
