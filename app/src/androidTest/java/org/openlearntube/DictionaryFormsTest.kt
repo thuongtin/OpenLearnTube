@@ -47,7 +47,10 @@ import org.junit.runner.RunWith
         assertTrue(organised.first().gloss.startsWith("Tổ chức"))
         assertTrue(organised.all { it.base=="organise" })
         // The sentence chip prints no IPA for "went" rather than the /ˈɡoʊ/ of "go".
-        assertNull(spellingIpa(dictionary.lookup("went")))
+        val went=dictionary.lookup("went")
+        assertNull(spellingIpa(went))
+        // Nor does a card saved with a meaning "went" borrows from "go".
+        assertNull(cardIpaFor(went,rankSenses(went,null).first().gloss))
         assertEquals("stɹiːts",spellingIpa(dictionary.lookup("streets"))?.trim('/'))
     }
 }

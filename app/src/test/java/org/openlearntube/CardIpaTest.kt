@@ -50,4 +50,17 @@ class CardIpaTest {
         assertEquals("ˈtɪk.ɪt",cardIpaFor(ticket,"vé tàu"))
         assertEquals("ˈtɪk.ɪt",cardIpaFor(ticket,"Vé."))
     }
+
+    @Test fun aMeaningBorrowedFromItsHeadwordNeverLendsItsPronunciation() {
+        // "went" lists the meanings of "go" with the IPA of "go"; only its own pointer line is its spelling's.
+        val went=listOf(
+            Entry("Quá khứ của go","","","",pointer=true),
+            Entry("Đi, đi đến, đi tới.","ˈɡoʊ","","","verb",base="go",relation="dạng chia của go"),
+        )
+        assertNull(cardIpaFor(went,"Đi, đi đến, đi tới."))
+        assertNull(cardIpaFor(went,"đi chơi"))
+        // With a pronunciation of its own, a borrowed gloss falls back to that one, never to the headword's.
+        val withOwn=listOf(Entry("Quá khứ của go","wɛnt","","",pointer=true))+went.drop(1)
+        assertEquals("wɛnt",cardIpaFor(withOwn,"Đi, đi đến, đi tới."))
+    }
 }
