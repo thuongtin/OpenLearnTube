@@ -37,7 +37,8 @@ class BrokenPackSemanticsUiTest {
         ui.openTab("Thư viện")
         val tag="offline-pack-open-${pack.kind}-${pack.source}"
         val action=hasTestTag(tag)
-        ui.onNode(hasScrollAction()).performScrollToNode(action)
+        // A wide window also has a scrollable navigation rail, so name the library list.
+        ui.onNodeWithTag("library-list").performScrollToNode(action)
         ui.waitUntil(15_000) {
             ui.onAllNodes(action and isNotEnabled()).fetchSemanticsNodes().size==1 &&
                 ui.onAllNodesWithText("Gói hỏng hoặc thiếu file").fetchSemanticsNodes().size==1

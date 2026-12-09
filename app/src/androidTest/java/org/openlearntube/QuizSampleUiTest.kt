@@ -14,7 +14,7 @@ class QuizSampleUiTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     private fun click(label: String) =
-        ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        ui.onNode(hasText(label) and hasClickAction()).scrollIntoView().performClick()
 
     @Test fun hearsOnlyTheSavedCueAndReturnsToTheSameQuestion() = hearSavedCue(toggleLearning = false)
 

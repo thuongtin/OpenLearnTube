@@ -22,7 +22,7 @@ class CaptionSelectionUiTest {
     }
 
     private fun click(label: String) =
-        ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        ui.onNode(hasText(label) and hasClickAction()).scrollIntoView().performClick()
 
     @Test fun decomposedCaptionUsesAccentInLookupSaveAndQuiz() {
         assertEquals(0, runBlocking { dao.cards().first().size })

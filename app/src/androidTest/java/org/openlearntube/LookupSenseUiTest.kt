@@ -24,7 +24,7 @@ class LookupSenseUiTest {
     }
 
     private fun button(label: String) = hasText(label) and hasClickAction() and !hasSetTextAction()
-    private fun click(label: String) = ui.onNode(button(label)).performScrollTo().performClick()
+    private fun click(label: String) = ui.onNode(button(label)).scrollIntoView().performClick()
     private fun await(matcher: SemanticsMatcher) =
         ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().size == 1 }
 
