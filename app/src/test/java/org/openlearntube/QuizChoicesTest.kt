@@ -38,6 +38,8 @@ class QuizChoicesTest {
             "Đi, đi bộ.", "Đi tản bộ.", "Hiện ra, xuất hiện (ma).", "Sống, ăn ở, cư xử.", "Đi, đi bộ, đi lang thang.",
             "Cùng đi với; bắt đi; tập cho đi, dắt đi, dẫn đi."),
         "mountain" to listOf("Núi.", "Núi, đống to."),
+        "atmosphere" to listOf("Quyển khí.", "Không khí (nghĩa đen) & bóng.", "Atmôfe (đơn vị)."),
+        "ambience" to listOf("Môi trường, không khí của một địa điểm."),
     )
     private val lookups = mutableListOf<String>()
     private val dictionary: suspend (String) -> List<String>? = { lookups += it; bundled[it].orEmpty() }
@@ -94,6 +96,18 @@ class QuizChoicesTest {
         // A qualifier that is not a usage label still counts, so a carriage of a train stays close to a train.
         assertEquals(setOf("toa", "xe lửa", "xe điện"), QuizChoices.fragments("Toa (xe lửa, xe điện)."))
         assertTrue(QuizChoices.fragments("(viết tắt)").isEmpty())
+    }
+
+    @Test fun aDroppedUsageLabelStillEndsTheMeaningBeforeIt() {
+        // "Không khí (nghĩa đen) & bóng." still yields "không khí", which ambience repeats word for word.
+        assertTrue("không khí" in QuizChoices.fragments("Không khí (nghĩa đen) & bóng."))
+        val mountain = card("mountain", "Núi."); val cat = card("cat", "Con mèo.")
+        for (gloss in listOf("Không khí (nghĩa đen) & bóng.", "Quyển khí.")) {
+            val atmosphere = card("atmosphere", gloss); val ambience = card("ambience", "Môi trường, không khí của một địa điểm.")
+            assertTrue(gloss, choices(atmosphere, listOf(atmosphere, ambience, mountain)).isEmpty())
+            assertTrue(gloss, choices(ambience, listOf(ambience, atmosphere, mountain)).isEmpty())
+            assertEquals(gloss, setOf(atmosphere.gloss, mountain.gloss, cat.gloss), choices(atmosphere, listOf(atmosphere, ambience, mountain, cat)).toSet())
+        }
     }
 
     @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {

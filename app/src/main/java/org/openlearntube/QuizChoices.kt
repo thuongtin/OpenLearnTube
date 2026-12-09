@@ -37,7 +37,8 @@ internal object QuizChoices {
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
     fun fragments(gloss: String): Set<String> =
         normalizeStudyText(gloss).replace(bracketed, " ")
-            .replace(parenthesized) { if (isUsageLabel(it.groupValues[1])) " " else it.value }
+            // A dropped label still ends the meaning before it, as its parentheses did.
+            .replace(parenthesized) { if (isUsageLabel(it.groupValues[1])) "," else it.value }
             .split(separators).map { collapseStudyWhitespace(it) }.filter { it.isNotEmpty() }.toSet()
 
     private fun words(text: String) = text.split(' ')
