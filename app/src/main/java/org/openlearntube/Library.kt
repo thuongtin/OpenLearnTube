@@ -532,11 +532,13 @@ internal fun packSize(bytes:Long):String {
 @OptIn(ExperimentalLayoutApi::class,ExperimentalFoundationApi::class)
 @Composable fun Quiz(m:Desk,cards:List<Card>) {
     var i by rememberSaveable{mutableIntStateOf(0)}
+    // The chosen exercise kind carries over to the next card, so a learner practising meanings stays on them.
+    // Declared before the keyed scroll state: placed after it, the first frame of the next card read the
+    // initial value on a loaded device and flashed the fill-in exercise.
+    var meaningMode by rememberSaveable {mutableStateOf(false)}
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
     val scroll=key(c?.id,i){rememberKeptScrollState()}
-    // The chosen exercise kind carries over to the next card, so a learner practising meanings stays on them.
-    var meaningMode by rememberSaveable {mutableStateOf(false)}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {

@@ -127,10 +127,14 @@ class QuizExerciseUiTest {
         // Until the next card's choices are vetted, neither the cloze nor its meaning hint may show.
         val clozeWhileLoading = ui.onAllNodes(input).fetchSemanticsNodes().size
         val hintWhileLoading = showing("Nghĩa: ${train.gloss}")
+        // What the first frame after the tap showed, so a failure on a slow guest says which state leaked.
+        val firstFrame = "trainCloze=${showing(train.cloze())} ticketCloze=${showing(ticket.cloze())} " +
+            "kindSwitch=${ui.onAllNodes(hasText("Chọn nghĩa") and hasClickAction()).fetchSemanticsNodes().size} " +
+            "trainMeaning=${showing("Chọn nghĩa của train")}"
         waitFor("Chọn nghĩa của train")
-        Log.i("OLT-QuizExercise", "carriedMeaning=true clozeWhileLoading=$clozeWhileLoading hintWhileLoading=$hintWhileLoading")
-        assertEquals(0, clozeWhileLoading)
-        assertEquals(0, hintWhileLoading)
+        Log.i("OLT-Quiz", "carriedMeaning=true clozeWhileLoading=$clozeWhileLoading hintWhileLoading=$hintWhileLoading $firstFrame")
+        assertEquals(firstFrame, 0, clozeWhileLoading)
+        assertEquals(firstFrame, 0, hintWhileLoading)
         ui.onNode(input).assertDoesNotExist()
         ui.onNodeWithText("Đúng!").assertDoesNotExist()
         listOf(water, train, ticket).forEach { ui.onNodeWithText(it.gloss).assertExists() }
