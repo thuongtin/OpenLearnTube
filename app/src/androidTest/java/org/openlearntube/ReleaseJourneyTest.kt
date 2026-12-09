@@ -33,7 +33,7 @@ class ReleaseJourneyTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private val phase get() = InstrumentationRegistry.getArguments().getString("journey")
     private val dao get() = StudyDb.get(ui.activity).dao()
-    private fun click(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+    private fun click(text: String) = ui.onNodeWithText(text).scrollIntoView().performClick()
     private fun nav(text: String) = ui.openTab(text)
     private fun waitFor(check: () -> Boolean) = ui.waitUntil(30000, check)
     private fun present(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

@@ -17,7 +17,7 @@ import org.junit.Test
 class IpaToggleUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
-    private fun press(label:String)=button(label).performScrollTo().performClick()
+    private fun press(label:String)=button(label).scrollIntoView().performClick()
 
     @Test fun ipaStartsHiddenAndFillsFromTheOnDeviceDictionary() {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
