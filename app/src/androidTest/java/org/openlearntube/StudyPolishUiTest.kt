@@ -49,6 +49,18 @@ class StudyPolishUiTest {
         assertEquals("",ui.runOnIdle { desk.message })
     }
 
+    @Test fun aFailedWriteStaysUntilClosed() {
+        val desk=openSample()
+        ui.runOnIdle { desk.work { error("write refused") } }
+        ui.waitUntil(5000) { shown(WORK_FAILED) }
+        assertTrue(ui.runOnIdle { desk.messageIsError })
+        // A failure is not a passing note: it outlasts the notice timer and waits for Close.
+        Thread.sleep(NOTICE_MS+2000)
+        ui.onNodeWithText(WORK_FAILED).assertIsDisplayed()
+        button("Đóng").performClick()
+        ui.waitUntil(5000) { !shown(WORK_FAILED) }
+    }
+
     @Test fun todaySaysALessonIsPlayingUntilItPauses() {
         val desk=openSample()
         val engine=ui.runOnIdle { Playback.running.value!!.engine }
