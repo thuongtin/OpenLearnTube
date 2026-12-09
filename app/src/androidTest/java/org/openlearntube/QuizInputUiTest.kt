@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.os.Build
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -66,7 +67,9 @@ class QuizInputUiTest {
         // Gboard ignores the no-suggestions flag on a normal text field; a visible password keeps the letters readable.
         assertEquals("inputType=0x${type.toString(16)}", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             type and InputType.TYPE_MASK_VARIATION)
-        assertTrue(info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+        // The flag exists from API 26; on older releases NoSuggestions leaves imeOptions alone.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            assertTrue(info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
         assertEquals(EditorInfo.IME_ACTION_DONE, info.imeOptions and EditorInfo.IME_MASK_ACTION)
         ui.onNode(input).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Password))
         ui.onNode(input).performTextInput("tick")
