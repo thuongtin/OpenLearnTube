@@ -361,6 +361,14 @@ class PlayerFailureUiTest {
         }
     }
 
+    // The title stays in the app bar, so the list's first cue is what shows it scrolled away; the
+    // pinned card may show the same line as the playing cue. A lazy row that left composition has
+    // no node at all, which also counts as not shown.
+    private fun firstCueHidden(){
+        val first=ui.onAllNodes(hasText("Buffering fixture cue 1") and hasAnyAncestor(hasScrollToIndexAction()))
+        if(first.fetchSemanticsNodes().isNotEmpty()) first.onFirst().assertIsNotDisplayed()
+    }
+
     @Test fun bufferingStatusStaysVisibleWhenTranscriptIsScrolled(){
         val waiting=hasTestTag("playback-buffering-status") and hasText("Đang đệm video…")
         val live=SemanticsMatcher.expectValue(
@@ -382,7 +390,7 @@ class PlayerFailureUiTest {
         val deep=ui.onNodeWithText("Buffering fixture cue 50")
         list.performScrollToIndex(50)
         deep.assertIsDisplayed()
-        ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
+        firstCueHidden()
         ui.onNode(waiting).assertDoesNotExist()
         val media=ctx.assets.open("sample/video.mp4").use{it.readBytes()}
         PartialTlsOrigin(ctx,media,0,"/deep-buffer.mp4").use { origin ->
@@ -394,8 +402,8 @@ class PlayerFailureUiTest {
                 assertTrue(exchange.prefixSent.await(5,java.util.concurrent.TimeUnit.SECONDS))
                 until{ui.runOnIdle{e.playbackState==Player.STATE_BUFFERING && e.playWhenReady}}
                 deep.assertIsDisplayed()
-                ui.onNodeWithText(fixture.title).assertIsNotDisplayed()
-                log("deepBuffer cue=50 visible=true headerVisible=false media=BUFFERING playRequested=true")
+                firstCueHidden()
+                log("deepBuffer cue=50 visible=true firstCueVisible=false media=BUFFERING playRequested=true")
                 ui.onNode(waiting and live).assertExists().assertIsDisplayed()
                 exchange.cut.countDown()
                 until{ui.runOnIdle{e.isPlaying && e.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}

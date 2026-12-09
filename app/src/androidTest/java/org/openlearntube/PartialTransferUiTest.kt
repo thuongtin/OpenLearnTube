@@ -137,6 +137,16 @@ class PartialTransferUiTest {
         node.scrollIntoView()
         pressInRealWindow(node)
     }
+    // Studying moves the pack rows into the app bar's download dialog; watching keeps them in
+    // the lesson list. The dialog is its own window and holds still, so a semantics click lands
+    // where a tap computed against the activity window would not.
+    private fun tapPackRow(t:String){
+        val row=hasText(t) and hasClickAction()
+        if(!present("Tải gói về máy")) return settledClick(t)
+        if(ui.onAllNodes(row).fetchSemanticsNodes().isEmpty()) ui.onNodeWithText("Tải gói về máy").performClick()
+        until{ui.onAllNodes(row).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNode(row).scrollIntoView().assertIsDisplayed().assertIsEnabled().performClick()
+    }
     private fun assertVisibleOrScroll(node:SemanticsNodeInteraction) {
         if(!node.isDisplayed())node.performScrollTo()
         node.assertIsDisplayed()
@@ -205,11 +215,7 @@ class PartialTransferUiTest {
     }
     private fun startPartial(origin:PartialTlsOrigin,mode:PartialTlsOrigin.Mode):PartialTlsOrigin.Exchange {
         val ex=origin.expect(mode)
-        val audio=hasText("Tải chỉ âm thanh") and hasClickAction()
-        // Study management follows the lazy transcript. Reveal the real button
-        // before starting the transfer; a node outside composition cannot be clicked.
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(audio)
-        ui.onNode(audio).assertIsDisplayed().assertIsEnabled().performClick()
+        tapPackRow("Tải chỉ âm thanh")
         until {
             origin.healthy()
             ex.prefixSent.count==0L && parts().singleOrNull()?.let{File(it,"audio").length()}==PartialTlsOrigin.PREFIX.toLong() &&
@@ -408,12 +414,7 @@ class PartialTransferUiTest {
             log("cancel afterRestart=true peerClosed=true stageGone=true readyKinds=video snapshotEqual=true")
             nav("Hôm nay");backToPlayer();attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            val retry=hasText("Tải chỉ âm thanh") and hasClickAction()
-            // Watch may have retained the deep transcript scroll position.
-            val viewport=ui.onNode(hasScrollToIndexAction())
-            viewport.performScrollToIndex(0)
-            viewport.performScrollToNode(retry)
-            ui.onNode(retry).assertIsDisplayed().performClick()
+            tapPackRow("Tải chỉ âm thanh")
             until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy();assertEquals(2,s.requests.get())
             val p=rows().single{it.kind=="audio"}
@@ -454,14 +455,7 @@ class PartialTransferUiTest {
             val free=root.usableSpace
             // Known-length asset: the original usableSpace check must reject it before copying.
             withReserve(524288){ _->
-                val audio = ui.onNode(hasText("Tải chỉ âm thanh") and hasClickAction())
-                val viewport = ui.onNode(hasScrollToIndexAction())
-                viewport.performScrollToIndex(0)
-                viewport.performScrollToNode(hasText("Tải chỉ âm thanh") and hasClickAction())
-                audio.assertIsDisplayed().assertIsEnabled()
-                // Move the button away from the navigation inset before tapping it.
-                viewport.performTouchInput { swipeUp(startY = height * .85f, endY = height * .62f, durationMillis = 450) }
-                pressInRealWindow(audio)
+                tapPackRow("Tải chỉ âm thanh")
                 try {
                     until { present("Không đủ dung lượng.") }
                 } catch (e: ComposeTimeoutException) {
@@ -504,7 +498,7 @@ class PartialTransferUiTest {
         libraryOnlyVideo();nav("Hôm nay");localSample()
         origin(lines[1].toInt()).use { s->
             attach(s);val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            tapPackRow("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
@@ -542,7 +536,7 @@ class PartialTransferUiTest {
         origin(lines[1].toInt()).use { s->
             attach(s)
             val full=s.expect(PartialTlsOrigin.Mode.FULL)
-            settledClick("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
+            tapPackRow("Tải chỉ âm thanh");until{present("Gói đã tải và kiểm tra đủ thành phần.")}
             assertTrue(full.done.await(2,TimeUnit.SECONDS));s.healthy()
             val audio=File(File(root,rows().single{it.kind=="audio"}.directory),"audio")
             assertEquals(sha(s.media),sha(audio.readBytes()))
