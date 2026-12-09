@@ -40,6 +40,18 @@ class QuizChoicesTest {
         "mountain" to listOf("Núi.", "Núi, đống to."),
         "atmosphere" to listOf("Quyển khí.", "Không khí (nghĩa đen) & bóng.", "Atmôfe (đơn vị)."),
         "ambience" to listOf("Môi trường, không khí của một địa điểm."),
+        "odour" to listOf(
+            "Mùi (nghĩa đen) & (nghĩa bóng).", "Mùi thơm, hương thơm.", "Hơi hướng, dấu vết.", "Tiếng tăm.", "Cảm tình.",
+            "(số nhiều) chất thơm, nước hoa.",
+        ),
+        "backstage" to listOf("Ở sau sân khấu, ở hậu trường (nghĩa đen) & (nghĩa bóng)."),
+        "adding" to listOf("Dạng phân từ hiện tại và danh động từ (gerund) của add."),
+        "abandoning" to listOf(
+            "Dạng phân từ hiện tại và danh động từ (gerund) của abandon",
+            "Việc ai hay cái gì đó bị bỏ rơi, từ bỏ, bỏ mặc.",
+        ),
+        "added" to listOf("Quá khứ và phân từ quá khứ của add"),
+        "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
     private val lookups = mutableListOf<String>()
     private val dictionary: suspend (String) -> List<String>? = { lookups += it; bundled[it].orEmpty() }
@@ -108,6 +120,36 @@ class QuizChoicesTest {
             assertTrue(gloss, choices(ambience, listOf(ambience, atmosphere, mountain)).isEmpty())
             assertEquals(gloss, setOf(atmosphere.gloss, mountain.gloss, cat.gloss), choices(atmosphere, listOf(atmosphere, ambience, mountain, cat)).toSet())
         }
+    }
+
+    @Test fun aLiteralAndFigurativeNoteIsNotASharedMeaning() {
+        // Both words end a sense with "(nghĩa đen) & (nghĩa bóng)"; the "&" between the labels is no meaning.
+        assertEquals(setOf("mùi"), QuizChoices.fragments("Mùi (nghĩa đen) & (nghĩa bóng)."))
+        assertEquals(setOf("ở sau sân khấu", "ở hậu trường"), QuizChoices.fragments("Ở sau sân khấu, ở hậu trường (nghĩa đen) & (nghĩa bóng)."))
+        assertEquals(setOf("không khí"), QuizChoices.fragments("Không khí ((nghĩa đen) & (nghĩa bóng))."))
+        assertTrue(QuizChoices.fragments("&").isEmpty())
+        val odour = card("odour", "Mùi."); val backstage = card("backstage", "Ở sau sân khấu."); val mountain = card("mountain", "Núi.")
+        assertEquals(setOf(odour.gloss, backstage.gloss, mountain.gloss), choices(odour, listOf(odour, backstage, mountain)).toSet())
+        assertEquals(setOf(odour.gloss, backstage.gloss, mountain.gloss), choices(backstage, listOf(odour, backstage, mountain)).toSet())
+    }
+
+    @Test fun inflectionNotesAreNotSharedMeanings() {
+        // Thousands of forms share "Dạng phân từ hiện tại và danh động từ (gerund) của ..."; it names no meaning.
+        assertTrue(QuizChoices.fragments("Dạng phân từ hiện tại và danh động từ (gerund) của add.").isEmpty())
+        assertTrue(QuizChoices.fragments("Động từ chia ở ngôi thứ ba số ít của adapt").isEmpty())
+        assertTrue(QuizChoices.fragments("Cách viết khác : marihuana.").isEmpty())
+        // A real meaning that happens to start with "dạng" and contain "của" stays a meaning.
+        assertTrue("dạng in trên giấy của một tài liệu" in QuizChoices.fragments("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"))
+        // An object slot is part of the meaning around it, so "(ai)" alone is never shared.
+        assertEquals(setOf("cho mượn"), QuizChoices.fragments("Cho (ai) mượn."))
+        val adding = card("adding", "thêm vào"); val abandoning = card("abandoning", "từ bỏ"); val cat = card("cat", "Con mèo.")
+        assertEquals(setOf(adding.gloss, abandoning.gloss, cat.gloss), choices(adding, listOf(adding, abandoning, cat)).toSet())
+        assertEquals(setOf(adding.gloss, abandoning.gloss, cat.gloss), choices(abandoning, listOf(adding, abandoning, cat)).toSet())
+        // A saved note gives fill-in only, and a bundled meaning still vetoes: "từ bỏ" is a sense of abandoning.
+        val note = card("added", "Quá khứ và phân từ quá khứ của add")
+        assertTrue(choices(note, listOf(note, abandoning, cat)).isEmpty())
+        val quit = card("quit", "từ bỏ, thôi")
+        assertTrue(choices(quit, listOf(quit, abandoning, cat)).isEmpty())
     }
 
     @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {

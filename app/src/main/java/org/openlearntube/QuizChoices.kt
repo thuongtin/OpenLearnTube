@@ -14,7 +14,12 @@ internal object QuizChoices {
 
     private val bracketed = Regex("""\[[^\]]*]""")
     private val parenthesized = Regex("""\(([^()]*)\)""")
-    private val separators = Regex("""[,;/:.()\[\]!?…]|\s(?:hoặc|hay|or)\s""")
+    private val separators = Regex("""[,;/:.()\[\]!?…&]|\s(?:hoặc|hay|or)\s""")
+
+    /** "(nghĩa đen) & (nghĩa bóng)" and its spellings say a sense is both literal and figurative. */
+    private val literalAndFigurative = Regex("""[(<]\s*(?:nghĩa\s+)?đen\s*\)?\s*&\s*\(?\s*(?:nghĩa\s+)?bóng\s*[)>]*""")
+    private val nonWord = Regex("""[^\p{L}\p{N}]+""")
+    private val otherSpelling = Regex("""^[^\p{L}\p{N}]*cách viết khác\s*:""")
 
     /**
      * Register, region, grammar and subject labels of the bundled EN-VI senses, such as "(từ Mỹ, nghĩa Mỹ)".
@@ -31,15 +36,50 @@ internal object QuizChoices {
         "thiên văn học", "sử học", "giải phẫu học", "ngôn ngữ học", "triết học",
     )
 
-    private fun isUsageLabel(group: String) =
-        group.split(',', ';').map { it.trim().trimEnd('.', '…', ' ') }.let { items -> items.any { it.isNotEmpty() } && items.all { it.isEmpty() || it in usageLabels } }
+    /** Object slots such as "(ai)" in "cho (ai) mượn": part of the meaning around them, not a meaning. */
+    private val placeholders = setOf(
+        "ai", "ai đó", "người", "người nào", "người khác", "một người", "cái gì", "vật gì", "việc gì", "một việc gì",
+        "điều gì", "nơi nào", "cho ai", "với ai", "của ai", "một vấn đề",
+    )
+
+    /** Every word of an inflection or spelling note such as "Dạng phân từ hiện tại và danh động từ của add". */
+    private val grammarWords = (
+        "dạng động từ chia ở ngôi thứ ba hai nhất số ít nhiều phân hiện tại và danh quá khứ đơn trần thuật so sánh hơn " +
+            "viết tắt thay thế khác đồng nghĩa lỗi thời không còn dùng sai chính tả theo cách phát âm chữ đầu với đọc " +
+            "từng cái biệt hoa thường tỉnh lược cổ xưa nhấn mạnh tiêu chuẩn mỹ cắt hiếm archaic"
+        ).split(' ').toSet()
+
+    private fun only(group: String, labels: Set<String>) =
+        group.split(',', ';').map { it.trim().trimEnd('.', '…', ' ') }.let { items -> items.any { it.isNotEmpty() } && items.all { it.isEmpty() || it in labels } }
+
+    /**
+     * True for a sense that only points at another word, as "Số nhiều của child" or "Cách viết khác : X" do.
+     * Thousands of words share such a note, so it says nothing about what either word means.
+     */
+    private fun isCrossReference(text: String): Boolean {
+        if (otherSpelling.containsMatchIn(text)) return true
+        val head = text.substringBefore(" của ", missingDelimiterValue = "")
+        val tokens = head.replace(parenthesized, " ").split(nonWord).filter { it.isNotEmpty() }
+        return tokens.isNotEmpty() && tokens.all { it in grammarWords }
+    }
 
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
-    fun fragments(gloss: String): Set<String> =
-        normalizeStudyText(gloss).replace(bracketed, " ")
-            // A dropped label still ends the meaning before it, as its parentheses did.
-            .replace(parenthesized) { if (isUsageLabel(it.groupValues[1])) "," else it.value }
-            .split(separators).map { collapseStudyWhitespace(it) }.filter { it.isNotEmpty() }.toSet()
+    fun fragments(gloss: String): Set<String> {
+        val text = normalizeStudyText(gloss).replace(bracketed, " ")
+        if (isCrossReference(text)) return emptySet()
+        return text.replace(literalAndFigurative, ",")
+            .replace(parenthesized) {
+                when {
+                    // A dropped label still ends the meaning before it, as its parentheses did.
+                    only(it.groupValues[1], usageLabels) -> ","
+                    only(it.groupValues[1], placeholders) -> " "
+                    else -> it.value
+                }
+            }
+            .split(separators).map { collapseStudyWhitespace(it) }
+            // A connector or a stray symbol left between labels is not a meaning.
+            .filter { fragment -> fragment.any { it.isLetterOrDigit() } }.toSet()
+    }
 
     private fun words(text: String) = text.split(' ')
 
