@@ -22,7 +22,10 @@ class WordFormsTest {
         assertEquals(FormOf("child",FormKind.PLURAL),formOf("Số nhiều của child"))
         assertEquals(FormOf("accused",FormKind.PLURAL),formOf("(không tiêu chuẩn) Số nhiều của accused"))
         assertEquals(FormOf("good",FormKind.COMPARE),formOf("So sánh hơn của good"))
-        assertEquals(FormOf("laughing juice",FormKind.VARIANT),formOf("Đồng nghĩa của laughing juice (“đồ uống có cồn”)"))
+        assertEquals(FormOf("colour",FormKind.VARIANT),formOf("Dạng viết khác của colour (“màu sắc”)"))
+        // A synonym names one sense of its target, not every meaning, so it stays a meaning itself.
+        assertNull(formOf("Đồng nghĩa của laughing juice (“đồ uống có cồn”)"))
+        assertNull(formOf("Đồng nghĩa của tabby."))
         assertEquals(FormOf("abhor",FormKind.SEE),formOf("Xem abhor"))
         assertEquals(FormOf("as soon as possible",FormKind.VARIANT),formOf("Dạng viết tắt của as soon as possible (“càng sớm càng tốt”)"))
         // A nested label inside the gloss still ends the pointer.

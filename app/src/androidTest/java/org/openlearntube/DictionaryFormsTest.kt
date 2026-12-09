@@ -57,6 +57,9 @@ import org.junit.runner.RunWith
         // "She was born here": the birth meaning of "bear" alone.
         val born=dictionary.lookup("born")
         assertTrue(born.isNotEmpty() && born.all { it.base=="bear" && it.gloss.startsWith("Sinh") })
+        // "tabby cat" is the cat, not the moth, the cloth or the gossip that "tabby" also means.
+        val tabbyCat=dictionary.lookup("tabby cat")
+        assertTrue(tabbyCat.isNotEmpty() && tabbyCat.none { it.base=="tabby" })
         // "acidness" points with "Xem acid" from a noun line, and keeps the sour adjective of "acid".
         assertTrue(dictionary.lookup("acidness").any { it.base=="acid" && it.pos=="adj" })
         // "organised" -> "organise" ("Xem organize") -> "organize", which holds the meanings.

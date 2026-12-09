@@ -36,7 +36,9 @@ private val pointerKinds:Map<String,FormKind> = buildMap {
         "động từ quá khứ","quá khứ","quá khứ phân từ","phân từ quá khứ","quá khứ và quá khứ phân từ",
         "thì quá khứ và động tính từ quá khứ","động từ quá khứ và quá khứ hoàn thành")) put(p,FormKind.PAST)
     for(p in listOf("so sánh hơn","so sánh nhất")) put(p,FormKind.COMPARE)
-    for(p in listOf("dạng viết khác","cách viết khác","dạng thay thế","dạng chính tả tiêu chuẩn mỹ","đồng nghĩa","dạng viết tắt",
+    // "Đồng nghĩa của tabby." under "tabby cat" means the cat alone, not the moth, the cloth or the
+    // gossip, so a synonym line stays a meaning of its own rather than borrowing all of "tabby".
+    for(p in listOf("dạng viết khác","cách viết khác","dạng thay thế","dạng chính tả tiêu chuẩn mỹ","dạng viết tắt",
         "viết tắt","dạng cổ","dạng lỗi thời","lỗi thời","dạng không còn dùng","dạng chính tả lỗi thời","từ sai chính tả",
         "cách viết cổ xưa","dạng hiếm","dạng nhấn mạnh","dạng viết phân biệt chữ hoa – chữ thường")) put(p,FormKind.VARIANT)
 }
@@ -50,7 +52,7 @@ internal fun formOf(gloss:String):FormOf? {
     seeShape.matchEntire(text)?.let { return FormOf(it.groupValues[1],FormKind.SEE) }
     val m=pointerShape.matchEntire(text) ?: return null
     val kind=pointerKinds[m.groupValues[1].lowercase(Locale.ROOT)] ?: return null
-    // "Đồng nghĩa của laughing juice (“đồ uống có cồn”)" names the headword before its gloss.
+    // "Dạng viết khác của colour (“màu sắc”)" names the headword before its gloss.
     val target=m.groupValues[2]
     val open=target.indexOf(" (")
     // "Viết tắt của Frequently (“thường xuyên”) + Asked ..." spells out a whole phrase one word at
