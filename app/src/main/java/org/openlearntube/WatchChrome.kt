@@ -62,8 +62,8 @@ internal val WATCH_BAR_HEIGHT=56.dp
             if(v!=null && pl!=null) {
                 StudySwitch(m.learning) {
                     m.toggleLearning()
-                    // The quiz owns its cue end independently of the study display mode.
-                    if(service?.quizSample==null) service?.continuous()
+                    // A card's sentence owns its cue end independently of the study display mode.
+                    if(service?.cardSample==null) service?.continuous()
                 }
                 BookmarkAction(m,v)
                 // While studying, the transcript fills the page; the pack offer moves here so it
