@@ -28,6 +28,7 @@ class TalkBackFlowUiTest {
     private val sentence="They have really long trunks."
     private val line=Line(3000,6000,sentence)
     private val owned=mutableListOf<Long>()
+    private val SAVED="Đã lưu vào sổ từ."
 
     @After fun clean() {
         ScreenReader.touchExplorationOverride=null
@@ -115,12 +116,18 @@ class TalkBackFlowUiTest {
             // Each save is spoken, including a second identical banner.
             for(word in listOf("long","trunks")) {
                 from=probe.announcements.size
+                val sentFrom=probe.sentByApp.size
                 click(word)
                 ui.waitUntil(20_000) { lookupSettled() }
                 click("Lưu từ và câu")
                 ui.waitUntil(10_000) { runBlocking { dao.cards().first().size }==owned.size+1 }
                 owned+=runBlocking { dao.cards().first().first().id }
-                awaitAnnouncement(probe,"Đã lưu vào sổ từ.",from,"Missing save for $word in ${probe.announcements}")
+                // The app side is exact: the banner text goes to the platform once per save.
+                try { ui.waitUntil(10_000) { probe.sentByApp(SAVED,sentFrom) } }
+                catch(e:ComposeTimeoutException) {
+                    throw AssertionError("App did not announce the save for $word; sent ${probe.sentByApp}",e)
+                }
+                awaitAnnouncement(probe,SAVED,from,"Platform did not deliver the save for $word; heard ${probe.announcements}")
             }
         }
     }
