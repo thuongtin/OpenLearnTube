@@ -7,7 +7,14 @@ import java.util.Locale
  * One meaning as the bundled lexicon stores it, before it is related to the looked-up spelling.
  * [entry] numbers the lexicon entry it came from, so homographs such as the two verbs "lie" stay apart.
  */
-internal data class Sense(val pos:String,val gloss:String,val ipa:String,val source:String,val note:String,val tags:List<String>,val entry:Int=0)
+internal data class Sense(val pos:String,val gloss:String,val ipa:String,val source:String,val note:String,val tags:List<String>,val entry:Int=0,
+    val usage:Set<Complement> = emptySet())
+
+// Some lexicon lines open with the separator of a meaning merged away: "; (tôn giáo) (+ to) Chỉ định...".
+private val strayLead=Regex("^[\\s;,:]+")
+
+/** [gloss] without separator marks left at its start. */
+internal fun tidyGloss(gloss:String)=gloss.replace(strayLead,"")
 
 internal fun parseSenses(raw:String):List<Sense> {
     val arr=JSONArray(raw)
@@ -21,8 +28,10 @@ internal fun parseSenses(raw:String):List<Sense> {
                 val s=senses.getJSONObject(j)
                 val tags=s.optJSONArray("tags")?.let { t -> List(t.length()) { t.getString(it) } }.orEmpty()
                 val g=s.getJSONArray("glosses")
+                val examples=s.optJSONArray("examples")?.let { x -> List(x.length()) { x.optJSONObject(it)?.optString("text").orEmpty() } }.orEmpty()
+                val usage=usageOf(e.optString("word"),examples)
                 for(k in 0 until g.length())
-                    add(Sense(e.optString("pos"),g.getString(k),ipa,e.optString("sourceUrl"),e.optString("editorialNote"),tags,i))
+                    add(Sense(e.optString("pos"),tidyGloss(g.getString(k)),ipa,e.optString("sourceUrl"),e.optString("editorialNote"),tags,i,usage))
             }
         }
     }
@@ -45,7 +54,7 @@ internal fun marginal(gloss:String,tags:List<String>):Boolean {
 }
 
 private fun Sense.entry(base:String?=null,relation:String?=null)=
-    Entry(gloss,ipa,source,note,pos,base,relation,marginal(gloss,tags))
+    Entry(gloss,ipa,source,note,pos,base,relation,marginal(gloss,tags),usage=usage)
 
 /**
  * The meanings for [word]. A form such as "rules" brings the meanings and pronunciation of its
@@ -193,11 +202,16 @@ internal fun sentenceAround(text:String,spans:List<IntRange>,index:Int):Pair<Lis
     return spans.subList(from,to+1).map { text.substring(it) } to index-from
 }
 
-/** Meanings in reading order: the expected part of speech first, marginal senses last, else as stored. */
-internal fun rankSenses(entries:List<Entry>,expected:List<String>?):List<Entry> {
+/**
+ * Meanings in reading order: the expected part of speech first, marginal senses last, else as
+ * stored. Within one part of speech, a verb meaning whose examples never take the [next]
+ * complement the sentence shows follows those that may.
+ */
+internal fun rankSenses(entries:List<Entry>,expected:List<String>?,next:Complement?=null):List<Entry> {
     // Resolved pointers are bookkeeping, not meanings to choose.
     fun fit(e:Entry)=expected?.indexOf(e.pos)?.takeIf { it>=0 } ?: expected?.size ?: 0
-    return entries.filterNot { it.pointer }.withIndex().sortedWith(compareBy({ it.value.marginal },{ fit(it.value) },{ it.index })).map { it.value }
+    return entries.filterNot { it.pointer }.withIndex()
+        .sortedWith(compareBy({ it.value.marginal },{ fit(it.value) },{ it.value.unfitFor(next) },{ it.index })).map { it.value }
 }
 
 /**

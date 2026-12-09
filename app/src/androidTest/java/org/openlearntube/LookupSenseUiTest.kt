@@ -28,7 +28,10 @@ class LookupSenseUiTest {
     private fun await(matcher: SemanticsMatcher) =
         ui.waitUntil(20_000) { ui.onAllNodes(matcher).fetchSemanticsNodes().size == 1 }
 
-    private fun openActLookup(sentence: String) {
+    private fun openActLookup(sentence: String) = openLookup(sentence, "act")
+
+    /** Opens the lookup for [word] in [sentence], shown as the sample lesson's line at 0:03. */
+    private fun openLookup(sentence: String, word: String) {
         click("Học thử bài mẫu cục bộ")
         await(button("Bật chế độ Học"))
         click("Bật chế độ Học")
@@ -41,9 +44,15 @@ class LookupSenseUiTest {
                 en = Track("en", false, listOf(Line(3000, 6000, sentence))), vi = null
             )
         }
-        await(button("act"))
-        click("act")
+        await(button(word))
+        click(word)
         await(hasTestTag("lookup-primary-meaning"))
+    }
+
+    @Test fun aDirectObjectChoosesTheMeaningThatTakesOne() {
+        // "provide for", "provide against" comes first in the lexicon, but a system is provided.
+        openLookup("Grammar provides a system of rules.", "provides")
+        ui.onNode(hasTestTag("lookup-primary-meaning")).assert(hasText("Cung cấp, chu cấp; lo cái ăn, cái mặc cho."))
     }
 
     private val firstMeaning = "Hành động, việc làm, cử chỉ, hành vi."

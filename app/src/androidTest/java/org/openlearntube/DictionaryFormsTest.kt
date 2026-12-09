@@ -37,6 +37,24 @@ import org.junit.runner.RunWith
         assertTrue(communicate.takeLast(2).all { "thánh thể" in it.gloss })
     }
 
+    @Test fun aDirectObjectChoosesTheMeaningThatTakesOne() {
+        val clip="Grammar provides a system of rules".split(' ')
+        val provides=rankSenses(dictionary.lookup(clip[1]),expectedPos(clip,1),complementAt(clip,1))
+        assertEquals("Cung cấp, chu cấp; lo cái ăn, cái mặc cho.",provides.first().gloss)
+        // Without an object, as in "provide for", the lexicon's own order stays.
+        val providesFor="They provide for their family".split(' ')
+        assertEquals("Chuẩn bị đầy đủ, dự phòng.",
+            rankSenses(dictionary.lookup(providesFor[1]),expectedPos(providesFor,1),complementAt(providesFor,1)).first().gloss)
+    }
+
+    @Test fun meaningsStartWithoutAStraySeparator() {
+        // Lines such as "; (tôn giáo) (+ to) Chỉ định..." under provide lost the meaning before them.
+        val provide=rankSenses(dictionary.lookup("provide"),null)
+        assertTrue(provide.any { it.gloss.startsWith("(tôn giáo) (+ to) Chỉ định") })
+        for(word in listOf("provide","absorbent","acceptor","affright","allowance","amphoteric"))
+            assertTrue(word,dictionary.lookup(word).none { it.gloss.first() in " ;,:" })
+    }
+
     @Test fun homographsAliasesAndSentenceIpaStayWithTheirOwnWord() {
         // "lain" is only the reclining "lie"; "Nói dối" belongs to the verb whose participle is "lied".
         val lain=rankSenses(dictionary.lookup("lain"),null)
