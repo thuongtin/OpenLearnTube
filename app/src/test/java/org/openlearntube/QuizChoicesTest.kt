@@ -75,6 +75,10 @@ class QuizChoicesTest {
         "apt." to listOf("Dạng viết tắt của apartment"),
         "apt" to listOf("Có khuynh hướng hay, dễ.", "Có khả năng, có thể.", "Thích hợp, đúng."),
         "apartment" to listOf("Căn phòng, buồng.", "Căn hộ: dãy buồng ở một tầng (cho một gia đình)."),
+        "center" to listOf("(như) centre."),
+        "centre" to listOf("Điểm giữa, tâm; trung tâm; trung khu; trung ương.", "Nhân vật trung tâm.", "Trung phong (bóng đá).", "Phái giữa."),
+        "cafe" to listOf("Xem café"),
+        "café" to listOf("Tiệm cà phê.", "Quán ăn.", "Tiệm rượu.", "Hộp đêm.", "Cà phê."),
         "add" to listOf("(+ up, together) cộng.", "Thêm vào, làm tăng thêm.", "Nói thêm.", "Kế vào, tính vào, gộp vào."),
         "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
@@ -206,6 +210,20 @@ class QuizChoicesTest {
         val apts = card("apts.", "Số nhiều của apt."); val flat = card("flat", "Căn hộ.")
         assertTrue(choices(apts, listOf(apts, flat, mountain)).isEmpty())
         assertEquals(setOf(apts.gloss, hundred.gloss, mountain.gloss), choices(apts, listOf(apts, flat, hundred, mountain)).toSet())
+        // A dictionary alias points at its word too, from either side of the question.
+        assertEquals(listOf(listOf("centre.", "centre")), QuizChoices.references("(như) centre."))
+        assertEquals(listOf(listOf("café")), QuizChoices.references("Xem café"))
+        val center = card("center", "(như) centre."); val centre = card("centre", "Trung tâm.")
+        val cafe = card("cafe", "Xem café"); val shop = card("café", "Tiệm cà phê.")
+        val water = card("water", "Nước.")
+        assertTrue(choices(center, listOf(center, centre, water)).isEmpty())
+        assertEquals(setOf(center.gloss, water.gloss, mountain.gloss), choices(center, listOf(center, centre, water, mountain)).toSet())
+        assertEquals(setOf(centre.gloss, water.gloss, mountain.gloss), choices(centre, listOf(centre, center, water, mountain)).toSet())
+        assertTrue(choices(cafe, listOf(cafe, shop, mountain)).isEmpty())
+        assertEquals(setOf(shop.gloss, water.gloss, mountain.gloss), choices(shop, listOf(shop, cafe, water, mountain)).toSet())
+        // A lead word before a real translation keeps it: "Xem được" still means "xem được", and nothing is read for it.
+        assertTrue("xem được" in QuizChoices.fragments("Xem được, vừa vừa"))
+        assertFalse(QuizChoices.pointsOnly("Xem được, vừa vừa"))
         // Notes pointing at each other end after a bounded number of reads.
         val loop = mapOf("x" to listOf("Số nhiều của y"), "y" to listOf("Số nhiều của x"))
         val ring = card("x", "Số nhiều của y")

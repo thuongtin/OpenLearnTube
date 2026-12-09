@@ -26,6 +26,8 @@ internal object QuizChoices {
     private val nonWord = Regex("""[^\p{L}\p{N}]+""")
     /** Where a referenced headword ends; unlike [separators], "/" and "." may sit inside it, as in "C/N" or "e.g.". */
     private val headwordEnd = Regex("""[,;:()\[\]!?…&"“”«»]|\s(?:hoặc|hay|or)\s""")
+    /** "Xem café", "Như beautician.", "(như) centre.": 6,000 bundled glosses only send the reader to another entry. */
+    private val alias = Regex("""^[^\p{L}\p{N}(]*(?:\(\s*(?:như|xem)\s*\)|xem|giống như|cũng như|như)\s+""")
     private val otherSpelling = Regex("""^[^\p{L}\p{N}]*cách viết khác\s*:""")
 
     /**
@@ -87,10 +89,14 @@ internal object QuizChoices {
      * Spellings of the word a reference note points at, in tiers, or none when the gloss is no such note. The first
      * tier is the whole headword with internal "/" and "." kept, with and without a final period, since "của jam."
      * may mean jam or jam. (James); [choices] reads every spelling in it. Only when the dictionary knows none of them
-     * is the headword cut at its first punctuation, so "Số nhiều của C/N" reads c/n and never c.
+     * is the headword cut at its first punctuation, so "Số nhiều của C/N" reads c/n and never c. A dictionary alias
+     * such as "(như) centre." or "Xem café" points at its word the same way.
      */
     fun references(gloss: String): List<List<String>> {
-        val tail = afterReferenceNote(clean(gloss)) ?: return emptyList()
+        val text = clean(gloss)
+        // An alias lead may also open a real translation ("Xem được", "Như cha"), so its text still counts as meaning
+        // in [fragments]; [choices] only adds the senses of a word the dictionary knows, which can only veto more.
+        val tail = afterReferenceNote(text) ?: alias.find(text)?.let { text.substring(it.range.last + 1) } ?: return emptyList()
         fun named(name: String) = name.any { it.isLetterOrDigit() }
         val whole = collapseStudyWhitespace(tail.split(headwordEnd).first())
         val spelled = listOf(whole, whole.trimEnd('.', '…', ' ')).map(::collapseStudyWhitespace).filter(::named).distinct()
