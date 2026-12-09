@@ -3,10 +3,13 @@ package org.openlearntube
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -60,9 +63,26 @@ class HomeSearchStatesUiTest {
         ui.waitUntil(10_000) { present("Thiết bị không có kết nối mạng.") }
         ui.onAllNodes(hasText("Thử lại") and hasClickAction()).assertCountEquals(1)
         ui.onAllNodes(hasText("Đóng") and hasClickAction()).assertCountEquals(1)
+        // Submitting closed the keyboard. Twice on the CI API 35 guest a touch here did not open the library
+        // while the keyboard was still in the logs; until it is gone, the navigation bar is away and the page
+        // can still move. Wait for the frame the learner sees.
+        ui.waitUntil(10_000) { !keyboardShown() }
         button("Mở Thư viện").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
-            .assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
-        ui.waitUntil(5_000) { ui.runOnIdle { desk.page=="library" } }
+            .assertHeightIsAtLeast(48.dp).performScrollTo()
+            // The click action itself, as TalkBack and Switch Access send it, so a late inset frame
+            // cannot move the button between touch down and up.
+            .performSemanticsAction(SemanticsActions.OnClick)
+        try { ui.waitUntil(5_000) { ui.runOnIdle { desk.page=="library" } } }
+        catch(e:ComposeTimeoutException) {
+            throw AssertionError("Library not opened: page=${ui.runOnIdle { desk.page }}, keyboard=${keyboardShown()}",e)
+        }
+    }
+
+    // The frame's own test (MainActivity): the keyboard counts while it rises above the navigation inset.
+    // isVisible(ime) can read true with the keyboard closed below API 30.
+    private fun keyboardShown()=ui.runOnIdle {
+        val insets=ViewCompat.getRootWindowInsets(ui.activity.window.decorView) ?: return@runOnIdle false
+        insets.getInsets(WindowInsetsCompat.Type.ime()).bottom>insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
     }
 
     @Test fun sourceTimeoutWithNetworkIsNotShownAsOffline() {

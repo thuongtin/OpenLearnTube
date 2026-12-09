@@ -19,6 +19,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST") }
+    // The app pins its own language (AppLanguage.kt), so a bundle must keep every language with it.
+    bundle { language { enableSplit = false } }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {

@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteException
 import androidx.annotation.OptIn
@@ -13,6 +14,7 @@ import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import kotlinx.coroutines.*
@@ -50,8 +52,14 @@ class Playback:MediaSessionService() {
     internal val quizSample get()=cuePlayback?.takeIf { it.mode==CueMode.QUIZ }?.line
     private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
+    // Strings the service and its session look up follow the app language, like the in-app player.
+    override fun attachBaseContext(base:Context)=super.attachBaseContext(base.withAppLanguage())
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Media3 builds its default notification provider from the application context, which keeps the
+        // device language, so the notification's Play and Pause actions need a provider of their own.
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(applicationContext.withAppLanguage()).build())
         engine=ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true).build()
         engine.setWakeMode(C.WAKE_MODE_LOCAL)
         engine.addListener(object:Player.Listener {

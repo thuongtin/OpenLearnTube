@@ -208,7 +208,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         val player=@Composable { playerWidth:Dp ->
             // Reserve space for learning controls in landscape and short split-screen windows.
             val playerHeight=minOf(220.dp,playerWidth * (9f/16f),height * .45f)
-            AndroidView(factory={c-> PlayerView(c).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
+            AndroidView(factory={c-> PlayerView(c.inAppLanguage()).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
             // Keep buffering feedback next to the player even deep in the transcript.
             if(problem==null && waitingMediaId==v.id) {
                 Text("Đang đệm video…",Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)
