@@ -123,7 +123,7 @@ class PlayerStudyRefreshUiTest {
                     window.click(if (repeat) "Lặp câu" else "Nghe một lần", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     val player = onMain { requireNotNull(Playback.running.value) }
                     assertEquals(cue, onMain { player.segment })
-                    assertNull(onMain { player.quizSample })
+                    assertNull(onMain { player.cardSample })
                     val engine = onMain { player.engine }
                     val returned = AtomicInteger()
                     val listener = object : Player.Listener {
@@ -148,7 +148,7 @@ class PlayerStudyRefreshUiTest {
                             }
                         }
                         assertEquals("Fresh media must retain the active learning cue", cue, onMain { player.segment })
-                        assertNull(onMain { player.quizSample })
+                        assertNull(onMain { player.cardSample })
                         if (repeat) {
                             await("two loop seeks", 14_000) { returned.get() >= 2 }
                             assertTrue(onMain { engine.playWhenReady && player.segment == cue })
