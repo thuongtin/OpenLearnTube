@@ -86,9 +86,10 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
         val unlike=group.mapNotNull { it.unlike }
         val foreign=all.filter { s -> unlike.any { it.containsMatchIn(s.gloss) } }.mapTo(HashSet()) { it.entry }
         // A spelling or abbreviation stands for the headword in its own part of speech: the adjective
-        // "2nd" is the ordinal "second", not the unit of time or the verb. A pointer whose part of
-        // speech the headword lacks still borrows every meaning rather than none.
-        val pointerPos=pointers.filter { (f,_) -> f.kind.pos==null && f.base.lowercase(Locale.ROOT)==base }.mapTo(HashSet()) { it.second.pos }
+        // "2nd" is the ordinal "second", not the unit of time or the verb. A "Xem X" line is not: the
+        // noun "acidness" is about the adjective "acid", so it keeps every meaning. So does a variant
+        // whose part of speech the headword lacks, rather than borrowing none.
+        val pointerPos=pointers.filter { (f,_) -> f.kind==FormKind.VARIANT && f.base.lowercase(Locale.ROOT)==base }.mapTo(HashSet()) { it.second.pos }
             .takeIf { pos -> all.any { it.pos in pos } }.orEmpty()
         val senses=all.filter { s ->
             s.entry !in foreign && formOf(s.gloss)==null && kinds.any { it.allows(s.pos,pointerPos) } && (!guessed || s.pos !in ownPos)

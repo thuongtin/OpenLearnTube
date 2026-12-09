@@ -54,6 +54,8 @@ import org.junit.runner.RunWith
         val rang=rankSenses(dictionary.lookup("rang"),null)
         assertTrue(rang.first().gloss.startsWith("Rung"))
         assertTrue(rang.none { "nhẫn" in it.gloss || "khoanh" in it.gloss || "Lượn" in it.gloss })
+        // "acidness" points with "Xem acid" from a noun line, and keeps the sour adjective of "acid".
+        assertTrue(dictionary.lookup("acidness").any { it.base=="acid" && it.pos=="adj" })
         // "organised" -> "organise" ("Xem organize") -> "organize", which holds the meanings.
         val organised=rankSenses(dictionary.lookup("organised"),null)
         assertTrue(organised.first().gloss.startsWith("Tổ chức"))

@@ -64,13 +64,16 @@ class SenseRankingTest {
         "wait" to listOf(s("noun","Sự chờ đợi.","/weɪt/"),s("verb","Chờ, đợi.","/weɪt/",entry=1)),
         // An abbreviation filed under one part of speech, for a headword that has several.
         "2nd" to listOf(s("adj","Dạng viết tắt của second.")),
-        "second" to listOf(s("adj","Thứ hai, thứ nhì.",entry=0),s("noun","Giây (1 thoành 0 phút).",entry=1),
+        "second" to listOf(s("adj","Thứ hai, thứ nhì.",entry=0),s("noun","Giây (1/60 phút).",entry=1),
             s("verb","Tán thành (một đề nghị).",entry=2)),
         // The bundled "ring" verbs: putting on a ring, circling upwards, and sounding, whose past is "rang".
         "ring" to listOf(s("noun","Cái nhẫn.",entry=0),s("verb","Đeo nhẫn cho (ai), đeo vòng cho (ai).",entry=1),
             s("verb","Đánh đai (thùng).",entry=1),s("verb","Lượn vòng bay lên (chim ưng... ).",entry=2),
             s("noun","Tiếng chuông điện thoại; sự gọi dây nói.",entry=3),s("verb","Rung, reo, kêu keng keng (chuông).",entry=4),
             s("verb","Rung chuông báo hiệu.",entry=5)),
+        // A cross-reference filed as a noun, to a headword whose relevant meaning is an adjective.
+        "acidness" to listOf(s("noun","Xem acid")),
+        "acid" to listOf(s("noun","Axit.",entry=0),s("adj","Chua.",entry=1)),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
@@ -234,6 +237,11 @@ class SenseRankingTest {
         // A pointer whose part of speech the headword lacks still borrows every meaning.
         assertEquals(listOf("Sớm nhất có thể, càng sớm càng tốt."),offered("asap").map { it.gloss })
         assertEquals(listOf("Màu sắc."),offered("colour").map { it.gloss })
+    }
+
+    @Test fun aCrossReferenceKeepsEveryPartOfSpeech() {
+        // "Xem acid" under the noun "acidness" is not a spelling of the noun "acid": the sour taste counts.
+        assertEquals(listOf("Axit.","Chua."),offered("acidness").map { it.gloss })
     }
 
     @Test fun rangAndRungAreTheSoundingRing() {
