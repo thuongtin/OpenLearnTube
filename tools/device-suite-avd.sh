@@ -60,6 +60,18 @@ if [[ "$aosp" == 1 ]]; then
     stage test_install 120s install --no-streaming --user 0 "$3" 2>&1 | tee "$out/test-install.log"
     stage instrumentation 480s shell am instrument -w "$runner" | tr -d '\r' | tee "$out/junit.txt"
 else
+    # The Google APIs API 24 image ships Google Messages, which can crash (RejectedExecutionException)
+    # or stop responding (StickerSyncService timeout) about ten seconds after boot. Its system dialog
+    # then owns input and fails unrelated UI tests (windows=[active:1:android]). The app under test
+    # never uses Messages, so stop it before the suite and keep any other crash dialog off screen.
+    # Each step is best effort and recorded; the suite itself still decides pass or fail.
+    quiet() { { echo "\$ $*"; a shell "$@" 2>&1 | tr -d '\r' || echo "rc=$?"; } >> "$out/guest-quiet.txt"; }
+    guest_packages=$(a shell pm list packages --user 0 | tr -d '\r' || true)
+    if grep -qx 'package:com.google.android.apps.messaging' <<<"$guest_packages"; then
+        quiet pm disable-user --user 0 com.google.android.apps.messaging
+    fi
+    quiet settings put global hide_error_dialogs 1
+    quiet am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
     a install --user 0 "$2"
     a install --user 0 "$3"
     a shell am instrument -w "$runner" | tr -d '\r' | tee "$out/junit.txt"

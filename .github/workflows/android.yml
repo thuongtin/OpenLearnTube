@@ -25,6 +25,8 @@ jobs:
   device:
     needs: build
     runs-on: ubuntu-latest
+    # A healthy run takes about 5 minutes; a guest that stops responding must fail, not hold 6 hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

@@ -24,7 +24,8 @@ internal object LocalRestore {
         Table("OfflinePack", "source,kind,directory,title", "ssss", "source,kind")
     )
     data class Receipt(val counts: List<Int>, val digest: String) {
-        fun display() = tables.zip(counts).joinToString(" · ") { (t,n) -> "${t.name}: $n" } + "\nSHA-256: $digest"
+        fun display() = tables.zip(counts).joinToString(" · ") { (t,n) -> "${t.name}: $n" } + "\nSHA-256: $digest" +
+            (if (counts.last() > 0) "\nGói offline chỉ nằm trên máy này, không thuộc tài liệu khôi phục nên không tính vào SHA-256." else "")
     }
     class Occupied : IllegalStateException()
     private fun hash(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
@@ -35,11 +36,15 @@ internal object LocalRestore {
     }
     // Canonical order/encoding is shared with the local converter. Compare against rows read back
     // from SQLite, not just the bytes accepted by the parser. The digest is not a signature.
-    private fun receipt(db: SupportSQLiteDatabase): Receipt {
-        val ns=counts(db); require(ns.sum() <= MAX_ROWS && ns.last()==0)
+    // Offline packs are device-local media state that an OLT v1 document never carries, so the
+    // digest always encodes them as zero rows. Import stays strict; inspecting a library that
+    // has downloaded packs reports their count beside a digest that still matches the document.
+    private fun receipt(db: SupportSQLiteDatabase, allowPacks: Boolean = false): Receipt {
+        val ns=counts(db); require(ns.dropLast(1).sum() <= MAX_ROWS && (allowPacks || ns.last()==0))
         val bytes=ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             for ((k,t) in tables.withIndex()) {
+                if (t.name=="OfflinePack") { out.writeInt(0); continue }
                 out.writeInt(ns[k])
                 db.query("SELECT ${t.columns} FROM ${t.name} ORDER BY ${t.order}").use { c ->
                     while(c.moveToNext()) for ((i,type) in t.types.withIndex()) {
@@ -55,7 +60,7 @@ internal object LocalRestore {
         }
         return Receipt(ns,hex(hash(bytes.toByteArray())))
     }
-    fun inspect(room: StudyDb): Receipt = room.runInTransaction(Callable { receipt(room.openHelper.writableDatabase) })
+    fun inspect(room: StudyDb): Receipt = room.runInTransaction(Callable { receipt(room.openHelper.writableDatabase, allowPacks = true) })
     private fun readBounded(input:InputStream):ByteArray {
         val out=ByteArrayOutputStream(); val buf=ByteArray(8192)
         while(true){val n=input.read(buf); if(n<0)break;require(n>0 && out.size()+n<=LIMIT+38);out.write(buf,0,n)}
