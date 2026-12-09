@@ -324,6 +324,8 @@ internal class StudyActions(
     val next:Line?,
     val looping:Boolean,
     val continuous:Boolean,
+    /** Where leaving continuous play pauses: the sentence playing or the next one, never one already over. */
+    val stopAt:Line?,
     val speed:Float,
     val listen:()->Unit,
     val loop:(Boolean)->Unit,
@@ -332,7 +334,7 @@ internal class StudyActions(
     val setSpeed:(Float)->Unit,
 ) {
     /** Continuous play can only stop at the end of a sentence, so some sentence must remain. */
-    val canStopContinuous get()=cue!=null || next!=null
+    val canStopContinuous get()=stopAt!=null
 }
 
 internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×")

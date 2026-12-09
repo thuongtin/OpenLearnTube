@@ -83,14 +83,14 @@ private fun Player.bufferingMediaId():String? =
             playerError==null
     }
 
-internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line?>)
+internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line?>,val shown:Line?)
 
 // Read the service-owned player on the Android main looper, not the composition's effect dispatcher.
 // One position feeds both values, so every player read in the sampling loop stays on that looper.
 internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample =
     withContext(Dispatchers.Main.immediate) {
         val time=currentPosition
-        TranscriptSample(Transcript.active(lines,time),Transcript.around(lines,time))
+        TranscriptSample(Transcript.active(lines,time),Transcript.around(lines,time),Transcript.shown(lines,time))
     }
 
 @Composable fun Watch(m:Desk) {
@@ -129,12 +129,15 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     var current by remember(pl,trackedLines) { mutableStateOf(Transcript.active(trackedLines,pl.currentPosition)) }
     // Neighbours of the playhead when no sentence covers it. Equal pairs do not recompose.
     var around by remember(pl,trackedLines) { mutableStateOf(Transcript.around(trackedLines,pl.currentPosition)) }
+    // The card keeps the closing sentence once the playhead passes it; the transcript only marks what is playing.
+    var shown by remember(pl,trackedLines) { mutableStateOf(Transcript.shown(trackedLines,pl.currentPosition)) }
     LaunchedEffect(pl,trackedLines) {
         if(trackedLines.isEmpty())return@LaunchedEffect
         while(true) {
             val sample=pl.sampleTranscript(trackedLines)
             current=sample.active
             around=sample.around
+            shown=sample.shown
             delay(100)
         }
     }
@@ -167,19 +170,23 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     }
     val studying=m.learning && v.pendingCaptions.isEmpty() && lines.isNotEmpty()
     val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
-    val cue=service?.studied ?: current
+    val cue=service?.studied ?: shown
     val index=cue?.let(lines::indexOf) ?: -1
     // Between captions or after the last one, step relative to the playhead instead of the first line.
     val previous=if(index>=0) lines.getOrNull(index-1) else around.first
     val next=if(index>=0) lines.getOrNull(index+1) else around.second
     val looping=service?.cuePlayback?.mode==CueMode.LOOP
     val continuous=service?.cuePlayback==null && service?.studied==null
+    // Continuous play stops at the end of the sentence playing or, in a gap, the next one. The closing
+    // sentence kept on the card past its end is for lookup only: stopping there would pause the outro.
+    val stopAt=service?.studied ?: current ?: around.second
     val actions=StudyActions(
         cue=cue,
         previous=previous,
         next=next,
         looping=looping,
         continuous=continuous,
+        stopAt=stopAt,
         speed=speed,
         listen={ cue?.let { service?.listen(it,false) } },
         loop={ on -> cue?.let { if(on) service?.listen(it,true) else service?.stopLoop() } },
@@ -191,9 +198,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                 else -> service?.listen(target,false)
             }
         },
-        // In a gap, leaving continuous play stops after the next sentence; PlaybackModes disables
-        // the switch when no sentence is left to finish.
-        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else (cue ?: next)?.let { service?.stopAfter(it) } },
+        // PlaybackModes disables the switch when no sentence is left to finish.
+        setContinuous={ on -> if(on) { service?.continuous();pl.play() } else stopAt?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
     )
     LessonWithLookup(m,s,closeLookup) { width,height ->
