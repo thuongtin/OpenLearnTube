@@ -188,7 +188,8 @@ class Desk internal constructor(
         if(missing.isEmpty())return
         viewModelScope.launch {
             for(word in missing) {
-                val ipa=try { lookupSource(dictionary,word).firstOrNull { it.ipa.isNotBlank() }?.ipa }
+                // The spelling's own pronunciation ("streets") before its headword's ("street").
+                val ipa=try { lookupSource(dictionary,word).filter { it.ipa.isNotBlank() }.let { e -> e.firstOrNull { it.base==null } ?: e.firstOrNull() }?.ipa }
                     catch(e:CancellationException) { ipaRequested.remove(word); throw e }
                     catch(_:Exception) { null }
                 ipa?.trim()?.trim('/','[',']')?.takeIf { it.isNotBlank() }?.let { wordIpa[word]=it }
@@ -507,13 +508,16 @@ class Desk internal constructor(
         selection=s.copy(first=first,last=last); lookup()
     }
     private fun lookup() {
-        val term=selection?.term ?:return
+        val s=selection ?:return
+        val term=s.term
+        // One word reads its neighbours for a likely part of speech; a phrase keeps stored order.
+        val expected=if(s.first==s.last) expectedPos(s.spans.map { it.value },s.first) else null
         val generation=++lookupGeneration
         lookupJob?.cancel()
         gloss=""; glossEdited=false; selectedEntry=null; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
-                val found=lookupSource(dictionary,term)
+                val found=rankSenses(lookupSource(dictionary,term),expected)
                 if(generation==lookupGeneration) {
                     entries=found
                     if(!glossEdited) {

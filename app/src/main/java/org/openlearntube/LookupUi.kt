@@ -107,12 +107,14 @@ import kotlin.coroutines.EmptyCoroutineContext
     }
 }
 
-@Composable private fun MeaningChoice(gloss:String,chosen:Boolean,onClick:()->Unit,modifier:Modifier=Modifier) {
+@Composable private fun MeaningChoice(entry:Entry,chosen:Boolean,onClick:()->Unit,modifier:Modifier=Modifier) {
+    val gloss=entry.gloss
+    val label=meaningLabel(entry)
     val scheme=MaterialTheme.colorScheme
     val shape=MaterialTheme.shapes.medium
     Row(
         modifier.fillMaxWidth().semantics { selected=chosen }
-            .buttonSemantics(gloss,true,remember { ButtonFocus() },onClick=onClick)
+            .buttonSemantics(gloss,true,remember { ButtonFocus() },detail=label,onClick=onClick)
             .heightIn(min=Dimens.touch)
             .clip(shape)
             .background(if(chosen) scheme.primaryContainer else scheme.surfaceContainerLowest)
@@ -124,7 +126,10 @@ import kotlin.coroutines.EmptyCoroutineContext
     ) {
         Icon(if(chosen) AppIcons.RadioButtonChecked else AppIcons.RadioButtonUnchecked,null,Modifier.size(20.dp),
             tint=if(chosen) scheme.primary else scheme.onSurfaceVariant)
-        Text(gloss,style=MaterialTheme.typography.bodyLarge,color=if(chosen) scheme.onPrimaryContainer else scheme.onSurface)
+        Column(Modifier.weight(1f)) {
+            Text(gloss,style=MaterialTheme.typography.bodyLarge,color=if(chosen) scheme.onPrimaryContainer else scheme.onSurface)
+            label?.let { Text(it,style=MaterialTheme.typography.labelMedium,color=if(chosen) scheme.onPrimaryContainer else scheme.onSurfaceVariant) }
+        }
     }
 }
 
@@ -174,6 +179,8 @@ import kotlin.coroutines.EmptyCoroutineContext
         Text(s.term,style=StudyType.term,modifier=Modifier.semantics { heading() }.focusable())
         val active=m.selectedEntry
         active?.ipa?.takeIf(String::isNotBlank)?.let { Text(it,style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+        // A form borrows its headword's meaning and pronunciation; say whose they are.
+        active?.relation?.let { Text(it,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant) }
         val selected=voice
         val label=when { !checked->"Đang kiểm tra giọng EN cục bộ…"; selected==null->"Thiếu giọng EN cục bộ"; else->"Đọc bằng giọng EN" }
         StudyButton(label,if(checked && selected==null) AppIcons.VolumeOff else AppIcons.VolumeUp,Emphasis.Tonal,checked && selected!=null) {
@@ -187,7 +194,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         if(m.lookupBusy) Text("Đang mở từ điển…",style=MaterialTheme.typography.bodyMedium)
         else if(firstMeaning==null) Text(NO_ENTRY,style=MaterialTheme.typography.bodyMedium)
         else MeaningChoice(
-            gloss=firstMeaning.gloss,
+            entry=firstMeaning,
             chosen=m.selectedEntry==firstMeaning,
             onClick={m.chooseEntry(firstMeaning)},
             modifier=Modifier.testTag("lookup-primary-meaning"),
@@ -203,7 +210,7 @@ import kotlin.coroutines.EmptyCoroutineContext
             Text("Nghĩa trong từ điển",Modifier.semantics { heading() },style=MaterialTheme.typography.titleSmall)
             for(i in 1 until m.entries.size) {
                 val e=m.entries[i]
-                MeaningChoice(gloss=e.gloss,chosen=active==e,onClick={m.chooseEntry(e)})
+                MeaningChoice(entry=e,chosen=active==e,onClick={m.chooseEntry(e)})
             }
         }
         // At large text sizes source URLs can wrap across several lines. Keep provenance

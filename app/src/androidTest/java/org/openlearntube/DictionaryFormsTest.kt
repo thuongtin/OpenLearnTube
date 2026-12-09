@@ -1,0 +1,39 @@
+package org.openlearntube
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The bundled lexicon itself: forms reach their headword and context reorders real meanings. */
+@RunWith(AndroidJUnit4::class) class DictionaryFormsTest {
+    private val dictionary=Dictionary(ApplicationProvider.getApplicationContext<Context>())
+
+    @Test fun formsShowTheirHeadwordMeaningAndPronunciation() {
+        val rules=rankSenses(dictionary.lookup("rules"),null)
+        assertTrue(rules.first().gloss.startsWith("Phép tắc"))
+        assertTrue(rules.all { it.base=="rule" && it.relation=="dạng chia của rule" && it.ipa.isNotBlank() })
+        assertEquals("provide",dictionary.lookup("provides").first().base)
+        assertEquals("condition",dictionary.lookup("conditions").first().base)
+        assertEquals("go",dictionary.lookup("went").first().base)
+        // Cards saved with the pointer line keep the plural's own pronunciation.
+        assertEquals("stɹiːts",cardIpaFor(dictionary.lookup("streets"),"Số nhiều của street"))
+        // "running" keeps its own noun and adjective and gains the verb "run".
+        val running=dictionary.lookup("running")
+        assertNull(running.first().base)
+        assertTrue(running.any { it.base=="run" && it.pos=="verb" })
+        // A word that only looks like a form stays itself.
+        assertTrue(dictionary.lookup("during").all { it.base==null })
+    }
+
+    @Test fun contextPutsTheEverydayMeaningFirst() {
+        val clip="and they only communicate current conditions".split(' ')
+        fun first(i:Int)=rankSenses(dictionary.lookup(clip[i]),expectedPos(clip,i)).first().gloss
+        assertTrue(first(3).startsWith("Truyền"))
+        assertTrue(first(4).startsWith("Hiện hành"))
+        val communicate=rankSenses(dictionary.lookup("communicate"),null)
+        assertTrue(communicate.takeLast(2).all { "thánh thể" in it.gloss })
+    }
+}
