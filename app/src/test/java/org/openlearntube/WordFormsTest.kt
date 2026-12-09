@@ -24,6 +24,9 @@ class WordFormsTest {
         assertEquals(FormOf("good",FormKind.COMPARE),formOf("So sánh hơn của good"))
         assertEquals(FormOf("laughing juice",FormKind.VARIANT),formOf("Đồng nghĩa của laughing juice (“đồ uống có cồn”)"))
         assertEquals(FormOf("abhor",FormKind.SEE),formOf("Xem abhor"))
+        assertEquals(FormOf("as soon as possible",FormKind.VARIANT),formOf("Dạng viết tắt của as soon as possible (“càng sớm càng tốt”)"))
+        // A nested label inside the gloss still ends the pointer.
+        assertEquals(FormOf("economic",FormKind.VARIANT),formOf("Dạng viết tắt của economic (“(thuộc về) kinh tế”)."))
     }
 
     @Test fun ordinaryMeaningsAreNotPointers() {
@@ -33,6 +36,9 @@ class WordFormsTest {
         assertNull(formOf("Thước (có) chia độ (của thợ mộc)."))
         assertNull(formOf("tên thủ đô của Nepal."))
         assertNull(formOf("Xem xét, cân nhắc kỹ."))
+        // An initialism spelled out word by word names no single headword.
+        assertNull(formOf("Viết tắt của Frequently (“thường xuyên”) + Asked (“hỏi”) + Questions (“câu hỏi”)."))
+        assertNull(formOf("Viết tắt của You (“bạn”) + only (“chỉ”) + live (“sống”) + once (“1 lần”)."))
     }
 
     @Test fun commonFormsFindTheirHeadword() {

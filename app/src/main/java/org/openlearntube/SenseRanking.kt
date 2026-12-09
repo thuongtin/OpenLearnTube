@@ -67,8 +67,9 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
     val ownPos=plain.map { it.pos }.toSet()
     val forms=(pointers.map { it.first } + listOfNotNull(irregularForm(key))).toMutableList()
     if(forms.isEmpty()) {
-        // One guessed headword at most; the first that adds a missing part of speech.
-        ruleForms(key).firstOrNull { f -> fetch(f.base).any { s -> formOf(s.gloss)==null && f.kind.allows(s.pos) && s.pos !in ownPos } }
+        // One guessed headword at most; the first that adds a missing part of speech. An -s spelling
+        // with meanings of its own is a word in its own right ("physics", "belongings"), not a verb form.
+        ruleForms(key).firstOrNull { f -> (f.kind!=FormKind.THIRD || plain.isEmpty()) && fetch(f.base).any { s -> formOf(s.gloss)==null && f.kind.allows(s.pos) && s.pos !in ownPos } }
             ?.let { forms+=it }
     }
     val guessed=forms.isNotEmpty() && pointers.isEmpty() && irregularForm(key)==null
@@ -165,6 +166,21 @@ internal fun expectedPos(words:List<String>,index:Int):List<String>? {
         prev!=null && nextContent -> listOf("adj","noun")
         else -> null
     }
+}
+
+private val sentenceEnd=Regex("""[.!?;…]""")
+
+/**
+ * The words of the sentence in [text] that holds word [index] of [spans], with its index there.
+ * "Thank you. Water helps." reads "Water" beside "helps" only, so "you" does not make it a verb.
+ */
+internal fun sentenceAround(text:String,spans:List<IntRange>,index:Int):Pair<List<String>,Int> {
+    fun breaks(i:Int)=sentenceEnd.containsMatchIn(text.substring(spans[i-1].last+1,spans[i].first))
+    var from=index
+    while(from>0 && !breaks(from)) from--
+    var to=index
+    while(to<spans.size-1 && !breaks(to+1)) to++
+    return spans.subList(from,to+1).map { text.substring(it) } to index-from
 }
 
 /** Meanings in reading order: the expected part of speech first, marginal senses last, else as stored. */

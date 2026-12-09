@@ -57,4 +57,24 @@ import org.junit.runner.RunWith
         assertNull(cardIpaFor(went,rankSenses(went,null).first().gloss))
         assertEquals("stɹiːts",spellingIpa(dictionary.lookup("streets"))?.trim('/'))
     }
+
+    @Test fun reviewedLookupsKeepTheirOwnSense() {
+        // "She led the team" defaults to guiding, never to coating with lead.
+        val clip="She led the team".split(' ')
+        val led=rankSenses(dictionary.lookup("led"),expectedPos(clip,1))
+        assertTrue(led.first().gloss.startsWith("Lãnh đạo"))
+        assertTrue(led.none { "chì" in it.gloss })
+        // "physics" is not a form of the verb "physic".
+        assertTrue(dictionary.lookup("physics").none { it.base!=null || "thuốc" in it.gloss })
+        // FAQ keeps its whole expansion and borrows nothing from "frequently".
+        val faq=rankSenses(dictionary.lookup("faq"),null)
+        assertTrue(faq.any { "Asked" in it.gloss })
+        assertTrue(faq.none { it.base!=null })
+        assertTrue(dictionary.lookup("asap").any { it.base=="as soon as possible" })
+        // "Thank you. Water helps.": "you" belongs to the sentence before, so "Water" stays the noun.
+        val cue="Thank you. Water helps."
+        val spans=tokens.findAll(cue).map { it.range }.toList()
+        val (words,i)=sentenceAround(cue,spans,2)
+        assertEquals("Nước.",rankSenses(dictionary.lookup("Water"),expectedPos(words,i)).first().gloss)
+    }
 }

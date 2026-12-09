@@ -517,7 +517,7 @@ class Desk internal constructor(
         val s=selection ?:return
         val term=s.term
         // One word reads its neighbours for a likely part of speech; a phrase keeps stored order.
-        val expected=if(s.first==s.last) expectedPos(s.spans.map { it.value },s.first) else null
+        val expected=if(s.first==s.last) sentenceAround(s.cue.text,s.spans.map { it.range },s.first).let { (words,i) -> expectedPos(words,i) } else null
         val generation=++lookupGeneration
         lookupJob?.cancel()
         gloss=""; glossEdited=false; selectedEntry=null; entries=emptyList(); lookupBusy=true

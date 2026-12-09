@@ -49,8 +49,25 @@ internal fun formOf(gloss:String):FormOf? {
     val m=pointerShape.matchEntire(text) ?: return null
     val kind=pointerKinds[m.groupValues[1].lowercase(Locale.ROOT)] ?: return null
     // "Đồng nghĩa của laughing juice (“đồ uống có cồn”)" names the headword before its gloss.
-    val base=m.groupValues[2].substringBefore(" (").trim()
+    val target=m.groupValues[2]
+    val open=target.indexOf(" (")
+    // "Viết tắt của Frequently (“thường xuyên”) + Asked ..." spells out a whole phrase one word at
+    // a time; the first word is not its headword, so the line stays a meaning of its own.
+    if(open>=0 && outsideParentheses(target.substring(open)).isNotBlank()) return null
+    val base=(if(open>=0) target.substring(0,open) else target).trim()
     return if(base.isBlank()) null else FormOf(base,kind)
+}
+
+/** The text of [s] outside its balanced parentheses, so "(“(thuộc về) kinh tế”)" leaves nothing. */
+private fun outsideParentheses(s:String):String {
+    var depth=0
+    return buildString {
+        for(c in s) when {
+            c=='(' -> depth++
+            c==')' -> depth=maxOf(0,depth-1)
+            depth==0 && c!='.' -> append(c)
+        }
+    }
 }
 
 // Common irregular forms, for spellings the bundled lexicon has no pointer for.
@@ -62,7 +79,7 @@ private val irregular:Map<String,FormOf> = buildMap {
         "tell" to "told", "become" to "became", "leave" to "left", "feel" to "felt", "bring" to "brought",
         "begin" to "began begun", "keep" to "kept", "hold" to "held", "write" to "wrote written", "stand" to "stood",
         "hear" to "heard", "mean" to "meant", "meet" to "met", "run" to "ran", "pay" to "paid", "sit" to "sat",
-        "speak" to "spoke spoken", "lead" to "led", "grow" to "grew grown", "lose" to "lost", "fall" to "fell fallen",
+        "speak" to "spoke spoken", "grow" to "grew grown", "lose" to "lost", "fall" to "fell fallen",
         "send" to "sent", "build" to "built", "understand" to "understood", "draw" to "drew drawn",
         "break" to "broke broken", "spend" to "spent", "rise" to "rose risen", "drive" to "drove driven",
         "buy" to "bought", "wear" to "wore worn", "choose" to "chose chosen", "seek" to "sought",
@@ -85,6 +102,8 @@ private val irregular:Map<String,FormOf> = buildMap {
     val deceive=Regex("dối|láo")
     for(f in listOf("lay","lain")) put(f,FormOf("lie",FormKind.PAST,deceive))
     put("lied",FormOf("lie",FormKind.PAST,Regex("Nằm")))
+    // "led" is the guiding "lead", not the verb for coating with the metal ("Buộc chì; đổ chì").
+    put("led",FormOf("lead",FormKind.PAST,Regex("chì")))
     for((base,forms) in verbs) for(f in forms.split(' ')) putIfAbsent(f,FormOf(base,FormKind.PAST))
     for((form,base) in listOf("children" to "child","men" to "man","women" to "woman","feet" to "foot","teeth" to "tooth",
         "mice" to "mouse","geese" to "goose","lives" to "life","wives" to "wife","knives" to "knife","leaves" to "leaf",

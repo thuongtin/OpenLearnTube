@@ -1,5 +1,12 @@
 package org.openlearntube
 
+import io.kotest.property.Arb
+import io.kotest.property.PropTestConfig
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.list
+import io.kotest.property.checkAll
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,6 +43,16 @@ class SenseRankingTest {
         "loopa" to listOf(s("verb","Xem loopb")),
         "loopb" to listOf(s("verb","Cách viết khác của loopa")),
         "woman" to listOf(s("noun","Đàn bà, phụ nữ.","/ˈwʊ.mən/"),s("noun","Vợ, người yêu.","/ˈwʊ.mən/")),
+        // Two verbs "lead" as in the bundled lexicon: coating with the metal, and guiding, whose past is "led".
+        "lead" to listOf(s("noun","Chì.",entry=0),s("verb","Buộc chì; đổ chì; bọc chì; lợp chì.",entry=2),s("verb","Đặt thành cỡ.",entry=2),
+            s("noun","Sự lãnh đạo.",entry=3),s("verb","Lãnh đạo, dẫn đường.",entry=4)),
+        "physics" to listOf(s("noun","Vật lý học.")),
+        "physic" to listOf(s("noun","Thuốc.",entry=0),s("verb","Cho thuốc (người bệnh).",entry=1)),
+        "faq" to listOf(s("abbrev","Viết tắt của Frequently (“thường xuyên”) + Asked (“hỏi”) + Questions (“câu hỏi”)."),
+            s("unknown","Câu hỏi thường gặp",entry=1)),
+        "frequently" to listOf(s("adv","Thường xuyên.")),
+        "asap" to listOf(s("abbrev","Dạng viết tắt của as soon as possible (“càng sớm càng tốt”)")),
+        "as soon as possible" to listOf(s("adv","Sớm nhất có thể, càng sớm càng tốt.")),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
@@ -159,6 +176,59 @@ class SenseRankingTest {
         // The lexicon's pointer under "lied" names "lie" without saying which; only the deceiving one fits.
         val lied=offered("lied")
         assertEquals(listOf("Bài ca, bài thơ (Đức).","Nói dối; lừa dối."),lied.map { it.gloss })
+    }
+
+    @Test fun ledBorrowsOnlyTheGuidingLead() {
+        // "She led the team": the verb for coating with lead has the regular "leaded".
+        assertEquals(listOf("Lãnh đạo, dẫn đường."),offered("led").map { it.gloss })
+    }
+
+    @Test fun aKnownSpellingEndingInSIsNotGuessedAsAVerbForm() {
+        // "physics" is a word of its own, not "physic" + s; "running" still gains the verb "run".
+        assertEquals(listOf("Vật lý học."),resolveSenses("physics",::fetch).map { it.gloss })
+        assertTrue(resolveSenses("running",::fetch).any { it.base=="run" && it.pos=="verb" })
+    }
+
+    @Test fun aSpelledOutInitialismKeepsItsWholeExpansion() {
+        // FAQ is not a form of "frequently", its first spelled-out word.
+        val faq=resolveSenses("faq",::fetch)
+        assertTrue(faq.none { it.base!=null || it.pointer })
+        assertEquals("Viết tắt của Frequently (“thường xuyên”) + Asked (“hỏi”) + Questions (“câu hỏi”).",faq.first().gloss)
+        // A plain annotated pointer still reaches its headword.
+        assertEquals(listOf("Sớm nhất có thể, càng sớm càng tốt."),offered("asap").map { it.gloss })
+    }
+
+    @Test fun contextStopsAtTheEndOfASentence() {
+        fun around(text:String,word:String):Pair<List<String>,Int> {
+            val spans=tokens.findAll(text).toList()
+            return sentenceAround(text,spans.map { it.range },spans.indexOfFirst { it.value==word })
+        }
+        assertEquals(listOf("Water","helps") to 0,around("Thank you. Water helps.","Water"))
+        assertEquals(listOf("Thank","you") to 1,around("Thank you. Water helps.","you"))
+        // A comma is not a sentence end.
+        assertEquals(listOf("Really","Yes","it","works") to 3,around("Really Yes, it works","works"))
+        assertEquals(listOf("it","works") to 1,around("Really? Yes; it works","works"))
+        val (words,i)=around("Thank you. Water helps.","Water")
+        assertEquals("noun",rankSenses(listOf(e("noun","Nước."),e("verb","Tặng nước (cho động vật).")),expectedPos(words,i)).first().pos)
+    }
+
+    @Test fun theSentenceAroundAWordHoldsItAndNoSentenceEnd(): Unit = runBlocking {
+        val word=Arb.element("you","water","helps","it","works","thank")
+        val gap=Arb.element(" ",", "," - ",". ","? ","! ","; ","… ")
+        checkAll(1000,PropTestConfig(seed=20261209),Arb.list(word,1..8),Arb.list(gap,7..7),Arb.int(0..7)) { words,gaps,pick ->
+            val text=words.indices.joinToString("") { i -> words[i]+(if(i<words.size-1) gaps[i] else ".") }
+            val spans=tokens.findAll(text).map { it.range }.toList()
+            val index=pick % words.size
+            val (inside,at)=sentenceAround(text,spans,index)
+            val from=index-at
+            assertEquals(words[index],inside[at])
+            assertEquals(words.subList(from,from+inside.size),inside)
+            // No sentence end inside the span, and one (or the cue edge) on each side.
+            for(i in from+1 until from+inside.size) assertFalse(gaps[i-1].trim() in setOf(".","?","!",";","…"))
+            if(from>0) assertTrue(gaps[from-1].trim() in setOf(".","?","!",";","…"))
+            val end=from+inside.size-1
+            if(end<words.size-1) assertTrue(gaps[end].trim() in setOf(".","?","!",";","…"))
+        }
     }
 
     @Test fun formsFollowAnAliasedHeadwordToItsMeanings() {
