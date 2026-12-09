@@ -149,7 +149,9 @@ import org.openlearntube.ui.rememberKeptScrollState
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { shortcuts();links() }
             } else { review();resume();shortcuts();links() }
         }
-        m.video?.let { MiniPlayer(m,it) }
+        // A card's sentence heard in place leaves no lesson open to return to.
+        val service by Playback.running.collectAsState()
+        m.video?.takeUnless { service?.sample==true }?.let { MiniPlayer(m,it) }
     }
 }
 

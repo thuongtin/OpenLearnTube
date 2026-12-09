@@ -32,6 +32,13 @@ internal fun playingNow(playWhenReady:Boolean,state:Int,suppression:Int=Player.P
     playWhenReady && suppression==Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
         (state==Player.STATE_READY || state==Player.STATE_BUFFERING)
 
+/**
+ * Whether opening lesson [id] again continues from the player's live position rather than the saved stop:
+ * only for the lesson [loaded] in the player, before it ended, and not when the player holds only a card's
+ * sentence heard in place ([sample]), whose position says nothing about where the learner stopped.
+ */
+internal fun resumesLive(loaded:String?,id:String,ended:Boolean,sample:Boolean)=loaded==id && !ended && !sample
+
 /** The live stop of the lesson in the player, refreshed every second while shown. */
 @Composable internal fun rememberLiveStop():LiveStop? {
     val service by Playback.running.collectAsState()
@@ -39,7 +46,8 @@ internal fun playingNow(playWhenReady:Boolean,state:Int,suppression:Int=Player.P
     LaunchedEffect(service) {
         val running=service
         while(true) {
-            live=running?.source?.let { source ->
+            // A card's sentence heard in place is not the lesson's live place.
+            live=running?.takeUnless { it.sample }?.source?.let { source ->
                 runCatching {
                     val engine=running.engine
                     LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason))

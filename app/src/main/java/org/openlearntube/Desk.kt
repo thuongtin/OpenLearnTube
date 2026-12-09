@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.room.withTransaction
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import java.io.IOException
 
@@ -119,12 +120,12 @@ class Desk internal constructor(
         if(page==destination)return
         sharedChannel=null
         leaveSourceRoute()
+        // A card's sentence plays in place on its page, so it must not play on behind the next one.
+        player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
     fun back() {
-        // Leaving a card's sentence returns to the card, so the sentence must not play on behind it.
-        if(page=="watch") player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
         if(page=="channel" && channelReturn=="watch") {
             // Back to the lesson that opened the channel, with the player's own Back destination intact.
             leaveSourceRoute()
@@ -259,6 +260,16 @@ class Desk internal constructor(
         viewModelScope.launch { Playback.activeSource.collect { active->
             if(video!=active) { closeLookup(false);video=active }
         } }
+        // A card's sentence plays in place, but when it cannot play, the player opens to explain why
+        // and to offer a fresh link, as it does for a lesson.
+        viewModelScope.launch { Playback.running.collectLatest { service ->
+            if(service==null) return@collectLatest
+            callbackFlow {
+                val failures=object:Player.Listener { override fun onPlayerError(error:PlaybackException) { trySend(Unit) } }
+                service.engine.addListener(failures)
+                awaitClose { service.engine.removeListener(failures) }
+            }.collect { if(service.cardSample!=null) watch() }
+        } }
     }
     /**
      * Review grades whose write this process started, read on the main thread. It lives as long as the process, unlike
@@ -383,7 +394,8 @@ class Desk internal constructor(
         }
     /**
      * Plays a saved card's own sentence once and pauses at its end, for Vocabulary, Review and Quiz.
-     * The learner came to hear that sentence, not to keep watching the video from there.
+     * The learner came to hear that sentence, not to keep watching the video from there, so it plays
+     * in place on the card's page and leaves the lesson's saved place and history alone.
      */
     fun playCardSentence(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
@@ -450,7 +462,11 @@ class Desk internal constructor(
             }
             service.withCheckpointBarrier {
                 val previous=service.source?.id
-                val canResumeLive=previous==id && service.engine.playbackState!=Player.STATE_ENDED
+                // A card's sentence is heard in place and is no lesson session: the position it
+                // leaves is not where the learner stopped, so a resume reads the saved place instead.
+                val wasSample=service.sample
+                val sample=if(refreshItem!=null) wasSample else cue?.mode==CueMode.CARD
+                val canResumeLive=resumesLive(previous,id,service.engine.playbackState==Player.STATE_ENDED,wasSample)
                 val saved=if(refreshItem==null && at==null && !canResumeLive) dao.lesson(id)?.position else null
                 currentCoroutineContext().ensureActive()
                 if(Playback.running.value!==service || (retained!=null && !retainedStillUsable()) ||
@@ -470,11 +486,11 @@ class Desk internal constructor(
                 // committed resume point for media we did not switch to.
                 withContext(NonCancellable) {
                     db.withTransaction {
-                        if(previous!=null && previous!=id && livePosition!=null) dao.position(previous,livePosition)
+                        if(previous!=null && previous!=id && livePosition!=null && !wasSample) dao.position(previous,livePosition)
                         val lesson=Lesson(id,v.title,pos,System.currentTimeMillis())
-                        if(retained==null) dao.visit(lesson)
+                        if(retained==null) { if(!sample) dao.visit(lesson) }
                         else {
-                            persistRetainedVisit(dao,lesson)
+                            if(!sample) persistRetainedVisit(dao,lesson)
                             // The retained item may end or change while Room writes. Reject the
                             // seek inside this transaction so that rejection rolls back the visit.
                             withContext(Dispatchers.Main.immediate) {
@@ -489,9 +505,11 @@ class Desk internal constructor(
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue)
-                    hidden=false
-                    if(generation==loadGeneration) { closeLookup(false); watch() }
+                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
+                    if(!sample) {
+                        hidden=false
+                        if(generation==loadGeneration) { closeLookup(false); watch() }
+                    }
                 }
             }
         }

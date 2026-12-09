@@ -50,6 +50,13 @@ class Playback:MediaSessionService() {
     val segment get()=cuePlayback?.line
     var studied by mutableStateOf<Line?>(null); private set
     internal val cardSample get()=cuePlayback?.takeIf { it.mode==CueMode.CARD }?.line
+    /**
+     * The loaded media is only a saved card's sentence, heard from Vocabulary, Review or Quiz. It is
+     * not a lesson session: its position is not the learner's place in the lesson, so it is neither
+     * saved as one nor offered to resume. It stays true after the sentence ends, until the media
+     * plays on outside a card's sentence or a lesson replaces it.
+     */
+    var sample by mutableStateOf(false); private set
     private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
     // Strings the service and its session look up follow the app language, like the in-app player.
@@ -100,7 +107,7 @@ class Playback:MediaSessionService() {
                     val groups=engine.currentTracks.groups
                     android.util.Log.i("OLT-Player","playing audio=${groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}} video=${groups.any{it.type==C.TRACK_TYPE_VIDEO && it.isSelected}}")
                 }
-                if(isPlaying && segment==null) studied=null
+                if(isPlaying && segment==null) { studied=null; sample=false }
             }
         })
         val intent=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
@@ -130,6 +137,8 @@ class Playback:MediaSessionService() {
         if(!checkpointGate.tryLock())return
         try {
             val id=source?.id ?: return
+            // A card's sentence is not where the learner stopped in the lesson.
+            if(sample) return
             dao.position(id,engine.currentPosition.coerceAtLeast(0))
             checkpointFailed=false
         } catch(e:SQLiteException) {
@@ -145,12 +154,13 @@ class Playback:MediaSessionService() {
     }
 
     @OptIn(UnstableApi::class)
-    internal fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,cue:CuePlayback?=null) {
+    internal fun open(video:Video,position:Long,resumeFromHistory:Boolean=false,cue:CuePlayback?=null,
+        sample:Boolean=cue?.mode==CueMode.CARD) {
         val factory=DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(SourceLoadPolicy())
         fun item(uri:String)=MediaItem.Builder().setUri(uri).setMediaId(video.id).setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build()).build()
         val base=factory.createMediaSource(item(video.video ?: requireNotNull(video.audio)))
         val src=if(video.split) MergingMediaSource(base,factory.createMediaSource(item(requireNotNull(video.audio)))) else base
-        activeSource.value=video; continuous()
+        activeSource.value=video; continuous(); this.sample=sample
         historyResume=null
         engine.setMediaSource(src,position.coerceAtLeast(0))
         if(resumeFromHistory && position>0)historyResume=video.id to position
@@ -166,7 +176,7 @@ class Playback:MediaSessionService() {
         studied=cue.line; cuePlayback=cue
     }
     internal fun listenCue(cue:CuePlayback) {
-        configureSegment(cue)
+        configureSegment(cue); sample=cue.mode==CueMode.CARD
         engine.seekTo(cue.line.start); engine.play()
     }
     fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
@@ -181,5 +191,8 @@ class Playback:MediaSessionService() {
         if(cuePlayback==null) configureSegment(CuePlayback(line,CueMode.ONCE))
     }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
+    /** The platform session system controls and the notification read, for checking what they are told. */
+    @get:OptIn(UnstableApi::class)
+    internal val platformToken get()=session.platformToken
     override fun onDestroy() { running.value=null; activeSource.value=null; scope.cancel(); session.release(); engine.release(); super.onDestroy() }
 }
