@@ -265,13 +265,17 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
         }
         // An empty search result is shown by the search page itself; it is still announced.
         val searchOwnsMessage=m.page=="search" && m.noHits && m.message==NO_HITS
-        if(m.message.isNotBlank() && !searchOwnsMessage)
+        val shown=m.message.isNotBlank() && !searchOwnsMessage
+        val floating=shown && floatsOverPage(m.page,m.messageIsError,m.offline,m.retry!=null)
+        if(shown && !floating)
             StatusBanner(m.message,m.messageIsError,m.offline,m.retry,{ m.message="" },Modifier.padding(horizontal=12.dp,vertical=4.dp))
         val max=contentMax(m.page)?.takeIf { width!=WidthClass.Compact }
         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.TopCenter) {
             Box(if(max!=null) Modifier.widthIn(max=max).fillMaxWidth() else Modifier.fillMaxWidth()) {
                 pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,sitting,finishSearchInput,openTab) }
             }
+            // After the page, so it draws on top; a newer message replaces it and restarts its timer.
+            if(floating) FloatingNotice(m.message,m.messageSerial,{ serial -> if(m.messageSerial==serial) m.message="" })
         }
     }
 }

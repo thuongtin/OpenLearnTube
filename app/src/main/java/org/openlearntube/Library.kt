@@ -271,6 +271,8 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
         }
     }
     val stops=remember(history) { history.associate { it.id to it.position } }
+    // The lesson in the player reports where it is now, not its last checkpoint.
+    val live=rememberLiveStop()
     val pad=pagePadding()
     val width=LocalWidthClass.current
 
@@ -285,7 +287,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
         if(history.isEmpty()) item(key="he") {
             EmptyState(AppIcons.History,"Chưa có bài đã mở.","Bài bạn xem sẽ hiện ở đây cùng vị trí đang dừng.")
         }
-        items(history,key={"h"+it.id}) { ListRow(it.title,"Dừng ở ${clock(it.position)}",AppIcons.History) { m.open(it.id) } }
+        items(history,key={"h"+it.id}) { ListRow(it.title,resumeLine(it.id,it.position,live),AppIcons.History) { m.open(it.id) } }
     }
     val markItems:LazyListScope.()->Unit={
         item(key="bh") { SectionHeader("Bài đánh dấu (${marks.size})") }
@@ -293,7 +295,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
             EmptyState(AppIcons.BookmarkBorder,"Chưa đánh dấu bài nào.","Mở một video rồi chọn Đánh dấu bài để tìm lại nhanh.")
         }
         items(marks,key={"b"+it.id}) { b ->
-            ListRow(b.title,stops[b.id]?.let { "Dừng ở ${clock(it)}" }.orEmpty(),AppIcons.Bookmark) { m.open(b.id) }
+            ListRow(b.title,stops[b.id]?.let { resumeLine(b.id,it,live) }.orEmpty(),AppIcons.Bookmark) { m.open(b.id) }
         }
     }
     val packItems:LazyListScope.()->Unit={

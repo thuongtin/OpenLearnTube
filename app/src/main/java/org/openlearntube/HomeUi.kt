@@ -193,8 +193,9 @@ import org.openlearntube.ui.rememberKeptScrollState
 @Composable private fun ResumeCard(m:Desk,lesson:Lesson) = SectionCard {
     SectionTitle("Tiếp tục bài gần nhất")
     Text(lesson.title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),maxLines=2,overflow=TextOverflow.Ellipsis)
-    // Lessons store the stop position only; the length is known once the source opens.
-    Text("Dừng ở ${clock(lesson.position)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    // Lessons store the stop position only; the length is known once the source opens. The lesson
+    // in the player reports where it is now, and whether it is still playing.
+    Text(resumeLine(lesson.id,lesson.position,rememberLiveStop()),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     StudyButton("Tiếp tục",Icons.Filled.PlayArrow,Emphasis.Tonal,semantic="Tiếp tục: ${lesson.title}") { m.open(lesson.id) }
 }
 
@@ -254,9 +255,11 @@ import org.openlearntube.ui.rememberKeptScrollState
  * The shared status banner under the top bar. Failures use the error colours; a retry is
  * offered only when the request may be sent again.
  */
-@Composable internal fun StatusBanner(text:String,error:Boolean,offline:Boolean,retry:(()->Unit)?,dismiss:()->Unit,modifier:Modifier=Modifier) {
+@Composable internal fun StatusBanner(
+    text:String,error:Boolean,offline:Boolean,retry:(()->Unit)?,dismiss:()->Unit,modifier:Modifier=Modifier,elevation:Dp=0.dp,
+) {
     val scheme=MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,
+    Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,shadowElevation=elevation,
         color=if(error) scheme.errorContainer else scheme.secondaryContainer,
         contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer) {
         Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {

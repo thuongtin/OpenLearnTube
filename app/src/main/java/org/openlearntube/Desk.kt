@@ -83,10 +83,13 @@ class Desk internal constructor(
     /** The status banner text. Every assignment is a new event for screen readers. */
     var message:String
         get()=status.text
-        set(value) { status=Status(value); spoken.post(value) }
+        set(value) { status=Status(value); messageSerial++; spoken.post(value) }
     /** True when the banner reports a failure, which the design shows in the error colours. */
     internal val messageIsError get()=status.error
-    private fun fail(text:String) { status=Status(text,error=true); spoken.post(text) }
+    /** Counts status assignments, so a repeat of the same text starts its own notice timer. */
+    internal var messageSerial by mutableIntStateOf(0); private set
+    /** Reports a failure: it keeps the banner row in the error colours until the learner closes it. */
+    private fun fail(text:String) { status=Status(text,error=true); messageSerial++; spoken.post(text) }
     /** The last source request failed for lack of a network route, not because the source refused it. */
     var offline by mutableStateOf(false); private set
     /** The submitted search has run and the source returned nothing for it. */
@@ -260,8 +263,9 @@ class Desk internal constructor(
      * the write itself cannot reach.
      */
     internal var sentGrades by mutableStateOf(emptySet<Due>())
+    /** Runs a notebook or library write; a failure is reported as an error, never as a passing note. */
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
-        try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { message="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn." }
+        try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { fail(WORK_FAILED) }
     }
     private fun load(retry:()->Unit,refreshItem:MediaItem?=null,submittedQuery:String?=null,action:suspend (Long)->Unit) {
         val generation=++loadGeneration
@@ -588,3 +592,6 @@ class Desk internal constructor(
 private data class Status(val text:String,val error:Boolean=false)
 /** The search result message, which the search page shows as its empty state. */
 internal const val NO_HITS="Không tìm thấy video phù hợp."
+
+/** Said when a notebook or library write fails; what was already saved is untouched. */
+internal const val WORK_FAILED="Thao tác chưa thành công. Dữ liệu đã lưu vẫn còn."
