@@ -83,9 +83,15 @@ private fun Player.bufferingMediaId():String? =
             playerError==null
     }
 
+internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line?>)
+
 // Read the service-owned player on the Android main looper, not the composition's effect dispatcher.
-internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
-    withContext(Dispatchers.Main.immediate) { Transcript.active(lines,currentPosition) }
+// One position feeds both values, so every player read in the sampling loop stays on that looper.
+internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample =
+    withContext(Dispatchers.Main.immediate) {
+        val time=currentPosition
+        TranscriptSample(Transcript.active(lines,time),Transcript.around(lines,time))
+    }
 
 @Composable fun Watch(m:Desk) {
     val service by Playback.running.collectAsState()
@@ -126,8 +132,9 @@ internal suspend fun Player.activeTranscriptLine(lines:List<Line>):Line? =
     LaunchedEffect(pl,trackedLines) {
         if(trackedLines.isEmpty())return@LaunchedEffect
         while(true) {
-            current=pl.activeTranscriptLine(trackedLines)
-            around=Transcript.around(trackedLines,pl.currentPosition)
+            val sample=pl.sampleTranscript(trackedLines)
+            current=sample.active
+            around=sample.around
             delay(100)
         }
     }

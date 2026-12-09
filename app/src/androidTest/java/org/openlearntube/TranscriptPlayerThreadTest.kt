@@ -15,7 +15,7 @@ class TranscriptPlayerThreadTest {
     @Test fun offMainSamplingReadsTheCueOnThePlayersLooper() = runBlocking {
         val main = Looper.getMainLooper()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val lines = listOf(Line(0, 3_000, "first"), Line(3_000, 6_000, "second"))
+        val lines = listOf(Line(0, 3_000, "first"), Line(3_000, 6_000, "second"), Line(6_500, 8_000, "third"))
         val player = withContext(Dispatchers.Main.immediate) {
             ExoPlayer.Builder(context).setLooper(main).build().apply {
                 setMediaItem(MediaItem.fromUri("asset:///sample/audio.m4a"), 3_100)
@@ -24,7 +24,9 @@ class TranscriptPlayerThreadTest {
         try {
             withContext(Dispatchers.Default) {
                 assertNotSame(main.thread, Thread.currentThread())
-                assertEquals(lines[1], player.activeTranscriptLine(lines))
+                val sample = player.sampleTranscript(lines)
+                assertEquals(lines[1], sample.active)
+                assertEquals(lines[0] to lines[2], sample.around)
             }
         } finally {
             withContext(Dispatchers.Main.immediate) { player.release() }
