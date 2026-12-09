@@ -24,6 +24,14 @@ class SavedWordMarkUiTest {
         return chip(word).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
     }
 
+    // Names the step and the state it last saw, so a slow device failure says what it waited for.
+    private fun await(step:String,ms:Long=10_000,ok:()->Boolean) {
+        try { ui.waitUntil(ms,ok) }
+        catch(e:androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("$step: ticket state=${runCatching { state("ticket") }.getOrElse { it.toString() }}",e)
+        }
+    }
+
     @Test fun savedWordsAreMarkedInTheStudiedSentence() {
         assertEquals(0,runBlocking { dao.cards().first().size })
         val line="Can you pick up my ticket?"
@@ -34,7 +42,8 @@ class SavedWordMarkUiTest {
             ui.waitUntil(15_000) { has("Bật chế độ Học") }
             val player=ui.runOnIdle { Playback.running.value!!.engine }
             ui.runOnIdle { player.pause();player.seekTo(3500) }
-            chip("Bật chế độ Học").performScrollTo().performClick()
+            // The Study switch sits in the lesson app bar, outside any scrolling list.
+            chip("Bật chế độ Học").performClick()
             ui.waitUntil(10_000) { has("ticket") && has("pick") }
             ui.waitUntil(5_000) { state("ticket")==SAVED_WORD_STATE }
             assertEquals(null,state("pick"))
@@ -47,6 +56,7 @@ class SavedWordMarkUiTest {
             chip("Hiện IPA").performScrollTo().performClick()
             ui.waitUntil(10_000) { state("ticket")?.startsWith("$SAVED_WORD_STATE, /")==true }
             chip("Ẩn IPA").performScrollTo().performClick()
+            await("IPA hidden again") { state("ticket")==SAVED_WORD_STATE }
             ui.runOnIdle { player.pause() }
         } finally {
             runBlocking { dao.clearCards() }
@@ -54,6 +64,6 @@ class SavedWordMarkUiTest {
         }
         assertEquals(0,runBlocking { dao.cards().first().size })
         // Removed from the notebook, the word is plain again.
-        ui.waitUntil(5_000) { state("ticket")==null }
+        await("ticket no longer saved") { state("ticket")==null }
     }
 }
