@@ -187,7 +187,7 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
     }
 }
 
-private fun Card.sourceLine()="$title · ${clock(start)}"
+internal fun Card.sourceLine()="$title · ${clock(start)}"
 
 /** A section title with an optional action at the end, wrapping under the title at large text sizes. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -438,7 +438,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
 }
 
 /** A small coloured caption above a card's main line. */
-@Composable private fun Eyebrow(text:String) =
+@Composable internal fun Eyebrow(text:String) =
     Text(text,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
 
 /**
@@ -474,11 +474,7 @@ private fun Card.sourceLine()="$title · ${clock(start)}"
         Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
         if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
-        SectionCard(padding=24.dp) {
-            Eyebrow("Nhớ lại từ còn thiếu")
-            Text(remember(c,cards){c.cloze(cards)},style=StudyType.cloze)
-            Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-        }
+        ReviewFront(c,remember(c,cards){c.cloze(cards)}) { m.playCardSentence(c) }
         if(!flip) {
             StudyButton("Lật thẻ",emphasis=Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { flip=true }
             return@Column
