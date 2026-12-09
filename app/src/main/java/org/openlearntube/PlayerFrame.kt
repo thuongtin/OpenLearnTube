@@ -38,8 +38,12 @@ internal fun videoFrame(maxWidth:Dp,maxHeight:Dp,aspect:Float):Pair<Dp,Dp> {
     return if(fullHeight<=maxHeight) maxWidth to fullHeight else maxHeight*aspect to maxHeight
 }
 
-/** Height of an audio-only player: the controller's seek bar and buttons, with no picture area. */
-internal val AUDIO_FRAME_HEIGHT=148.dp
+/**
+ * Height of an audio-only player: the controller with no picture area. Media3 drops to its minimal
+ * controller, without the bottom bar (speed, settings) or the skip buttons, at about 192 dp, so the
+ * frame keeps room for the full controller.
+ */
+internal val AUDIO_FRAME_HEIGHT=220.dp
 
 /**
  * The in-app player. A video fills a frame of its own shape; an audio-only pack shows its kind
