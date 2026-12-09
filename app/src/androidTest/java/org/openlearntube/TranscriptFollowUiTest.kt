@@ -20,7 +20,7 @@ class TranscriptFollowUiTest {
     private val lines=(0 until 60).map { Line(it*2000L,it*2000L+1500,"Line number $it") }
     private var playing by mutableStateOf<Line?>(null)
 
-    private fun show(follow:Boolean=true) {
+    private fun show(follow:Boolean=true,lines:List<Line> =this.lines) {
         ui.setContent {
             OpenLearnTubeTheme(dark=false) {
                 TranscriptList(rememberLazyListState(),lines,playing,showLines=true,follow=follow,screenReader=false,onChoose={},
@@ -67,6 +67,16 @@ class TranscriptFollowUiTest {
         // A looping cue never changes the playing line, so only the pause running out can bring it back.
         ui.waitUntil(FOLLOW_PAUSE_MS+6000) { row(30).isDisplayed() }
         ui.onNode(hasText("Về câu đang phát") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test fun aTallEarlierLineNeverPushesThePlayingLineOffScreen() {
+        // Line 29 wraps far past the 320 dp list, as long captions do at large text sizes.
+        val tall=lines.mapIndexed { i,l -> if(i==29) l.copy(text="Line number 29 "+"with many more words ".repeat(80)) else l }
+        show(lines=tall)
+        ui.runOnIdle { playing=tall[30] }
+        ui.waitUntil(5000) { row(30).isDisplayed() }
+        ui.waitForIdle()
+        row(30).assertIsDisplayed()
     }
 
     @Test fun followOffLeavesTheListAlone() {

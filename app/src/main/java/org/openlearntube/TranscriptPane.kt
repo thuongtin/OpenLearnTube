@@ -38,6 +38,11 @@ internal class FollowClock(val pauseMs:Long=FOLLOW_PAUSE_MS) {
 internal fun followNeeded(row:Int,firstFull:Int,lastFull:Int):Boolean =
     row>=0 && (firstFull<0 || row<firstFull || row>=lastFull)
 
+/** Whether the item at [index] is laid out with its bottom inside the list's viewport. */
+private fun wholeOnScreen(state:LazyListState,index:Int):Boolean = state.layoutInfo.let { info ->
+    info.visibleItemsInfo.firstOrNull { it.index==index }?.let { it.offset>=info.viewportStartOffset && it.offset+it.size<=info.viewportEndOffset }==true
+}
+
 /** The list index to scroll to so one earlier line stays above the playing one for context. */
 internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAtLeast(0)
 
@@ -87,8 +92,11 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         val full=state.layoutInfo.let { info ->
             info.visibleItemsInfo.filter { it.offset>=info.viewportStartOffset && it.offset+it.size<=info.viewportEndOffset }
         }
-        if(followNeeded(row+1,full.firstOrNull()?.index ?: -1,full.lastOrNull()?.index ?: -1))
+        if(followNeeded(row+1,full.firstOrNull()?.index ?: -1,full.lastOrNull()?.index ?: -1)) {
             state.animateScrollToItem(followIndex(row,1))
+            // An earlier line taller than the list leaves no room: the playing line comes first.
+            if(!wholeOnScreen(state,row+1)) state.animateScrollToItem(row+1)
+        }
         movedByHand=false
     }
     Box(modifier) {
