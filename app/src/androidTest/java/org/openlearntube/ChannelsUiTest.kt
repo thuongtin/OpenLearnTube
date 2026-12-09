@@ -124,7 +124,8 @@ class ChannelsUiTest {
         // Back to the feed: the filter keeps only the upload known to have English captions.
         ui.runOnIdle { desk.back() }
         ui.runOnIdle { assertEquals("channels",desk.page) }
-        waitFor(hasText("Weather words"))
+        // The feed lists uploads below its header, so a lazy row may not be composed until scrolled to.
+        scrollTo(hasText("Weather words") and hasClickAction())
         ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).tap().assertIsOn()
         waitFor(hasText("Phrasal verbs at work"))
         ui.onAllNodes(hasText("Weather words")).assertCountEquals(0)
@@ -164,6 +165,8 @@ class ChannelsUiTest {
         ui.runOnIdle { desk.back() }
         for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp")) {
             scrollTo(hasText(label) and hasClickAction())
+            // Refresh is off until Room reports the followed channel to the page it came back to.
+            waitFor(hasText(label) and hasClickAction() and isEnabled())
             button(label).assertIsDisplayed().assertIsEnabled()
         }
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
