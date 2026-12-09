@@ -24,6 +24,8 @@ internal object QuizChoices {
     /** "(nghĩa đen) & (nghĩa bóng)" and its spellings say a sense is both literal and figurative. */
     private val literalAndFigurative = Regex("""[(<]\s*(?:nghĩa\s+)?đen\s*\)?\s*&\s*\(?\s*(?:nghĩa\s+)?bóng\s*[)>]*""")
     private val nonWord = Regex("""[^\p{L}\p{N}]+""")
+    /** Where a referenced headword ends; unlike [separators], "/" and "." may sit inside it, as in "C/N" or "e.g.". */
+    private val headwordEnd = Regex("""[,;:()\[\]!?…&"“”«»]|\s(?:hoặc|hay|or)\s""")
     private val otherSpelling = Regex("""^[^\p{L}\p{N}]*cách viết khác\s*:""")
 
     /**
@@ -82,11 +84,23 @@ internal object QuizChoices {
     private fun clean(gloss: String) = normalizeStudyText(gloss).replace(bracketed, " ")
 
     /**
-     * The word a reference note points at, as "add" in "Quá khứ và phân từ quá khứ của add", or null when the gloss
-     * is no such note. The note itself says nothing about meaning, so [choices] reads that word's senses instead.
+     * Spellings of the word a reference note points at, longest first, or none when the gloss is no such note.
+     * The whole headword comes first, so "Số nhiều của C/N" tries "c/n" before "c" and "e.g." before "e.g".
+     * The note itself says nothing about meaning, so [choices] reads the first spelling the dictionary knows.
      */
-    fun reference(gloss: String): String? =
-        afterReferenceNote(clean(gloss))?.split(separators)?.first()?.let(::collapseStudyWhitespace)?.takeIf { it.isNotEmpty() }
+    fun references(gloss: String): List<String> {
+        val tail = afterReferenceNote(clean(gloss)) ?: return emptyList()
+        val whole = collapseStudyWhitespace(tail.split(headwordEnd).first())
+        return listOf(whole, whole.trimEnd('.', '…', ' '), whole.split(separators).first())
+            .map(::collapseStudyWhitespace).filter { name -> name.any { it.isLetterOrDigit() } }.distinct()
+    }
+
+    /** True when the gloss is only a reference note, with no translation after the word it points at. */
+    fun pointsOnly(gloss: String): Boolean {
+        val tail = afterReferenceNote(clean(gloss)) ?: return false
+        val cut = headwordEnd.find(tail)?.range?.first ?: return true
+        return tail.substring(cut).none { it.isLetterOrDigit() }
+    }
 
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
     fun fragments(gloss: String): Set<String> =
@@ -141,15 +155,25 @@ internal object QuizChoices {
             if (word !in known) known[word] = senses(word)
             return known[word]
         }
+        // The referenced word and its senses, trying the whole headword first; an empty list when the dictionary has
+        // no spelling of it, null when it could not be read.
+        suspend fun resolve(gloss: String): Pair<String, List<String>>? {
+            for (name in references(gloss)) {
+                val found = glosses(name) ?: return null
+                if (found.isNotEmpty()) return name to found
+            }
+            return "" to emptyList()
+        }
         // Saved and bundled meanings of a card. A reference note such as "Số nhiều của child" brings in the senses of
         // the word it points at, at most MAX_REFERENCE_HOPS deep and never twice, so a cycle cannot loop.
         suspend fun expand(list: List<String>, seen: MutableSet<String>, hops: Int): Set<String>? {
             val out = HashSet<String>()
             for (gloss in list) {
                 out += fragments(gloss)
-                val base = reference(gloss) ?: continue
-                if (hops >= MAX_REFERENCE_HOPS || !seen.add(base)) continue
-                out += expand(glosses(base) ?: return null, seen, hops + 1) ?: return null
+                if (hops >= MAX_REFERENCE_HOPS || references(gloss).isEmpty()) continue
+                val (base, found) = resolve(gloss) ?: return null
+                if (found.isEmpty() || !seen.add(base)) continue
+                out += expand(found, seen, hops + 1) ?: return null
             }
             return out
         }
@@ -158,8 +182,8 @@ internal object QuizChoices {
             return expand(listOf(card.gloss) + bundled, mutableSetOf(key(card)), 0)
         }
         // A saved note that only points at a word the dictionary cannot translate gives nothing to compare: fill-in.
-        // A note followed by its own translation, as "Viết tắt của electronic magazine: tạp chí điện tử", still can.
-        reference(target.gloss)?.let { base -> if (own.all { it == base } && glosses(base).isNullOrEmpty()) return emptyList() }
+        // A note followed by its own translation, as "Viết tắt của Electronic Magazine (Tạp chí điện tử)", still can.
+        if (pointsOnly(target.gloss) && resolve(target.gloss)?.second.isNullOrEmpty()) return emptyList()
         val targetMeanings = meanings(target) ?: return emptyList()
         val candidates = all.asSequence()
             .filter { key(it) != key(target) }

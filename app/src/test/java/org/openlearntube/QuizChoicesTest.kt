@@ -61,6 +61,11 @@ class QuizChoicesTest {
             "Làm chán nản, làm ngã lòng; làm buồn, làm sầu não, làm phiền muộn.", "Làm giảm (giá), làm giảm sút; làm chậm trễ, làm đình trệ.",
             "Làm yếu đi, làm suy nhược.", "Ấn xuống, nén xuống, kéo xuống, đẩy xuống, hạ xuống.",
         ),
+        "c" to listOf("100 (chữ số La Mã).", "Trăm đô la.", "Đô.", "Số lượng thứ ba đã biết.", "Côcain.",
+            "Người thứ ba, vật thứ ba (trong giả thiết).", "Vật hình c."),
+        "c/n" to listOf("Từ viết tắt từ chữ đầu với cách đọc từng chữ cái của credit note (“giấy báo có”)."),
+        "c/ns" to listOf("Số nhiều của C/N"),
+        "hundred" to listOf("Trăm.", "Trăm; hàng trăm.", "Hạt, khu vực (ở Anh)."),
         "add" to listOf("(+ up, together) cộng.", "Thêm vào, làm tăng thêm.", "Nói thêm.", "Kế vào, tính vào, gộp vào."),
         "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
@@ -160,9 +165,12 @@ class QuizChoicesTest {
     }
 
     @Test fun aReferenceNoteBringsInTheSensesOfItsWord() {
-        assertEquals("add", QuizChoices.reference("Quá khứ và phân từ quá khứ của add"))
-        assertEquals("marihuana", QuizChoices.reference("Cách viết khác : marihuana."))
-        assertNull(QuizChoices.reference("Cái của anh, cái của chị."))
+        assertEquals(listOf("add"), QuizChoices.references("Quá khứ và phân từ quá khứ của add"))
+        assertEquals(listOf("marihuana.", "marihuana"), QuizChoices.references("Cách viết khác : marihuana."))
+        assertEquals(listOf("electronic magazine"), QuizChoices.references("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
+        assertTrue(QuizChoices.references("Cái của anh, cái của chị.").isEmpty())
+        assertTrue(QuizChoices.pointsOnly("Số nhiều của C/N"))
+        assertFalse(QuizChoices.pointsOnly("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
         // "added" is only a pointer to add, so "Thêm vào, làm tăng thêm." is a right answer and never a distractor.
         val added = card("added", "Quá khứ và phân từ quá khứ của add"); val add = card("add", "Thêm vào, làm tăng thêm.")
         val cat = card("cat", "Con mèo."); val mountain = card("mountain", "Núi.")
@@ -174,6 +182,12 @@ class QuizChoicesTest {
         val unknown = card("zzz", "Quá khứ và phân từ quá khứ của qqq")
         assertTrue(choices(unknown, listOf(unknown, cat, mountain)).isEmpty())
         assertTrue(choices(added, listOf(added, cat, mountain)) { if (it == "add") null else bundled[it].orEmpty() }.isEmpty())
+        // The whole headword "C/N" is read before its first letter: "c" also means "Trăm đô la.", "c/n" does not.
+        assertEquals(listOf("c/n", "c"), QuizChoices.references("Số nhiều của C/N"))
+        val notes = card("c/ns", "Số nhiều của C/N"); val hundred = card("hundred", "Trăm.")
+        assertEquals(setOf(notes.gloss, hundred.gloss, mountain.gloss), choices(notes, listOf(notes, hundred, mountain)).toSet())
+        // cat is still vetoed there: its bundled sense "báo" is a word of "giấy báo có", the translation c/n points at.
+        assertTrue(choices(notes, listOf(notes, hundred, cat)).isEmpty())
         // Notes pointing at each other end after a bounded number of reads.
         val loop = mapOf("x" to listOf("Số nhiều của y"), "y" to listOf("Số nhiều của x"))
         val ring = card("x", "Số nhiều của y")
