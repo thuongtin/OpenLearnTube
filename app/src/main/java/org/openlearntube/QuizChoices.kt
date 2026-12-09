@@ -19,6 +19,7 @@ internal object QuizChoices {
     /** Stands for an object slot such as "(ai)"; it matches up to [MAX_SLOT_WORDS] words, as "ai đó" does. */
     const val SLOT = "\uE000"
     private const val MAX_SLOT_WORDS = 4
+    private const val MAX_REFERENCE_HOPS = 2
 
     /** "(nghĩa đen) & (nghĩa bóng)" and its spellings say a sense is both literal and figurative. */
     private val literalAndFigurative = Regex("""[(<]\s*(?:nghĩa\s+)?đen\s*\)?\s*&\s*\(?\s*(?:nghĩa\s+)?bóng\s*[)>]*""")
@@ -69,21 +70,28 @@ internal object QuizChoices {
     private fun only(group: String, labels: Set<String>) =
         group.split(',', ';').map { it.trim().trimEnd('.', '…', ' ') }.let { items -> items.any { it.isNotEmpty() } && items.all { it.isEmpty() || it in labels } }
 
-    /**
-     * Drops a note that only points at another word, as "Số nhiều của" or "Cách viết khác :" does, and keeps what
-     * follows it: the word pointed at and any translation, as in "Viết tắt của Electronic Magazine (Tạp chí điện tử)".
-     */
-    private fun withoutReferenceNote(text: String): String {
-        otherSpelling.find(text)?.let { return "," + text.substring(it.range.last + 1) }
+    /** What follows a note that only points at another word, as "add." in "Số nhiều của add.", or null. */
+    private fun afterReferenceNote(text: String): String? {
+        otherSpelling.find(text)?.let { return text.substring(it.range.last + 1) }
         val at = text.indexOf(" của ")
-        if (at < 0) return text
+        if (at < 0) return null
         val note = text.substring(0, at).replace(parenthesized, " ").split(nonWord).filter { it.isNotEmpty() }.joinToString(" ")
-        return if (note in referenceNotes) "," + text.substring(at + " của ".length) else text
+        return if (note in referenceNotes) text.substring(at + " của ".length) else null
     }
+
+    private fun clean(gloss: String) = normalizeStudyText(gloss).replace(bracketed, " ")
+
+    /**
+     * The word a reference note points at, as "add" in "Quá khứ và phân từ quá khứ của add", or null when the gloss
+     * is no such note. The note itself says nothing about meaning, so [choices] reads that word's senses instead.
+     */
+    fun reference(gloss: String): String? =
+        afterReferenceNote(clean(gloss))?.split(separators)?.first()?.let(::collapseStudyWhitespace)?.takeIf { it.isNotEmpty() }
 
     /** The short meanings inside one gloss, normalized, e.g. "Rộng, lớn, to." to rộng / lớn / to. */
     fun fragments(gloss: String): Set<String> =
-        withoutReferenceNote(normalizeStudyText(gloss).replace(bracketed, " "))
+        // Only the note is dropped: the word it points at and any translation after it still count.
+        clean(gloss).let { text -> afterReferenceNote(text)?.let { "," + it } ?: text }
             .replace(literalAndFigurative, ",")
             .replace(parenthesized) {
                 when {
@@ -102,7 +110,7 @@ internal object QuizChoices {
 
     /**
      * True when one meaning repeats the other whole word for word, as "xe" does inside "xe lửa". A [SLOT] stands
-     * for a few words, so "làm (ai) buồn bã" repeats "làm ai đó buồn bã".
+     * for a few words or none, so "làm (ai) buồn bã" repeats "làm ai đó buồn bã" and contains "làm buồn".
      */
     fun overlaps(a: String, b: String): Boolean = within(words(a), words(b)) || within(words(b), words(a))
 
@@ -112,7 +120,9 @@ internal object QuizChoices {
     private fun matches(pattern: List<String>, i: Int, text: List<String>, j: Int): Boolean = when {
         i == pattern.size -> true
         pattern[i] == SLOT -> (0..MAX_SLOT_WORDS).any { j + it <= text.size && matches(pattern, i + 1, text, j + it) }
-        else -> j < text.size && pattern[i] == text[j] && matches(pattern, i + 1, text, j + 1)
+        j >= text.size -> false
+        // A slot in the searched meaning may hold nothing, so "làm buồn" is inside "làm (ai) buồn bã".
+        else -> pattern[i] == text[j] && matches(pattern, i + 1, text, j + 1) || text[j] == SLOT && matches(pattern, i, text, j + 1)
     }
 
     fun conflict(a: Set<String>, b: Set<String>): Boolean = a.any { x -> b.any { y -> overlaps(x, y) } }
@@ -126,13 +136,31 @@ internal object QuizChoices {
     suspend fun choices(target: Card, all: List<Card>, senses: suspend (String) -> List<String>?): List<String> {
         val own = fragments(target.gloss)
         if (own.isEmpty()) return emptyList()
-        val known = HashMap<String, Set<String>?>()
-        suspend fun meanings(card: Card): Set<String>? {
-            val word = key(card)
-            if (word !in known) known[word] = senses(word)?.flatMapTo(HashSet()) { fragments(it) }
+        val known = HashMap<String, List<String>?>()
+        suspend fun glosses(word: String): List<String>? {
+            if (word !in known) known[word] = senses(word)
             return known[word]
         }
-        val targetMeanings = (meanings(target) ?: return emptyList()) + own
+        // Saved and bundled meanings of a card. A reference note such as "Số nhiều của child" brings in the senses of
+        // the word it points at, at most MAX_REFERENCE_HOPS deep and never twice, so a cycle cannot loop.
+        suspend fun expand(list: List<String>, seen: MutableSet<String>, hops: Int): Set<String>? {
+            val out = HashSet<String>()
+            for (gloss in list) {
+                out += fragments(gloss)
+                val base = reference(gloss) ?: continue
+                if (hops >= MAX_REFERENCE_HOPS || !seen.add(base)) continue
+                out += expand(glosses(base) ?: return null, seen, hops + 1) ?: return null
+            }
+            return out
+        }
+        suspend fun meanings(card: Card): Set<String>? {
+            val bundled = glosses(key(card)) ?: return null
+            return expand(listOf(card.gloss) + bundled, mutableSetOf(key(card)), 0)
+        }
+        // A saved note that only points at a word the dictionary cannot translate gives nothing to compare: fill-in.
+        // A note followed by its own translation, as "Viết tắt của electronic magazine: tạp chí điện tử", still can.
+        reference(target.gloss)?.let { base -> if (own.all { it == base } && glosses(base).isNullOrEmpty()) return emptyList() }
+        val targetMeanings = meanings(target) ?: return emptyList()
         val candidates = all.asSequence()
             .filter { key(it) != key(target) }
             .sortedBy { it.id }.distinctBy { key(it) }.toList()

@@ -57,6 +57,11 @@ class QuizChoicesTest {
             "Thân mến.",
         ),
         "sadden" to listOf("Làm (ai) buồn rầu, làm (ai) buồn bã."),
+        "depress" to listOf(
+            "Làm chán nản, làm ngã lòng; làm buồn, làm sầu não, làm phiền muộn.", "Làm giảm (giá), làm giảm sút; làm chậm trễ, làm đình trệ.",
+            "Làm yếu đi, làm suy nhược.", "Ấn xuống, nén xuống, kéo xuống, đẩy xuống, hạ xuống.",
+        ),
+        "add" to listOf("(+ up, together) cộng.", "Thêm vào, làm tăng thêm.", "Nói thêm.", "Kế vào, tính vào, gộp vào."),
         "hard copy" to listOf("Dạng in trên giấy của một tài liệu, trái ngược với phiên bản kỹ thuật số"),
     )
     private val lookups = mutableListOf<String>()
@@ -154,6 +159,29 @@ class QuizChoicesTest {
         assertTrue(choices(quit, listOf(quit, abandoning, cat)).isEmpty())
     }
 
+    @Test fun aReferenceNoteBringsInTheSensesOfItsWord() {
+        assertEquals("add", QuizChoices.reference("Quá khứ và phân từ quá khứ của add"))
+        assertEquals("marihuana", QuizChoices.reference("Cách viết khác : marihuana."))
+        assertNull(QuizChoices.reference("Cái của anh, cái của chị."))
+        // "added" is only a pointer to add, so "Thêm vào, làm tăng thêm." is a right answer and never a distractor.
+        val added = card("added", "Quá khứ và phân từ quá khứ của add"); val add = card("add", "Thêm vào, làm tăng thêm.")
+        val cat = card("cat", "Con mèo."); val mountain = card("mountain", "Núi.")
+        assertTrue(choices(added, listOf(added, add, cat)).isEmpty())
+        assertEquals(setOf(added.gloss, cat.gloss, mountain.gloss), choices(added, listOf(added, add, cat, mountain)).toSet())
+        // The same holds the other way round: a saved note pointing at the target is not a distractor for it.
+        assertEquals(setOf(add.gloss, cat.gloss, mountain.gloss), choices(add, listOf(add, added, cat, mountain)).toSet())
+        // A pointer to a word the dictionary cannot translate, or cannot read, leaves nothing to compare: fill-in.
+        val unknown = card("zzz", "Quá khứ và phân từ quá khứ của qqq")
+        assertTrue(choices(unknown, listOf(unknown, cat, mountain)).isEmpty())
+        assertTrue(choices(added, listOf(added, cat, mountain)) { if (it == "add") null else bundled[it].orEmpty() }.isEmpty())
+        // Notes pointing at each other end after a bounded number of reads.
+        val loop = mapOf("x" to listOf("Số nhiều của y"), "y" to listOf("Số nhiều của x"))
+        val ring = card("x", "Số nhiều của y")
+        lookups.clear()
+        assertEquals(3, choices(ring, listOf(ring, cat, mountain)) { lookups += it; loop[it] ?: bundled[it].orEmpty() }.size)
+        assertTrue(lookups.size <= 4)
+    }
+
     @Test fun aReferenceNoteKeepsItsTranslation() {
         // "Viết tắt của Electronic Magazine (Tạp chí điện tử)." still says ezine means "tạp chí điện tử".
         assertEquals(setOf("electronic magazine", "tạp chí điện tử"), QuizChoices.fragments("Viết tắt của Electronic Magazine (Tạp chí điện tử)."))
@@ -179,6 +207,8 @@ class QuizChoicesTest {
         assertTrue(QuizChoices.overlaps("làm $slot buồn bã", "làm ai đó buồn bã"))
         assertTrue(QuizChoices.overlaps("làm buồn bã", "làm $slot buồn bã"))
         assertTrue(QuizChoices.overlaps("buồn bã", "làm $slot buồn bã"))
+        // The slot may also hold nothing: depress "làm buồn" is inside sadden "làm (ai) buồn rầu".
+        assertTrue(QuizChoices.overlaps("làm buồn", "làm $slot buồn rầu"))
         // A slot alone never makes two meanings meet: "cho $slot mượn" and "cho ai đó ăn" differ after the slot.
         assertTrue(!QuizChoices.overlaps("cho $slot mượn", "cho ai đó ăn"))
         val sadden = card("sadden", "Làm (ai) buồn rầu, làm (ai) buồn bã."); val upset = card("upset", "Làm ai đó buồn bã.")
@@ -186,6 +216,10 @@ class QuizChoicesTest {
         assertTrue(choices(sadden, listOf(sadden, upset, mountain)).isEmpty())
         assertTrue(choices(upset, listOf(upset, sadden, mountain)).isEmpty())
         assertEquals(setOf(sadden.gloss, mountain.gloss, cat.gloss), choices(sadden, listOf(sadden, upset, mountain, cat)).toSet())
+        val depress = card("depress", "Làm chán nản.")
+        assertTrue(choices(sadden, listOf(sadden, depress, cat)).isEmpty())
+        assertEquals(setOf(sadden.gloss, mountain.gloss, cat.gloss), choices(sadden, listOf(sadden, depress, mountain, cat)).toSet())
+        assertTrue(choices(depress, listOf(depress, sadden, cat)).isEmpty())
     }
 
     @Test fun aCompatiblePairIsFoundWhicheverCandidateIsVettedFirst() {
