@@ -231,7 +231,9 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar).padding(start=4.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically) {
+        // The lesson's own bar also carries its title, study switch, bookmark and pack offer.
+        if(m.page=="watch") WatchTopBar(m,goBack)
+        else if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar).padding(start=4.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=goBack,modifier=Modifier.buttonSemantics("Quay lại",true,remember { ButtonFocus() },onClick=goBack)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
             }

@@ -1,8 +1,7 @@
 package org.openlearntube
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -18,19 +17,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -202,156 +196,144 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         setContinuous={ on -> if(on) { service?.continuous();pl.play() } else stopAt?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
     )
+    // PRD F2: a caption tap seeks, then the learner picks once or loop. With touch exploration,
+    // continuous play would move the cue and word chips on before a screen reader user reaches
+    // them, so the caption plays once and stops.
+    val choose={ line:Line ->
+        if(screenReader) service?.listen(line,false)
+        else { service?.continuous();pl.seekTo(line.start);pl.play() }
+        Unit
+    }
+    val listState=rememberLazyListState()
     LessonWithLookup(m,s,closeLookup) { width,height ->
         val expanded=studying && width>=840.dp
         val compact=compactStudyControls(height,expanded)
-        val player=@Composable { playerWidth:Dp ->
-            // Reserve space for learning controls in landscape and short split-screen windows.
-            val playerHeight=minOf(220.dp,playerWidth * (9f/16f),height * .45f)
-            AndroidView(factory={c-> PlayerView(c.inAppLanguage()).apply { player=pl; contentDescription="Trình phát video" }},update={it.player=pl;it.useController=problem==null},onRelease={it.player=null},modifier=Modifier.fillMaxWidth().height(playerHeight))
-            // Keep buffering feedback next to the player even deep in the transcript.
-            if(problem==null && waitingMediaId==v.id) {
-                Text("Đang đệm video…",Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)
-                    .testTag("playback-buffering-status")
-                    .semantics { liveRegion=LiveRegionMode.Polite })
-            }
-        }
+        val waiting=waitingMediaId==v.id
         val card=@Composable {
             StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning)
             if(compact) PlaybackModes(actions,inline=true)
         }
-        val lesson=@Composable { modifier:Modifier,withCard:Boolean ->
-            LazyColumn(modifier,contentPadding=PaddingValues(vertical=12.dp)) {
-                item {
-                    Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        if(!m.learning) LessonIdentity(m,v)
-                        if(problem!=null) {
-                            InlineBanner(problem.message,error=true)
-                            if(!m.refreshDenied(pl.currentMediaItem)) Actions {
-                                if(problem.canRetry) StudyButton("Thử phát lại",AppIcons.Replay,Emphasis.Tonal,!m.busy) {
-                                    // Retry only the current MediaSource at its retained position.
-                                    if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
-                                        !m.refreshDenied(pl.currentMediaItem)) {
-                                        pl.prepare();pl.play()
-                                    }
-                                }
-                                if(problem.canRefreshLink && shownError!=null) StudyButton("Lấy liên kết phát mới",AppIcons.Autorenew,Emphasis.Outlined,!m.busy) {
-                                    m.refreshFailedLink(v,shownError)
-                                }
-                            }
-                        }
-                        if(m.learning) {
-                            if("en" in v.savedCaptions) InlineBanner("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
-                            if("vi" in v.savedCaptions) InlineBanner("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
-                            if("vi" in v.unloadedCaptions && "vi" !in v.savedCaptions &&
-                                ("en" !in v.rateLimitedCaptions || "en" in v.savedCaptions)) {
-                                InlineBanner(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.",
-                                    AppIcons.WarningAmber)
-                            }
-                            if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
-                            else if(lines.isEmpty()) InlineBanner(
-                                enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.",
-                                AppIcons.WarningAmber,
-                            )
-                        }
-                        Actions {
-                            StudyButton(if(m.learning)"Tắt chế độ Học" else "Bật chế độ Học",AppIcons.MenuBook,
-                                if(m.learning) Emphasis.Outlined else Emphasis.Tonal) {
-                                m.toggleLearning()
-                                // The quiz owns its cue end independently of the study display mode.
-                                if(service?.quizSample==null) service?.continuous()
-                            }
-                        }
-                        if(!m.learning) Text("Học từng câu: nghe lại, chạm từ để tra và lưu vào sổ từ.",
-                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        if(withCard) card()
-                        if(!m.learning) {
-                            if(v.pendingCaptions.any { it.language=="en" }) {
-                                Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
-                            } else if(lines.isEmpty() && enFailure!=null) Text(enFailure)
-                        }
-                        if(showTranscript) TranscriptHeader(v.en?.auto==true)
-                        else {
-                            if(m.learning) LessonIdentity(m,v)
-                            LessonDownloads(m,v,pl)
+        val notices=@Composable {
+            if(problem!=null) {
+                InlineBanner(problem.message,error=true)
+                if(!m.refreshDenied(pl.currentMediaItem)) Actions {
+                    if(problem.canRetry) StudyButton("Thử phát lại",AppIcons.Replay,Emphasis.Tonal,!m.busy) {
+                        // Retry only the current MediaSource at its retained position.
+                        if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
+                            !m.refreshDenied(pl.currentMediaItem)) {
+                            pl.prepare();pl.play()
                         }
                     }
-                }
-                if(showTranscript) itemsIndexed(lines) { i,line ->
-                    // PRD F2: a caption tap seeks, then the learner picks once or loop. With touch
-                    // exploration, continuous play would move the cue and word chips on before a
-                    // screen reader user reaches them, so the caption plays once and stops.
-                    val choose={
-                        if(screenReader) service?.listen(line,false)
-                        else { service?.continuous();pl.seekTo(line.start);pl.play() }
-                        Unit
-                    }
-                    TranscriptRow(line,i+1,line==current,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này",choose)
-                }
-                if(showTranscript) item {
-                    // Hiding lyrics also collapses a long transcript without changing the cue or loop.
-                    Column(Modifier.padding(horizontal=16.dp).padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        LessonIdentity(m,v)
-                        LessonDownloads(m,v,pl)
+                    if(problem.canRefreshLink && shownError!=null) StudyButton("Lấy liên kết phát mới",AppIcons.Autorenew,Emphasis.Outlined,!m.busy) {
+                        m.refreshFailedLink(v,shownError)
                     }
                 }
+            }
+            if(m.learning) {
+                if("en" in v.savedCaptions) InlineBanner("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
+                if("vi" in v.savedCaptions) InlineBanner("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
+                if("vi" in v.unloadedCaptions && "vi" !in v.savedCaptions &&
+                    ("en" !in v.rateLimitedCaptions || "en" in v.savedCaptions)) {
+                    InlineBanner(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.",
+                        AppIcons.WarningAmber)
+                }
+                if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
+                else if(lines.isEmpty()) InlineBanner(
+                    enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.",
+                    AppIcons.WarningAmber,
+                )
+            } else {
+                // The app bar names the channel; following it is a watching action, kept out of study.
+                VideoChannel(m,v)
+                Text("Học từng câu: bật Học trên thanh trên cùng để nghe lại, chạm từ để tra và lưu vào sổ từ.",
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(v.pendingCaptions.any { it.language=="en" }) {
+                    Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
+                } else if(lines.isEmpty() && enFailure!=null) Text(enFailure)
+                // Watching only: the pack offer sits right under the video. While studying it is
+                // in the app bar so it never waits below the transcript.
+                PackChoices(m,v,pl)
             }
         }
-        if(expanded) Row(Modifier.fillMaxWidth().weight(1f)) {
-            Column(Modifier.weight(.58f).fillMaxHeight()) {
-                player(width*.58f)
-                lesson(Modifier.weight(1f),false)
+        val header=@Composable { withCard:Boolean ->
+            Column(Modifier.padding(horizontal=SIDE,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                notices()
+                if(withCard) card()
+                if(showTranscript) TranscriptHeader(v.en?.auto==true)
             }
-            VerticalDivider()
-            Column(Modifier.weight(.42f).fillMaxHeight()) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement=Arrangement.spacedBy(12.dp)) { card() }
-                StudyControls(actions,compact)
+        }
+        val transcript=@Composable { modifier:Modifier,withCard:Boolean,follow:Boolean ->
+            TranscriptList(listState,lines,current ?: service?.studied,showTranscript,follow,screenReader,choose,modifier) {
+                header(withCard)
             }
-        } else {
-            player(width)
-            lesson(Modifier.weight(1f),studying)
-            if(studying) StudyControls(actions,compact)
+        }
+        val pinnedCard=@Composable { modifier:Modifier ->
+            Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal=SIDE,vertical=6.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) { card() }
+        }
+        // Every layout keeps the player as the first child of the same start column, so the Study
+        // switch and the two-pane switch only resize it. Composing it anywhere else re-attaches its
+        // SurfaceView, and a paused or finished player has no new frame to draw there: the picture
+        // stays black until playback resumes.
+        Row(Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.weight(if(expanded) .58f else 1f).fillMaxHeight()) {
+                // One unconditional call: a call inside an if or a when branch is its own group.
+                val share=when { expanded -> .5f; studying -> STUDY_PLAYER_SHARE; else -> WATCH_PLAYER_SHARE }
+                PlayerFrame(pl,v,problem!=null,waiting,if(expanded) width*.58f else width,height*share)
+                when {
+                    // Enjoy's wide layout: the video, the sentence and its controls on the start
+                    // side, the transcript beside them.
+                    expanded -> {
+                        pinnedCard(Modifier.weight(1f))
+                        StudyControls(actions,compact)
+                    }
+                    studying -> {
+                        // What is left under the player and above the footer decides the layout: a
+                        // tall window keeps the sentence card in place, so the transcript scrolls alone
+                        // and can follow playback. When pinning would squeeze the transcript, the card
+                        // scrolls with it instead.
+                        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                            // Body text scale: Android scales large sp values less than body text.
+                            val text=with(LocalDensity.current) { 16.sp.toDp() }/16.dp
+                            val cardMax=pinnedCardMax(height,maxHeight,MIN_TRANSCRIPT_SPACE*text,MIN_PINNED_CARD*text)
+                            Column(Modifier.fillMaxSize()) {
+                                if(cardMax!=null) pinnedCard(Modifier.heightIn(max=cardMax))
+                                transcript(Modifier.fillMaxWidth().weight(1f),cardMax==null,cardMax!=null)
+                            }
+                        }
+                        StudyControls(actions,compact)
+                    }
+                    else -> transcript(Modifier.fillMaxWidth().weight(1f),false,false)
+                }
+            }
+            if(expanded) {
+                VerticalDivider()
+                transcript(Modifier.weight(.42f).fillMaxHeight(),false,true)
+            }
         }
     }
 }
 
-@Composable private fun LessonIdentity(m:Desk,v:Video) {
-    Text(v.title,Modifier.padding(top=4.dp).semantics { heading() },style=MaterialTheme.typography.titleLarge)
-    VideoChannel(m,v)
-    val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
-    val marked=marks.any{it.id==v.id}
-    StudyButton(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài",if(marked) AppIcons.Bookmark else AppIcons.BookmarkBorder,Emphasis.Outlined) {
-        m.work {if(marked)m.dao.unmark(v.id) else m.dao.bookmark(Bookmark(v.id,v.title))}
-    }
-}
+/** Below this lesson height the sentence card scrolls with the transcript instead of staying in place. */
+internal val PIN_CARD_HEIGHT=600.dp
+/** The transcript keeps at least this much room beside a pinned card, scaled with the body text. */
+internal val MIN_TRANSCRIPT_SPACE=160.dp
+/** A pinned card shorter than this, scaled with the body text, scrolls with the transcript instead. */
+internal val MIN_PINNED_CARD=120.dp
 
-@Composable private fun LessonDownloads(m:Desk,v:Video,pl:Player) {
-    val inPack=(v.video ?: v.audio)?.startsWith("file:")==true
-    val savedEn="en" in v.savedCaptions
-    // A running transfer is shown, with its cancel button, in the page frame instead.
-    val offer=m.activeDownload==null && !v.en?.lines.isNullOrEmpty() && !savedEn && !inPack
-    if(!inPack && !savedEn && !offer) return
-    val scheme=MaterialTheme.colorScheme
-    SectionCard(padding=0.dp) {
-        Column(Modifier.padding(start=16.dp,end=16.dp,top=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Tải về để học offline")
-            if(inPack) StudyButton(if(v.id==Sample.id)"Mở lại bài mẫu gốc" else "Mở nguồn trực tuyến để chọn gói khác",AppIcons.Autorenew,
-                Emphasis.Outlined) { m.open(v.id,pl.currentPosition,fresh=true) }
-            if(savedEn) Text("Chưa thể tải gói mới bằng bản lời EN đã lưu.",style=MaterialTheme.typography.bodyMedium)
-            if(offer && "vi" in v.savedCaptions && m.showVi) Text("Gói mới không gồm bản lời VI đã lưu.",style=MaterialTheme.typography.bodyMedium)
-        }
-        if(offer) {
-            val vb=if(!v.split)v.videoBytes else v.videoBytes?.let {size->v.audioBytes?.plus(size)}
-            fun estimate(n:Long?)=n?.let { "Ước tính ${sizeLabel(it,roundUp=true)}" } ?: "Chưa rõ dung lượng"
-            Column {
-                ListRow("Tải chỉ âm thanh",if(v.audio!=null) estimate(v.audioBytes) else "Nguồn không có luồng âm thanh riêng",
-                    AppIcons.Headphones,v.audio!=null,AppIcons.Download) { m.download("audio") }
-                ListRow("Tải video có tiếng",if(v.video!=null) estimate(vb) else "Nguồn không có luồng video",
-                    AppIcons.Videocam,v.video!=null,AppIcons.Download) { m.download("video") }
-            }
-            Text("Gói tải kèm lời EN để học khi không có mạng.",Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp),
-                style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-        } else Spacer(Modifier.height(4.dp))
-    }
+/**
+ * The most a pinned sentence card may take of [space], the room under the player and above the
+ * footer, or null when the card should scroll with the transcript. Pinning never leaves the
+ * transcript less than [minTranscript], so a tall player (an audio-only pack with its label, or a
+ * wide video) cannot squeeze the list to nothing.
+ */
+internal fun pinnedCardMax(lesson:Dp,space:Dp,minTranscript:Dp,minCard:Dp):Dp? {
+    if(lesson<PIN_CARD_HEIGHT) return null
+    val card=minOf(lesson*.4f,space-minTranscript)
+    return card.takeIf { it>=minCard }
 }
+/** The most of the lesson height the video takes while watching, leaving room for the notices below. */
+internal const val WATCH_PLAYER_SHARE=.6f
+/** The video's share of the lesson height while studying; a portrait tablet still fits 16:9 across its width. */
+internal const val STUDY_PLAYER_SHARE=.4f
+private val SIDE=12.dp
