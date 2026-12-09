@@ -28,9 +28,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import org.openlearntube.ui.AppIcons
 import org.openlearntube.ui.Dimens
 import org.openlearntube.ui.StudyType
@@ -108,7 +110,13 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     }
 }
 
-/** A word in the studied sentence. Tapping it opens the lookup for that word. */
+/** Spoken after a word that is already in the notebook. */
+internal const val SAVED_WORD_STATE="đã lưu"
+
+/**
+ * A word in the studied sentence. Tapping it opens the lookup for that word. A [saved] word,
+ * already in the notebook, is outlined and bold in the primary colour, as Vocabulary draws it.
+ */
 @Composable internal fun WordChip(
     word:String,
     ipa:String?,
@@ -116,25 +124,30 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     chosen:Boolean,
     large:Boolean,
     modifier:Modifier=Modifier,
+    saved:Boolean=false,
     onClick:()->Unit,
 ) {
     val scheme=MaterialTheme.colorScheme
+    val shape=MaterialTheme.shapes.small
+    val style=if(large) StudyType.sentenceLarge else StudyType.sentence
     Column(
         modifier.semantics {
             if(chosen) selected=true
             // buttonSemantics clears the visible IPA line, so say it as the chip's state.
-            if(showIpa && !ipa.isNullOrBlank()) stateDescription="/$ipa/"
+            val state=listOfNotNull(SAVED_WORD_STATE.takeIf { saved },ipa?.takeIf { showIpa && it.isNotBlank() }?.let { "/$it/" })
+            if(state.isNotEmpty()) stateDescription=state.joinToString(", ")
         }.buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
             .heightIn(min=if(showIpa) 56.dp else Dimens.touch).widthIn(min=Dimens.touch)
-            .clip(MaterialTheme.shapes.small)
+            .clip(shape)
             .background(if(chosen) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .then(if(saved) Modifier.border(2.dp,scheme.primary,shape) else Modifier)
             .clickable(onClick=onClick)
             .padding(horizontal=6.dp,vertical=4.dp),
         horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.Center,
     ) {
-        Text(word,style=if(large) StudyType.sentenceLarge else StudyType.sentence,
-            color=if(chosen) scheme.onPrimaryContainer else scheme.onSurface)
+        Text(word,style=if(saved) style.copy(fontWeight=FontWeight.SemiBold) else style,
+            color=when { chosen->scheme.onPrimaryContainer; saved->scheme.primary; else->scheme.onSurface })
         // Keep the slot while a dictionary read is pending so the row does not jump.
         if(showIpa) Text(ipa?.let { "/$it/" } ?: " ",
             style=if(large) StudyType.ipaWordLarge else StudyType.ipaWord,color=scheme.onSurfaceVariant)
@@ -156,6 +169,10 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
 ) {
     val scheme=MaterialTheme.colorScheme
     val words=remember(cue) { cue?.let { tokens.findAll(it.text).toList() }.orEmpty() }
+    // Collect on the main thread, where composition reads the notebook, so a new card never
+    // writes this state from Room's thread.
+    val cards by remember(m) { m.dao.cards() }.collectAsState(emptyList(),Dispatchers.Main)
+    val saved=remember(cue,cards) { cue?.let { savedWordIndices(it.text,cards) }.orEmpty() }
     LaunchedEffect(words,m.showIpa,m.hidden) { if(m.showIpa && !m.hidden) m.requestIpa(words.map { it.value }) }
     Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,color=scheme.surfaceContainerLow) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -196,7 +213,8 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
                             key(i) {
                                 val chosen=s!=null && s.cue==cue && i in s.first..s.last
                                 val target=returnTo!=null && returnTo.cue==cue && returnTo.first==i
-                                WordChip(word.value,m.wordIpa[m.ipaKey(word.value)],m.showIpa,chosen,large,center.then(returning(target))) { m.pick(cue,i) }
+                                WordChip(word.value,m.wordIpa[m.ipaKey(word.value)],m.showIpa,chosen,large,center.then(returning(target)),
+                                    saved=i in saved) { m.pick(cue,i) }
                                 val end=words.getOrNull(i+1)?.range?.first ?: cue.text.length
                                 val tail=cue.text.substring(word.range.last+1,end).trim()
                                 if(tail.isNotEmpty()) Punctuation(tail,large,center)

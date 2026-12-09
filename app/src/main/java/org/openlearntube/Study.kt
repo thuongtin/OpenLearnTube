@@ -89,13 +89,14 @@ internal fun normalizeStudyText(text:String):String =
 internal fun clozeAnswerMatches(answer:String,term:String):Boolean =
     normalizeStudyText(answer)==normalizeStudyText(term)
 
-internal fun clozePrompt(sentence:String,lo:Int,hi:Int):String {
+/** Every place [sentence] shows the saved span [lo]..[hi], as the word ranges a cloze hides. */
+private fun clozeRanges(sentence:String,lo:Int,hi:Int):List<IntRange> {
     val selected=lo until hi
     val words=tokens.findAll(sentence).map { it.range }.toList()
     val first=words.indexOfFirst { it.first==lo }
     val last=words.indexOfFirst { it.last==selected.last }
     // A historical or imported non-token span still gets the exact saved blank.
-    if(first<0 || last<first) return sentence.replaceRange(lo,hi,"[…]")
+    if(first<0 || last<first) return listOf(selected)
     val target=normalizeStudyText(sentence.substring(lo,hi))
     val offset=last-first
     val hidden=mutableListOf<IntRange>()
@@ -107,11 +108,45 @@ internal fun clozePrompt(sentence:String,lo:Int,hi:Int):String {
             hidden[hidden.lastIndex]=previous.first..range.last
         } else hidden.add(range)
     }
+    return hidden
+}
+
+/** The blank that marks the answer itself. */
+internal const val CLOZE_BLANK="[…]"
+/** The mark over another saved answer in the same sentence, so one card never gives away the next. */
+internal const val CLOZE_COVER="…"
+
+/**
+ * [sentence] with the saved span [lo]..[hi] blanked wherever it occurs. [covered] are the spans of
+ * other cards saved from the same sentence: whatever of them the blank leaves visible is hidden
+ * behind a lighter mark.
+ */
+internal fun clozePrompt(sentence:String,lo:Int,hi:Int,covered:List<IntRange> = emptyList()):String {
+    val blanks=clozeRanges(sentence,lo,hi)
+    // The part of a cover outside every blank, without the spaces at its edges: a sibling phrase
+    // "current conditions" around the answer "current" still hides "conditions".
+    fun outside(r:IntRange):List<IntRange> = blanks.fold(listOf(r)) { parts,b ->
+        parts.flatMap { p -> listOf(p.first..minOf(p.last,b.first-1),maxOf(p.first,b.last+1)..p.last) }.filterNot { it.isEmpty() }
+    }.mapNotNull { p ->
+        val text=sentence.substring(p.first,p.last+1)
+        val start=p.first+(text.length-text.trimStart().length)
+        val end=p.last-(text.length-text.trimEnd().length)
+        if(start<=end) start..end else null
+    }
+    val valid=covered.filter { it.first>=0 && it.last<sentence.length && !it.isEmpty() }
+    // Overlapping covers, such as "pick up" and "up my", merge into one mark.
+    val covers=mutableListOf<IntRange>()
+    for(r in valid.flatMap { clozeRanges(sentence,it.first,it.last+1) }.flatMap(::outside).sortedBy { it.first }) {
+        val previous=covers.lastOrNull()
+        if(previous!=null && r.first<=previous.last+1) covers[covers.lastIndex]=previous.first..maxOf(previous.last,r.last)
+        else covers+=r
+    }
+    val marks=(blanks.map { it to CLOZE_BLANK }+covers.map { it to CLOZE_COVER }).sortedBy { it.first.first }
     return buildString {
         var from=0
-        for(range in hidden) {
+        for((range,mark) in marks) {
             append(sentence,from,range.first)
-            append("[…]")
+            append(mark)
             from=range.last+1
         }
         append(sentence,from,sentence.length)

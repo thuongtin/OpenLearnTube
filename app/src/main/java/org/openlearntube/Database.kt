@@ -13,6 +13,9 @@ data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,v
                 val lo:Int,val hi:Int,val gloss:String,val createdDay:Long) {
     fun word() = sentence.substring(lo,hi)
     fun cloze() = clozePrompt(sentence,lo,hi)
+    /** The cloze with the answers of [cards] saved from this same sentence covered as well. */
+    fun cloze(cards:List<Card>) = clozePrompt(sentence,lo,hi,
+        cards.filter { it.id!=id && it.sentence==sentence && (it.lo!=lo || it.hi!=hi) }.map { it.lo until it.hi })
 }
 @Entity(foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
 data class ReviewState(@PrimaryKey val card:Long,val due:Long,val streak:Int=0,val days:Int=0,val ease:Double=2.5,val revision:Int=0)

@@ -475,7 +475,7 @@ internal fun packSize(bytes:Long):String {
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         SectionCard(padding=24.dp) {
             Eyebrow("Nhớ lại từ còn thiếu")
-            Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=StudyType.cloze)
+            Text(remember(c,cards){c.cloze(cards)},style=StudyType.cloze)
             Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         }
         if(!flip) {
@@ -582,7 +582,7 @@ internal fun packSize(bytes:Long):String {
                 } else {
                     SectionCard(padding=24.dp) {
                         Eyebrow("Điền từ còn thiếu")
-                        Text(remember(c.sentence,c.lo,c.hi){c.cloze()},style=StudyType.cloze)
+                        Text(remember(c,cards){c.cloze(cards)},style=StudyType.cloze)
                         // Approved by Ethan: the meaning hint stays on, as in the design.
                         if(c.gloss.isNotBlank()) Text("Nghĩa: ${c.gloss}",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
                     }
