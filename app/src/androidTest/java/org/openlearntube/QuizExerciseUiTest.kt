@@ -107,6 +107,50 @@ class QuizExerciseUiTest {
         Log.i("OLT-QuizExercise", "bothExercises=true wrongThenCorrect=true reveal=true scheduleUntouched=true events=1")
     }
 
+    @Test fun chosenMeaningKindCarriesOverToTheNextCard() {
+        assertEquals(0, runBlocking { dao.cards().first().size })
+        val dictionary = Dictionary(ui.activity.applicationContext)
+        fun bundled(word: String) = checkNotNull(dictionary.lookup(word).firstOrNull()).gloss
+        val water = save("water", bundled("water"), "Please bring water.")
+        val train = save("train", bundled("train"), "Take the train.")
+        val ticket = save("ticket", bundled("ticket"), "Keep your ticket safe.")
+        val schedules = listOf(water, train, ticket).associate { it.id to runBlocking { dao.schedule(it.id) } }
+
+        click("Quiz từ câu đã lưu")
+        ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
+        waitFor("Chọn nghĩa")
+        click("Chọn nghĩa")
+        ui.onNodeWithText("Chọn nghĩa của ticket").assertExists()
+        click(ticket.gloss); ui.onNodeWithText("Đúng!").assertExists()
+
+        click("Câu tiếp")
+        // Until the next card's choices are vetted, neither the cloze nor its meaning hint may show.
+        val clozeWhileLoading = ui.onAllNodes(input).fetchSemanticsNodes().size
+        val hintWhileLoading = showing("Nghĩa: ${train.gloss}")
+        // What the first frame after the tap showed, so a failure on a slow guest says which state leaked.
+        val firstFrame = "trainCloze=${showing(train.cloze())} ticketCloze=${showing(ticket.cloze())} " +
+            "kindSwitch=${ui.onAllNodes(hasText("Chọn nghĩa") and hasClickAction()).fetchSemanticsNodes().size} " +
+            "trainMeaning=${showing("Chọn nghĩa của train")}"
+        waitFor("Chọn nghĩa của train")
+        Log.i("OLT-Quiz", "carriedMeaning=true clozeWhileLoading=$clozeWhileLoading hintWhileLoading=$hintWhileLoading $firstFrame")
+        assertEquals(firstFrame, 0, clozeWhileLoading)
+        assertEquals(firstFrame, 0, hintWhileLoading)
+        ui.onNode(input).assertDoesNotExist()
+        ui.onNodeWithText("Đúng!").assertDoesNotExist()
+        listOf(water, train, ticket).forEach { ui.onNodeWithText(it.gloss).assertExists() }
+        click(train.gloss); ui.onNodeWithText("Đúng!").assertExists()
+
+        // Switching back to fill-in also carries over.
+        click("Điền từ")
+        click("Câu tiếp"); ui.waitUntil(15000) { showing(water.cloze()) == 1 }
+        ui.onNode(input).assertExists()
+        ui.onNodeWithText("Chọn nghĩa của water").assertDoesNotExist()
+        listOf(water, train, ticket).forEach {
+            assertEquals(schedules[it.id], runBlocking { dao.schedule(it.id) })
+            assertEquals(0, events(it.id))
+        }
+    }
+
     @Test fun learnerOwnGlossesOutsideAnyFixedListStillMakeAMeaningQuestion() {
         assertEquals(0, runBlocking { dao.cards().first().size })
         val apple = save("apple", "quả táo", "An apple a day.")

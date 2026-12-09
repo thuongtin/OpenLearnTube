@@ -287,7 +287,11 @@ class Desk internal constructor(
         QuizChoices.choices(card,cards) { word ->
             try { lookupSource(dictionary,word).map { it.gloss } }
             catch(e:CancellationException) { throw e }
-            catch(e:Exception) { null }
+            catch(e:Exception) {
+                // Only the failure kind: the word itself is the learner's own data.
+                android.util.Log.w("OLT-Quiz","meaning lookup failed: ${e.javaClass.simpleName}")
+                null
+            }
         }
     fun playQuizSample(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
