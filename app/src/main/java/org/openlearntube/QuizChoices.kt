@@ -214,7 +214,8 @@ internal object QuizChoices {
             if (conflict(targetMeanings, other)) continue
             val partner = vetted.firstOrNull { !conflict(label, it.second) }
             if (partner != null) {
-                return listOf(partner.first.gloss, candidate.gloss, target.gloss).shuffled(kotlin.random.Random(target.id))
+                // The quiz lays them out per question with [QuizOrder].
+                return listOf(partner.first.gloss, candidate.gloss, target.gloss)
             }
             vetted += candidate to label
         }

@@ -124,7 +124,8 @@ class ChannelsUiTest {
         // Back to the feed: the filter keeps only the upload known to have English captions.
         ui.runOnIdle { desk.back() }
         ui.runOnIdle { assertEquals("channels",desk.page) }
-        waitFor(hasText("Weather words"))
+        // The feed lists uploads below its header, so a lazy row may not be composed until scrolled to.
+        scrollTo(hasText("Weather words") and hasClickAction())
         ui.onNode(hasText("Chỉ video có phụ đề tiếng Anh") and switch).tap().assertIsOn()
         waitFor(hasText("Phrasal verbs at work"))
         ui.onAllNodes(hasText("Weather words")).assertCountEquals(0)
@@ -132,6 +133,8 @@ class ChannelsUiTest {
 
         // Unfollowing asks first, then leaves the channel page.
         ui.runOnIdle { desk.openChannel(a) }
+        // The channel page draws nothing until Room has answered with the followed channels.
+        waitFor(hasText("Bỏ theo dõi Fixture English") and hasClickAction())
         button("Bỏ theo dõi Fixture English").tap()
         ui.onNodeWithText("Bỏ theo dõi kênh?").assertExists()
         ui.onAllNodes(hasText("Bỏ theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).tap()
@@ -164,6 +167,8 @@ class ChannelsUiTest {
         ui.runOnIdle { desk.back() }
         for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp")) {
             scrollTo(hasText(label) and hasClickAction())
+            // Refresh is off until Room reports the followed channel to the page it came back to.
+            waitFor(hasText(label) and hasClickAction() and isEnabled())
             button(label).assertIsDisplayed().assertIsEnabled()
         }
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
@@ -178,15 +183,15 @@ class ChannelsUiTest {
         followFixture()
         ui.runOnIdle { desk.back() }
         // The follow banner stays up; the lists are still reachable because everything scrolls together.
-        ui.onNodeWithText("Đã theo dõi Fixture English.").assertExists()
+        waitFor(hasText("Đã theo dõi Fixture English."))
         val upload=hasText("Phrasal verbs at work") and hasClickAction()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(upload)
+        scrollTo(upload)
         ui.onNode(upload).assertIsDisplayed()
         val channelsTab=hasText("Kênh (1)") and hasClickAction()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(channelsTab)
+        scrollTo(channelsTab)
         ui.onNode(channelsTab).tap()
         val row=hasText("Fixture English") and hasClickAction()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
+        scrollTo(row)
         ui.onNode(row).assertIsDisplayed().tap()
         ui.runOnIdle { assertEquals("channel",desk.page) }
     }

@@ -62,8 +62,8 @@ internal val WATCH_BAR_HEIGHT=56.dp
             if(v!=null && pl!=null) {
                 StudySwitch(m.learning) {
                     m.toggleLearning()
-                    // The quiz owns its cue end independently of the study display mode.
-                    if(service?.quizSample==null) service?.continuous()
+                    // A card's sentence owns its cue end independently of the study display mode.
+                    if(service?.cardSample==null) service?.continuous()
                 }
                 BookmarkAction(m,v)
                 // While studying, the transcript fills the page; the pack offer moves here so it
@@ -99,7 +99,7 @@ internal val WATCH_BAR_HEIGHT=56.dp
             horizontalArrangement=Arrangement.spacedBy(6.dp),
         ) {
             val tint=if(on) scheme.onSecondaryContainer else scheme.primary
-            Icon(AppIcons.MenuBook,null,Modifier.size(18.dp),tint=tint)
+            TextIcon(AppIcons.MenuBook,18.dp,tint=tint)
             Text("Học",style=MaterialTheme.typography.labelLarge,color=tint)
         }
     }
@@ -149,7 +149,7 @@ private fun packOffer(m:Desk,v:Video)=m.activeDownload==null && !v.en?.lines.isN
         }
         if(offer) {
             val vb=if(!v.split)v.videoBytes else v.videoBytes?.let { size->v.audioBytes?.plus(size) }
-            fun estimate(n:Long?)=n?.let { "Ước tính ${sizeLabel(it,roundUp=true)}" } ?: "Chưa rõ dung lượng"
+            fun estimate(n:Long?)=n?.let { "Ước tính ${byteSize(it,roundUp=true)}" } ?: "Chưa rõ dung lượng"
             Column(if(framed) Modifier else Modifier.padding(horizontal=0.dp)) {
                 ListRow("Tải chỉ âm thanh",if(v.audio!=null) estimate(v.audioBytes) else "Nguồn không có luồng âm thanh riêng",
                     AppIcons.Headphones,v.audio!=null,AppIcons.Download) { chosen();m.download("audio") }

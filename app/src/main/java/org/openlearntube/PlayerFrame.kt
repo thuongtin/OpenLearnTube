@@ -64,7 +64,7 @@ internal val AUDIO_FRAME_HEIGHT=220.dp
     Column(Modifier.fillMaxWidth()) {
         if(audioOnly) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Icon(AppIcons.Headphones,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
+            TextIcon(AppIcons.Headphones,20.dp,tint=MaterialTheme.colorScheme.primary)
             Text("Gói chỉ âm thanh: không có hình",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val (w,h)=if(audioOnly) maxWidth to minOf(AUDIO_FRAME_HEIGHT,maxHeight)

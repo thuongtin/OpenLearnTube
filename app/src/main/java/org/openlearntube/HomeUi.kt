@@ -90,7 +90,7 @@ import org.openlearntube.ui.rememberKeptScrollState
             Text(title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),color=scheme.onSurface.copy(alpha=tone))
             if(detail.isNotEmpty()) Text(detail,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant.copy(alpha=tone))
         }
-        Icon(trailing,null,tint=scheme.onSurfaceVariant.copy(alpha=tone))
+        TextIcon(trailing,24.dp,tint=scheme.onSurfaceVariant.copy(alpha=tone))
     }
 }
 
@@ -102,9 +102,9 @@ import org.openlearntube.ui.rememberKeptScrollState
             .heightIn(min=52.dp).clip(MaterialTheme.shapes.medium).clickable(onClick=onClick).padding(horizontal=8.dp,vertical=6.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp),
     ) {
-        Icon(icon,null,tint=scheme.onSurfaceVariant)
+        TextIcon(icon,24.dp,tint=scheme.onSurfaceVariant)
         Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
-        Icon(AppIcons.ChevronRight,null,tint=scheme.onSurfaceVariant)
+        TextIcon(AppIcons.ChevronRight,24.dp,tint=scheme.onSurfaceVariant)
     }
 }
 
@@ -129,12 +129,13 @@ import org.openlearntube.ui.rememberKeptScrollState
  */
 @Composable internal fun TodayPage(
     m:Desk,history:List<Lesson>,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,openTab:(String)->Unit,
+    sitting:ReviewSitting,
 ) {
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     Column(Modifier.fillMaxSize()) {
         PageColumn(Modifier.weight(1f)) {
             PageTitle("Hôm nay")
-            val review=@Composable { ReviewCard(m,cards,due,reviewed,day) }
+            val review=@Composable { ReviewCard(m,cards,due,reviewed,day,sitting) }
             val resume=@Composable { history.firstOrNull()?.let { ResumeCard(m,it) } }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
             val links=@Composable {
@@ -152,7 +153,7 @@ import org.openlearntube.ui.rememberKeptScrollState
     }
 }
 
-@Composable private fun ReviewCard(m:Desk,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long) = SectionCard {
+@Composable private fun ReviewCard(m:Desk,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,sitting:ReviewSitting) = SectionCard {
     SectionTitle("Ôn tập hôm nay")
     when {
         cards==null || due==null -> Unit
@@ -166,9 +167,12 @@ import org.openlearntube.ui.rememberKeptScrollState
         else -> {
             val fresh=cards.count { it.createdDay==day }
             Stats(due.size,reviewed,fresh)
-            // PRD: with nothing due, Today reports the day as done instead of offering a review.
-            if(due.isEmpty()) InlineBanner("Đã hết thẻ đến hạn.",AppIcons.EventAvailable)
-            else StudyButton("Ôn thẻ đến hạn",AppIcons.Style,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { m.navigate("review") }
+            // PRD: with nothing due, Today reports the day as done instead of offering a review. A card forgotten in
+            // today's sitting still counts as work left until the learner recalls it.
+            val next=remember(cards,due,sitting.on(day)) { sitting.on(day).turn(due,cards.mapTo(HashSet()) { it.id }) }
+            if(next==null) InlineBanner("Đã hết thẻ đến hạn.",AppIcons.EventAvailable)
+            else StudyButton(if(next.repeat) "Ôn lại thẻ vừa quên" else "Ôn thẻ đến hạn",AppIcons.Style,Emphasis.Filled,
+                modifier=Modifier.fillMaxWidth()) { m.navigate("review") }
         }
     }
 }
@@ -243,7 +247,7 @@ import org.openlearntube.ui.rememberKeptScrollState
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
     ) {
         Text(label,style=MaterialTheme.typography.labelLarge,color=color)
-        if(icon!=null) Icon(icon,null,Modifier.size(18.dp),tint=color)
+        if(icon!=null) TextIcon(icon,18.dp,tint=color)
     }
 }
 
@@ -260,7 +264,7 @@ import org.openlearntube.ui.rememberKeptScrollState
         contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer) {
         Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {
             Row(Modifier.padding(end=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Icon(when { offline -> AppIcons.WifiOff; error -> AppIcons.ErrorOutline; else -> Icons.Outlined.Info },null,Modifier.size(20.dp))
+                TextIcon(when { offline -> AppIcons.WifiOff; error -> AppIcons.ErrorOutline; else -> Icons.Outlined.Info },20.dp)
                 Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
             }
             Row(Modifier.align(Alignment.End)) {

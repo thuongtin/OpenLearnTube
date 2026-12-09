@@ -119,6 +119,8 @@ class Desk internal constructor(
         else { page=destination;returnPage=null }
     }
     fun back() {
+        // Leaving a card's sentence returns to the card, so the sentence must not play on behind it.
+        if(page=="watch") player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
         if(page=="channel" && channelReturn=="watch") {
             // Back to the lesson that opened the channel, with the player's own Back destination intact.
             leaveSourceRoute()
@@ -254,6 +256,13 @@ class Desk internal constructor(
             if(video!=active) { closeLookup(false);video=active }
         } }
     }
+    /**
+     * Review grades whose write this process started, read on the main thread. It lives as long as the process, unlike
+     * the saved review sitting, so a restored grade missing from it never reached Room unless Room says so. A write
+     * that fails leaves it, which also takes the grade back in a sitting restored while the write was running, one
+     * the write itself cannot reach.
+     */
+    internal var sentGrades by mutableStateOf(emptySet<Due>())
     /** Runs a notebook or library write; a failure is reported as an error, never as a passing note. */
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { fail(WORK_FAILED) }
@@ -368,9 +377,13 @@ class Desk internal constructor(
                 null
             }
         }
-    fun playQuizSample(card:Card) {
+    /**
+     * Plays a saved card's own sentence once and pauses at its end, for Vocabulary, Review and Quiz.
+     * The learner came to hear that sentence, not to keep watching the video from there.
+     */
+    fun playCardSentence(card:Card) {
         val sample=Line(card.start,card.end,card.sentence)
-        openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.QUIZ))
+        openRequest(card.source,sample.start,null,false,false,false,null,CuePlayback(sample,CueMode.CARD))
     }
     // An explicit denial belongs to this expired item, not to subsequent independent opens.
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())

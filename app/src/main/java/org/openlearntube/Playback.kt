@@ -35,7 +35,7 @@ internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
         if(terminalUrl(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
 }
 
-internal enum class CueMode { ONCE, LOOP, QUIZ }
+internal enum class CueMode { ONCE, LOOP, CARD }
 internal data class CuePlayback(val line:Line,val mode:CueMode)
 
 class Playback:MediaSessionService() {
@@ -49,7 +49,7 @@ class Playback:MediaSessionService() {
     internal var cuePlayback by mutableStateOf<CuePlayback?>(null); private set
     val segment get()=cuePlayback?.line
     var studied by mutableStateOf<Line?>(null); private set
-    internal val quizSample get()=cuePlayback?.takeIf { it.mode==CueMode.QUIZ }?.line
+    internal val cardSample get()=cuePlayback?.takeIf { it.mode==CueMode.CARD }?.line
     private var historyResume:Pair<String,Long>?=null
     companion object { val running=MutableStateFlow<Playback?>(null); val activeSource=MutableStateFlow<Video?>(null) }
     // Strings the service and its session look up follow the app language, like the in-app player.

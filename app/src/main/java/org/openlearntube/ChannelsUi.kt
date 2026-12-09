@@ -420,7 +420,7 @@ private fun channelDetail(c:Channel,now:Long)=when {
             val on=hit.id in followed
             Row(Modifier.fillMaxWidth().heightIn(min=Dimens.touch),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Icon(AppIcons.Subscriptions,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                TextIcon(AppIcons.Subscriptions,24.dp,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.weight(1f)) {
                     Text(hit.name,style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if(on) Text("Đang theo dõi",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

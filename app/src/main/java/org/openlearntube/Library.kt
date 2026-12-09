@@ -58,7 +58,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.roundToLong
 import org.openlearntube.ui.AppIcons
 import org.openlearntube.ui.Dimens
 import org.openlearntube.ui.LocalWidthClass
@@ -190,12 +189,6 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
 
 private fun Card.sourceLine()="$title · ${clock(start)}"
 
-/** Decimal megabytes, as file managers show them: "6,2 MB" below ten, "48 MB" above. */
-internal fun packSize(bytes:Long):String {
-    val mb=bytes/1_000_000.0
-    return if(mb>=10) "${mb.roundToLong()} MB" else String.format(Locale("vi"),"%.1f MB",mb)
-}
-
 /** A section title with an optional action at the end, wrapping under the title at large text sizes. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun SectionHeader(text:String,action:@Composable ()->Unit={}) =
@@ -226,7 +219,7 @@ internal fun packSize(bytes:Long):String {
                 // Screen readers hear the pack and its kind as one phrase; the kind line below adds only the size.
                 Text(p.title,Modifier.clearAndSetSemantics { text=AnnotatedString("${p.title} · $kind") },
                     style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold))
-                val size=bytes?.takeIf { it>0 }?.let(::packSize)
+                val size=bytes?.takeIf { it>0 }?.let { byteSize(it) }
                 Text(listOfNotNull(if(audio) "Âm thanh" else "Video có tiếng",size).joinToString(" · "),
                     Modifier.clearAndSetSemantics { if(size!=null) text=AnnotatedString(size) },
                     style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
@@ -366,7 +359,7 @@ internal fun packSize(bytes:Long):String {
         Text(highlighted(c),style=StudyType.sourceCard)
         Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            StudyButton("Nghe nguồn",AppIcons.VolumeUp,Emphasis.Tonal) { m.open(c.source,c.start,consent=false) }
+            StudyButton("Nghe nguồn",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
             StudyButton("Sửa",Icons.Outlined.Edit,Emphasis.Text,onClick=edit)
             StudyButton("Xóa thẻ",AppIcons.DeleteOutline,Emphasis.Text,danger=true,onClick=delete)
         }
@@ -412,14 +405,8 @@ internal fun packSize(bytes:Long):String {
                     PageTitle("Sổ từ")
                     OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),label={Text("Tìm từ, nghĩa hoặc câu")},
                         leadingIcon={Icon(Icons.Outlined.Search,null)},singleLine=true,shape=RoundedCornerShape(28.dp))
-                    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalArrangement=Arrangement.Center) {
-                        Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
-                            Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        // Bulk means all cards, even when the filter shows none of them.
-                        StudyButton("Xóa toàn bộ thẻ và lịch ôn",AppIcons.DeleteOutline,Emphasis.Text,enabled=cards.isNotEmpty(),danger=true) {
-                            confirm=Confirm("Xóa toàn bộ thẻ và lịch ôn?",CLEAR_CARDS) { m.work { m.dao.clearCards() } }
-                        }
+                    Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
+                        Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -433,6 +420,11 @@ internal fun packSize(bytes:Long):String {
                     if(row.size==1) Spacer(Modifier.weight(1f))
                 }
             } else items(shownCards,key={it.id}) { c -> VocabCard(m,c,Modifier,{ editing=c },{ delete(c) }) }
+            // Bulk means all cards, even when the filter shows none of them. It closes the list instead of opening it,
+            // so a tap meant for search or the first card cannot land on it.
+            if(cards.isNotEmpty()) item(key=CLEAR_ALL_KEY) {
+                ClearNotebook { confirm=Confirm("Xóa toàn bộ thẻ và lịch ôn?",CLEAR_CARDS) { m.work { m.dao.clearCards() } } }
+            }
         }
     }
     editing?.let { c -> var g by remember(c){mutableStateOf(c.gloss)}
@@ -453,16 +445,23 @@ internal fun packSize(bytes:Long):String {
 
 /**
  * Context review: the front hides the saved word in its sentence; the back shows the answer, the
- * whole sentence and the three grades. [reviewed] counts the cards already graded today.
+ * whole sentence and the three grades. A forgotten card comes back before the sitting ends; see
+ * [ReviewSession]. [due] and [cards] are null until Room reports them; the sitting lives in [sitting], above the
+ * pages, so Today can reopen it and App can end it.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Review(m:Desk,due:List<Due>,cards:List<Card>,reviewed:Int=0) {
-    val r=due.firstOrNull(); val c=cards.find {it.id==r?.id}
-    // Keep position for the same review across recreation, not for a different prompt.
-    val scroll=key(c?.id,if(c!=null) r?.revision else null){rememberKeptScrollState()}
+@Composable fun Review(m:Desk,due:List<Due>?,cards:List<Card>?,sitting:ReviewSitting,day:Long=today()) {
+    val session=sitting.on(day)
+    val known=remember(cards) { cards.orEmpty().mapTo(HashSet()) { it.id } }
+    val loaded=due!=null && cards!=null
+    val r=if(loaded) session.turn(due.orEmpty(),known) else null; val c=cards?.find {it.id==r?.card}
+    // App ends an exhausted sitting through ReviewSitting.settle, on every page.
+    // Keep position for the same turn across recreation, not for a different prompt or a repeat.
+    val scroll=key(c?.id,r?.due?.revision,session.count){rememberKeptScrollState()}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        if(cards==null || due==null) return@Column
         if(c==null || r==null) {
             if(cards.isEmpty()) EmptyNotebook(m)
             else EmptyState(AppIcons.EventAvailable,"Đã hết thẻ đến hạn.","Thẻ mới lưu sẽ đến hạn ngay. Quiz không đổi lịch ôn.") {
@@ -471,9 +470,11 @@ internal fun packSize(bytes:Long):String {
             }
             return@Column
         }
-        var flip by rememberSaveable(c.id,r.revision){mutableStateOf(false)}
+        val turn=session.count
+        var flip by rememberSaveable(c.id,r.due?.revision,turn){mutableStateOf(false)}
         LaunchedEffect(c.id,c.gloss,flip,m.showIpa) { if(flip && m.showIpa) m.requestCardIpa(listOf(c)) }
-        Text("Thẻ ${reviewed+1} / ${reviewed+due.size}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+        if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
         SectionCard(padding=24.dp) {
             Eyebrow("Nhớ lại từ còn thiếu")
@@ -497,7 +498,7 @@ internal fun packSize(bytes:Long):String {
                 Eyebrow("Câu gốc")
                 Text(highlighted(c),style=StudyType.source)
                 Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-                StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.open(c.source,c.start,consent=false) }
+                StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.playCardSentence(c) }
             }
         }
         if(LocalWidthClass.current==WidthClass.Expanded) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -506,7 +507,22 @@ internal fun packSize(bytes:Long):String {
         Text("Bạn nhớ thẻ này thế nào?",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=3) {
             listOf(Triple("Quên",2,Emphasis.Outlined),Triple("Khó",3,Emphasis.Tonal),Triple("Nhớ",5,Emphasis.Filled)).forEach { (label,q,look) ->
-                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) { m.work {m.dao.grade(c.id,r.revision,q)} }
+                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) {
+                    // A second tap before the next card is drawn must not grade the next turn too.
+                    if(sitting.on(day).count!=turn) return@StudyButton
+                    r.due?.let { m.sentGrades+=it }
+                    sitting.update(day) { it.graded(r,q) }
+                    r.due?.let { d -> m.work {
+                        // An unsaved grade leaves the card due, so the sitting offers it again instead of hiding it.
+                        try { m.dao.grade(c.id,d.revision,q) }
+                        catch(e:Exception) {
+                            // The page may have been recreated since the tap, leaving [sitting] stale. Leaving the
+                            // sent grades makes App take the mark back in the current sitting as well.
+                            if(e !is CancellationException) { sitting.update(day) { it.failed(r) }; m.sentGrades-=d }
+                            throw e
+                        }
+                    } }
+                }
             }
         }
     }
@@ -522,7 +538,7 @@ internal fun packSize(bytes:Long):String {
     val color=if(ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Row(verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Icon(if(ok) Icons.Outlined.Check else AppIcons.ErrorOutline,null,tint=color)
+        TextIcon(if(ok) Icons.Outlined.Check else AppIcons.ErrorOutline,24.dp,tint=color)
         Text(result,style=MaterialTheme.typography.titleSmall,color=color)
     }
 }
@@ -538,6 +554,7 @@ internal fun packSize(bytes:Long):String {
     // Declared before the keyed scroll state: placed after it, the first frame of the next card read the
     // initial value on a loaded device and flashed the fill-in exercise.
     var meaningMode by rememberSaveable {mutableStateOf(false)}
+    val day=rememberQuizDay(i)
     val c=if(cards.isEmpty())null else cards[i.mod(cards.size)]
     // The same card can be revisited as a new question after wrapping around.
     val scroll=key(c?.id,i){rememberKeptScrollState()}
@@ -554,7 +571,8 @@ internal fun packSize(bytes:Long):String {
         }
         key(c.id,i) {
             // Null while the bundled dictionary vets the distractors; a restored or carried-over meaning page waits for it.
-            val choices by produceState<List<String>?>(null,c,cards) { value=m.quizChoices(c,cards) }
+            // Ordered per question, so the answer does not sit in the same place every time the card comes up.
+            val choices by produceState<List<String>?>(null,c,cards) { value=QuizOrder.arrange(m.quizChoices(c,cards),c.id,day,i) }
             val meaning=meaningMode && !choices.isNullOrEmpty()
             if(!choices.isNullOrEmpty()) {
                 val focus=LocalFocusManager.current
@@ -588,9 +606,12 @@ internal fun packSize(bytes:Long):String {
                         // Approved by Ethan: the meaning hint stays on, as in the design.
                         if(c.gloss.isNotBlank()) Text("Nghĩa: ${c.gloss}",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
                     }
-                    OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
-                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),
-                        keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                    // The keyboard's suggestion strip would otherwise offer the missing word.
+                    NoSuggestions {
+                        OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
+                            keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,imeAction=ImeAction.Done),
+                            keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                    }
                     StudyButton("Kiểm tra",emphasis=Emphasis.Filled) { check(clozeAnswerMatches(typed,c.word())) }
                 }
                 QuizResult(result)
@@ -609,7 +630,7 @@ internal fun packSize(bytes:Long):String {
                 }
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     StudyButton("Hiện đáp án",AppIcons.Visibility,Emphasis.Text,enabled=!reveal) { reveal=true;bring=true }
-                    StudyButton("Nghe mẫu",AppIcons.VolumeUp,Emphasis.Tonal) { m.playQuizSample(c) }
+                    StudyButton("Nghe mẫu",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
                     StudyButton("Câu tiếp",AppIcons.SkipNext,Emphasis.Outlined) { i++ }
                 }
             }
