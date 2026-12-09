@@ -68,7 +68,12 @@ class ChannelsUiTest {
      */
     private fun SemanticsNodeInteraction.tap()=performSemanticsAction(SemanticsActions.OnClick)
     private fun button(label:String)=ui.onNode(hasText(label) and hasClickAction())
-    private fun present(m:SemanticsMatcher)=ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    // The pages read channels and uploads from Room, which answers between test frames, so step a
+    // frame before each look instead of asserting on the first composition.
+    private fun present(m:SemanticsMatcher):Boolean {
+        ui.mainClock.advanceTimeByFrame()
+        return ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+    }
     private fun waitFor(m:SemanticsMatcher)=ui.waitUntil(15_000) { present(m) }
     /** Waits until a lazy list can bring the node on screen; items below the fold are not composed yet. */
     private fun scrollTo(m:SemanticsMatcher)=ui.waitUntil(15_000) {
@@ -84,7 +89,7 @@ class ChannelsUiTest {
 
     @Test fun emptyPageOffersAddAndImportWithoutRefresh() {
         show()
-        ui.onNodeWithText("Chưa theo dõi kênh nào").assertExists()
+        waitFor(hasText("Chưa theo dõi kênh nào"))
         button("Làm mới").assertIsNotEnabled()
         button("Thêm kênh").assertIsEnabled()
         button("Nhập danh sách kênh từ tệp").assertIsEnabled()
@@ -105,7 +110,7 @@ class ChannelsUiTest {
     @Test fun followListsUploadsWithCaptionMarksAndUnfollowReturns() {
         show()
         followFixture()
-        ui.onNode(hasText("Fixture English") and isHeading()).assertExists()
+        waitFor(hasText("Fixture English") and isHeading())
         ui.onNodeWithText("Đã theo dõi Fixture English.").assertExists()
         // One button per upload; screen readers hear length, date, captions and the mark.
         val first=hasText("Phrasal verbs at work") and hasClickAction()
@@ -229,6 +234,6 @@ class ChannelsUiTest {
         ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
         ui.onAllNodes(hasText("Theo dõi") and hasClickAction()).filterToOne(hasAnyAncestor(isDialog())).tap()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
-        ui.onNode(hasText("Fixture English") and isHeading()).assertExists()
+        waitFor(hasText("Fixture English") and isHeading())
     }
 }
