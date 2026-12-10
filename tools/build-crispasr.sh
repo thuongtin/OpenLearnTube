@@ -86,8 +86,9 @@ build_abi() {
     # ggml and CrispASR pass __FILE__ to their abort and log handlers, so the
     # source, build and NDK paths end up as live strings that strip cannot
     # remove. Map them to fixed names: the libraries then no longer depend on
-    # where (or under which user name) they were built.
-    local prefix_map="-ffile-prefix-map=$SRC=/crispasr -ffile-prefix-map=$dir=/build -ffile-prefix-map=$NDK=/ndk"
+    # where (or under which user name) they were built. CMake pastes the flags
+    # into a shell command line, so each mapping is quoted for paths with spaces.
+    local prefix_map="\"-ffile-prefix-map=$SRC=/crispasr\" \"-ffile-prefix-map=$dir=/build\" \"-ffile-prefix-map=$NDK=/ndk\""
     # No CrispASR source uses C++ modules. CMake 4.5 otherwise scans the C++20
     # targets and, on Ubuntu, builds an `import std` module from the host's
     # libstdc++ (cmake-cxxmodules(7), Ubuntu issue 2141579), which the NDK
