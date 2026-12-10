@@ -36,6 +36,17 @@ class StudyPolishTest {
         }
     } }
 
+    /** U9: Today drops the resume card only when the strip shows the same lesson and continuing it would not start over. */
+    @Test fun resumeCardRepeatsTheStripOnlyForTheLiveUnfinishedLesson() { runBlocking {
+        val ids=listOf("a","b")
+        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
+            lesson,open,loaded,ended,playing,now ->
+            val live=LiveStop(loaded,now,playing,ended)
+            assertEquals(open==lesson && loaded==lesson && !ended,resumeRepeatsStrip(lesson,open,live))
+            assertFalse(resumeRepeatsStrip(lesson,open,null))
+        }
+    } }
+
     @Test fun playingMeansPlayRequestedAndNotEndedOrSuppressed() { runBlocking {
         val states=listOf(Player.STATE_IDLE,Player.STATE_BUFFERING,Player.STATE_READY,Player.STATE_ENDED)
         val reasons=listOf(Player.PLAYBACK_SUPPRESSION_REASON_NONE,Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,

@@ -157,7 +157,7 @@ class CardSentenceUiTest {
         // Today offers the saved stop, and continuing opens the lesson there, not at the sentence end.
         ui.openTab("Hôm nay")
         ui.waitUntil(10_000) { ui.onAllNodesWithText("Dừng ở 0:01").fetchSemanticsNodes().isNotEmpty() }
-        ui.onAllNodesWithText("Đang mở").assertCountEquals(0)
+        ui.onAllNodesWithText("Đang mở", substring = true).assertCountEquals(0)
         press("Tiếp tục: $title")
         ui.waitUntil(15_000) { ui.runOnIdle { desk.page == "watch" && engine().isPlaying } }
         val position = ui.runOnIdle { engine().currentPosition }

@@ -11,7 +11,14 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 
 /** Where the lesson in the player is now, read from the running playback service. */
-internal data class LiveStop(val id:String,val position:Long,val playing:Boolean)
+internal data class LiveStop(val id:String,val position:Long,val playing:Boolean,val ended:Boolean=false)
+
+/**
+ * Whether Today's resume card for lesson [id] only repeats the "Đang mở" strip: the strip shows
+ * that lesson ([open]) and continuing it would pick up the live place, which the strip already
+ * returns to. A lesson heard to the end keeps its card, since continuing it starts over.
+ */
+internal fun resumeRepeatsStrip(id:String,open:String?,live:LiveStop?)=open==id && live?.id==id && !live.ended
 
 /**
  * The resume line for a lesson. The stored stop is saved at checkpoints, so for the lesson that
@@ -49,19 +56,25 @@ internal fun restartsCompleted(loaded:String?,id:String,ended:Boolean,sample:Boo
 /** The live stop of the lesson in the player, refreshed every second while shown. */
 @Composable internal fun rememberLiveStop():LiveStop? {
     val service by Playback.running.collectAsState()
-    var live by remember { mutableStateOf<LiveStop?>(null) }
+    // Read once while composing too, so the first frame already knows the live lesson.
+    var live by remember(service) { mutableStateOf(service.liveStop()) }
     LaunchedEffect(service) {
-        val running=service
         while(true) {
-            // A card's sentence heard in place is not the lesson's live place.
-            live=running?.takeUnless { it.sample }?.source?.let { source ->
-                runCatching {
-                    val engine=running.engine
-                    LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason))
-                }.getOrNull()
-            }
+            live=service.liveStop()
             delay(1000)
         }
     }
     return live
+}
+
+private fun Playback?.liveStop():LiveStop? {
+    val running=this ?: return null
+    // A card's sentence heard in place is not the lesson's live place.
+    if(running.sample) return null
+    val source=running.source ?: return null
+    return runCatching {
+        val engine=running.engine
+        LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason),
+            engine.playbackState==Player.STATE_ENDED)
+    }.getOrNull()
 }
