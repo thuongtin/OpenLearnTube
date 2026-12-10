@@ -84,7 +84,9 @@ internal class ChannelBoard(
             catch(e:Exception) { fail(e,retry) }
             finally {
                 // A replaced task may finish after its successor started; only the current one clears the state.
-                if(job===coroutineContext[Job]) { work=null; background=false; probing=emptySet() }
+                // [work] is cleared after [probing], so a reader that sees the board free sees no marks
+                // left, and before [background], so [busy] never flips on for a background check.
+                if(job===coroutineContext[Job]) { probing=emptySet(); work=null; background=false }
             }
         }
         job=task

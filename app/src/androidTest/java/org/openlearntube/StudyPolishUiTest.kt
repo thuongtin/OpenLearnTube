@@ -3,6 +3,9 @@ package org.openlearntube
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -22,6 +25,44 @@ class StudyPolishUiTest {
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.waitUntil(10000) { ui.onAllNodesWithTag("player-frame").fetchSemanticsNodes().size==1 }
         return desk
+    }
+
+    private val dao get()=StudyDb.get(ui.activity).dao()
+    private val owned=mutableListOf<Long>()
+    @After fun clean()=runBlocking { owned.forEach { dao.delete(it) } }
+
+    /**
+     * V6 from the Pad session, end to end: the word is saved from the lookup sheet, not by setting
+     * the note directly, and the player stays where it was while the note shows and after it goes.
+     */
+    @Test fun savingAWordFromTheLookupLeavesThePlayerInPlace() {
+        val desk=openSample()
+        val word="cafe\u0301"
+        val sentence="A $word is a café."
+        ui.runOnIdle {
+            if(!desk.learning) desk.toggleLearning()
+            val player=checkNotNull(Playback.running.value)
+            player.engine.pause()
+            player.engine.seekTo(3300)
+            val sample=checkNotNull(Playback.activeSource.value).also { check(it.id==Sample.id) }
+            Playback.activeSource.value=sample.copy(en=Track("en",false,listOf(Line(3000,6000,sentence))),vi=null)
+        }
+        val captionWord=(hasText(word) or hasText("cafe")) and hasClickAction()
+        ui.waitUntil(10_000) { ui.onAllNodes(captionWord).fetchSemanticsNodes().size==1 }
+        ui.waitForIdle()
+        val before=ui.onNodeWithTag("player-frame").getBoundsInRoot()
+        val cards=runBlocking { dao.cards().first().map { it.id }.toSet() }
+
+        ui.onNode(captionWord).performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("lookup-primary-meaning").fetchSemanticsNodes().size==1 }
+        button("Lưu từ và câu").assertIsDisplayed().performClick()
+        ui.waitUntil(10_000) { runBlocking { dao.cards().first() }.any { it.id !in cards } }
+        owned+=runBlocking { dao.cards().first() }.filter { it.id !in cards }.map { it.id }
+        ui.waitUntil(5000) { shown(saved) && ui.onAllNodesWithTag("lookup-primary-meaning").fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithText(saved).assertIsDisplayed()
+        assertEquals("the player moved when the saved note appeared",before,ui.onNodeWithTag("player-frame").getBoundsInRoot())
+        ui.waitUntil(NOTICE_MS+10_000) { !shown(saved) }
+        assertEquals("the player moved when the saved note went away",before,ui.onNodeWithTag("player-frame").getBoundsInRoot())
     }
 
     @Test fun aSavedWordNoteFloatsOverTheLessonWithoutMovingIt() {

@@ -74,6 +74,23 @@ class ReviewSessionUiTest {
         waitFor("Đã hết thẻ đến hạn.")
     }
 
+    /**
+     * V15 as the Pad saw it: five saved cards, four already graded earlier today, one still due. The
+     * counter covers that one card, and forgetting it brings it back in the same sitting.
+     */
+    @Test fun oneDueCardOfFiveCountsAloneAndReturnsWhenForgotten() {
+        seed("harbour", "lantern", "meadow", "orchard", "pebble")
+        runBlocking { owned.take(4).forEach { check(dao.grade(it.id, 0, 5)) } }
+        val due = owned[4]
+        press("Ôn thẻ đến hạn")
+        turn("Thẻ 1 / 1", due, "Quên")
+        waitFor("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.")
+        assertTrue(ui.onAllNodesWithText("Thẻ 5 / 5").fetchSemanticsNodes().isEmpty())
+        turn("Thẻ 2 / 2", due, "Nhớ")
+        waitFor("Đã hết thẻ đến hạn.")
+        assertEquals(1, revision(due))
+    }
+
     @Test fun todayReopensAForgottenCardAfterLeavingReview() {
         seed("harbour")
         val first = owned.single()

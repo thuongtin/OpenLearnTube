@@ -112,7 +112,7 @@ internal val WATCH_BAR_HEIGHT=56.dp
 }
 
 @Composable private fun BookmarkAction(m:Desk,v:Video) {
-    val marks by remember(m) { m.dao.bookmarks() }.collectAsState(emptyList())
+    val marks by remember(m) { m.dao.bookmarks() }.collectOnMain(emptyList())
     val marked=marks.any { it.id==v.id }
     BarIcon(if(marked)"Bỏ đánh dấu bài" else "Đánh dấu bài",if(marked) AppIcons.Bookmark else AppIcons.BookmarkBorder,
         if(marked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) {

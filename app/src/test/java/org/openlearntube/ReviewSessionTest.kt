@@ -2,10 +2,12 @@ package org.openlearntube
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.kotest.property.Arb
+import io.kotest.property.arbitrary.boolean
 import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.set
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
@@ -188,7 +190,10 @@ class ReviewSessionTest {
 
     @Test fun reconcilingNeverTakesBackACommittedOrSentGrade() { runBlocking {
         val grade=Arb.list(Arb.element(2,3,5),1..8)
-        checkAll(grade,Arb.int(0..3),Arb.set(Arb.long(1L..8L),0..8)) { qs,rev,stillDue ->
+        // Any subset of the eight ids, the full set included: Arb.set over eight values gives up on
+        // size eight now and then, after 80 draws that add nothing new.
+        val subset=Arb.list(Arb.boolean(),8..8).map { flags -> flags.indices.filter { flags[it] }.map { it+1L }.toSet() }
+        checkAll(grade,Arb.int(0..3),subset) { qs,rev,stillDue ->
             val turns=qs.mapIndexed { i,q -> ReviewTurn(i+1L,Due(i+1L,rev)) to q }
             val s=turns.fold(ReviewSession(day)) { acc,(t,q) -> acc.graded(t,q) }
             val due=stillDue.map { Due(it,rev) }
