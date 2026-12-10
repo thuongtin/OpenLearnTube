@@ -1,16 +1,23 @@
 package org.openlearntube
 
 import android.content.Context
+import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import android.app.Application
@@ -96,6 +103,36 @@ class CaptionSettingsUiTest {
             assertEquals(1,released)
             Log.i("OLT-AsrSettings","offlineBlocked=true meteredAsks=true meteredAllowedOnce=true unmeteredDownloads=true held=1")
         } finally {
+            scratch.deleteRecursively()
+        }
+    }
+
+    @Test fun theNetworkIsLetGoOffTheMainThread() = runBlocking<Unit> {
+        val scratch=File(context.cacheDir,"asr-release").apply { deleteRecursively();mkdirs() }
+        val fetch=Stalling(200_000)
+        var calls=0
+        val store=ModelStore(scratch,fetch={ url,from -> if(calls++==0) fetch.open(url,from) else throw ModelFailure("offline fixture") },
+            freeBytes={ Long.MAX_VALUE })
+        val releasedOn=java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        // The page's scope runs on the main thread; letting the network go closes connections.
+        val main=CoroutineScope(SupervisorJob()+Dispatchers.Main)
+        val c=OnDeviceCaptions(context.applicationContext as Application,main,store=store,network={ NetworkKind.UNMETERED },
+            totalRam={ 8L shl 30 },hold={ NetworkHold(null) { releasedOn+=Thread.currentThread() } })
+        try {
+            // A download the learner stops, and one that fails on its own.
+            withContext(Dispatchers.Main) { c.download() }
+            withTimeout(5_000) { while(store.partial(AsrModel.Q8)<fetch.prefix) delay(20) }
+            withContext(Dispatchers.Main) { c.cancel() }
+            settle(c)
+            withTimeout(5_000) { while(c.resumable!=fetch.prefix.toLong()) delay(20) }
+            withContext(Dispatchers.Main) { c.download() }
+            withTimeout(5_000) { while(c.problem==null || c.transfer!=null) delay(20) }
+            assertEquals(ModelProblem.FAILED,c.problem)
+            assertEquals(2,releasedOn.size)
+            releasedOn.forEach { assertNotEquals(Looper.getMainLooper().thread,it) }
+            Log.i("OLT-AsrSettings","releasedOffMain=true cancelledSettles=true threads=${releasedOn.map { it.name }}")
+        } finally {
+            main.cancel()
             scratch.deleteRecursively()
         }
     }

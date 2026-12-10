@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,10 +127,16 @@ internal class OnDeviceCaptions(
             } catch(e:Exception) {
                 problem=ModelProblem.FAILED
             } finally {
-                held?.release?.invoke()
-                left?.let { problem=it.problem() }
-                transfer=null
-                refresh()
+                // All of it non-cancellable: a cancelled download still has to settle its state, and
+                // a plain withContext would throw on the way back once the job is cancelled.
+                withContext(NonCancellable) {
+                    // Letting the network go closes its idle TLS connections, which is network I/O;
+                    // this scope runs on the main thread, where Android throws for it.
+                    if(held!=null) withContext(Dispatchers.IO) { held.release() }
+                    left?.let { problem=it.problem() }
+                    transfer=null
+                    refresh()
+                }
             }
         }
         job=running
