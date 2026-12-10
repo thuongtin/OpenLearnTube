@@ -112,7 +112,26 @@ internal fun resolveSenses(word:String,fetch:(String)->List<Sense>):List<Entry> 
     // A pointer whose headword is missing still tells the learner something; a resolved one stays
     // behind its headword's meanings for saved cards and the spelling's own pronunciation.
     val rest=pointers.map { (form,e) -> if(form.base.lowercase(Locale.ROOT) in resolved) e.copy(pointer=true) else e }
-    return (plain+borrowed+rest).distinct()
+    return mergeRepeats(plain+borrowed+rest)
+}
+
+/**
+ * [entries] with each meaning shown once: two lines alike in all but [Entry.usage] are one choice for
+ * the learner. The kept one, at the first's place, reads usage only when both lines have some, and
+ * then takes every complement either shows, so a repeat never makes a meaning look unfit.
+ */
+internal fun mergeRepeats(entries:List<Entry>):List<Entry> {
+    val merged=LinkedHashMap<Entry,Entry>()
+    for(e in entries) {
+        val key=e.copy(usage=emptySet())
+        val seen=merged[key]
+        merged[key]=when {
+            seen==null -> e
+            seen.usage.isEmpty() || e.usage.isEmpty() -> key
+            else -> seen.copy(usage=seen.usage+e.usage)
+        }
+    }
+    return merged.values.toList()
 }
 
 private const val ALIAS_DEPTH=3

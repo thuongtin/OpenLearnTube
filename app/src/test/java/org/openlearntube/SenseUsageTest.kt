@@ -48,6 +48,65 @@ class SenseUsageTest {
         assertEquals(emptySet<Complement>(),usageOf("provide",listOf("to provide","they arrive","to provide and serve")))
     }
 
+    @Test fun anOptionalWordIsReadAsLeftOut() {
+        // "to wring [out] water" shows wring taking water; "for (to) somebody" reads "for somebody".
+        assertEquals(setOf(Complement.OBJECT),usageOf("wring",listOf("to wring [out] water","to wring [out] clothes")))
+        assertEquals(setOf(Complement.OBJECT,Complement("for")),
+            usageOf("provide",listOf("to provide something for (to) somebody","to provide (for) a family","to provide for a family")))
+    }
+
+    @Test fun aPassiveExampleSaysNothingAboutTheObject() {
+        assertEquals(emptySet<Complement>(),usageOf("beset",listOf("to be beset with foes on every side","to be beset with cares")))
+        assertEquals(emptySet<Complement>(),usageOf("wring",listOf("the clothes were wrung out","it got badly wrung out")))
+        // A progressive is not passive: "is providing for" still shows "for".
+        assertEquals(setOf(Complement("for")),usageOf("provide",listOf("he is providing for them","we were providing for all")))
+    }
+
+    @Test fun aTimePhraseIsNotAnObject() {
+        assertNull(complementAt(words("I rest every afternoon"),1))
+        assertNull(complementAt(words("They swim every day."),1))
+        assertNull(complementAt(words("We met this morning"),1))
+        assertNull(complementAt(words("He left the next day"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("We wring the towel out"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("They beset the city"),1))
+    }
+
+    @Test fun aDeterminerBeforeATimeWordNeverReadsAsAnObject(): Unit = runBlocking {
+        val determiners=listOf("a","the","this","every","each","last","some","many","another")
+        val between=listOf("","next ","whole ","single ","other ")
+        checkAll(500,PropTestConfig(seed=20261210),Arb.element(determiners),Arb.element(between),Arb.element(timeWords.toList())) { d,b,t ->
+            assertNull(complementAt(words("they swim $d $b$t".replace("  "," ").trim()),1))
+        }
+    }
+
+    @Test fun repeatedMeaningsAreOfferedOnce() {
+        val base=Entry("Số.","","src","","noun")
+        val merged=mergeRepeats(listOf(base.copy(usage=setOf(Complement("of"))),base.copy(gloss="Đếm."),
+            base.copy(usage=setOf(Complement.OBJECT)),base.copy(ipa="other")))
+        // The first place stays, a line with another pronunciation stays apart, and the usages join.
+        assertEquals(listOf("Số.","Đếm.","Số."),merged.map { it.gloss })
+        assertEquals(setOf(Complement("of"),Complement.OBJECT),merged[0].usage)
+        // A line that shows nothing leaves the meaning without evidence, so it is never put later.
+        assertEquals(emptySet<Complement>(),mergeRepeats(listOf(base.copy(usage=setOf(Complement("of"))),base)).single().usage)
+    }
+
+    @Test fun mergingKeepsEveryChoiceAndNeverMakesOneUnfit(): Unit = runBlocking {
+        val complements=listOf(Complement.OBJECT,Complement("for"),Complement("of"))
+        val line=Arb.bind(Arb.element("a","b","c"),Arb.element("verb","noun"),Arb.list(Arb.element(complements),0..2)) { g,pos,u ->
+            Entry(g,"","","",pos,usage=u.toSet())
+        }
+        checkAll(1000,PropTestConfig(seed=20261210),Arb.list(line,0..8)) { lines ->
+            val merged=mergeRepeats(lines)
+            val keys=lines.map { it.copy(usage=emptySet()) }
+            assertEquals(keys.distinct(),merged.map { it.copy(usage=emptySet()) })
+            for(m in merged) {
+                val same=lines.filter { it.copy(usage=emptySet())==m.copy(usage=emptySet()) }
+                // Unfit only when every repeat was unfit on its own.
+                if(m.unfitFor(Complement.OBJECT)) assertTrue(same.all { it.unfitFor(Complement.OBJECT) })
+            }
+        }
+    }
+
     @Test fun onlyAClearDirectObjectIsRead() {
         assertEquals(Complement.OBJECT,complementAt(words("Grammar provides a system of rules"),1))
         assertEquals(Complement.OBJECT,complementAt(words("we provide them"),1))

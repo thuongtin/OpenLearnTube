@@ -19,6 +19,10 @@ private val particles=setOf("in","on","at","of","for","with","by","from","about"
 // Words after which nothing about the verb's object can be read.
 private val unrelated=setOf("and","or","but","not","nor","so","then")
 private val wordPattern=Regex("""[\p{L}']+""")
+// "[out]" in "to wring [out] water" and "(to)" in "for (to) somebody" may be left out of the sentence.
+private val optional=Regex("""\[[^\]]*]|\([^)]*\)""")
+// Forms of "be" (and "get") that make the participle after them passive: "to be beset with cares".
+private val passiveMarkers=setOf("be","is","are","am","was","were","been","being","get","gets","got","gotten","getting")
 
 /** The complement that [next], the word after a verb in an example, opens; null when it says nothing. */
 internal fun complementOf(next:String?):Complement? {
@@ -51,12 +55,26 @@ internal const val USAGE_EXAMPLES=2
 internal fun usageOf(headword:String,examples:List<String>):Set<Complement> {
     val spellings=inflections(headword)
     val found=examples.mapNotNull { example ->
-        val words=wordPattern.findAll(example.lowercase(Locale.ROOT)).map { it.value }.toList()
+        // An optional word is read as left out: "to wring [out] water" wrings water.
+        val words=wordPattern.findAll(optional.replace(example.lowercase(Locale.ROOT)," ")).map { it.value }.toList()
         val at=words.indexOfFirst { it in spellings }
-        if(at<0) null else complementOf(words.getOrNull(at+1))
+        if(at<0 || passive(words,at)) null else complementOf(words.getOrNull(at+1))
     }
     return if(found.size<USAGE_EXAMPLES) emptySet() else found.toSet()
 }
+
+/**
+ * True when the verb at [at] is a passive participle, as in "to be beset with foes": what follows
+ * it says nothing about the object the active verb takes. "is providing for" is not passive.
+ */
+private fun passive(words:List<String>,at:Int):Boolean {
+    if(words[at].endsWith("ing")) return false
+    val before=words.getOrNull(at-1) ?: return false
+    // One adverb may stand between: "to be much beset", "was badly wrung".
+    return before in passiveMarkers ||
+        ((before.endsWith("ly") || before in passiveAdverbs) && words.getOrNull(at-2) in passiveMarkers)
+}
+private val passiveAdverbs=setOf("much","so","too","very","often","always","never","also","not","still","already","well")
 
 /**
  * The complement the word at [index] in [words] is seen with, only when it is clearly a direct
@@ -64,12 +82,21 @@ internal fun usageOf(headword:String,examples:List<String>):Set<Complement> {
  * Anything else, including "that", which may be a determiner or open a clause, says nothing.
  */
 internal fun complementAt(words:List<String>,index:Int):Complement? {
-    val next=words.getOrNull(index+1)?.lowercase(Locale.ROOT)?.replace('’','\'') ?: return null
-    return if(next!="that" && (next in objectStarts)) Complement.OBJECT else null
+    fun word(at:Int)=words.getOrNull(at)?.lowercase(Locale.ROOT)?.replace('’','\'')?.trim { !it.isLetter() && it!='\'' }
+    val next=word(index+1) ?: return null
+    if(next=="that" || next !in objectStarts) return null
+    // "every afternoon", "this morning", "the next day" say when, not what: "I rest every afternoon".
+    if(word(index+2) in timeWords || word(index+3) in timeWords) return null
+    return Complement.OBJECT
 }
 
 private val objectStarts=setOf("a","an","the","this","these","those","my","your","his","her","its","our","their",
     "some","any","every","each","many","several","another","me","him","them","us")
+// Nouns that make a phrase opened by a determiner a time adjunct rather than an object.
+internal val timeWords=setOf("day","days","night","nights","morning","mornings","afternoon","afternoons","evening","evenings",
+    "week","weeks","weekend","weekends","month","months","year","years","hour","hours","minute","minutes","moment",
+    "time","times","while","season","seasons","summer","summers","winter","winters","spring","autumn","decade","decades",
+    "century","monday","tuesday","wednesday","thursday","friday","saturday","sunday","today","tonight")
 
 /**
  * True when [next] is a direct object and every example of this verb meaning shows it without one,
