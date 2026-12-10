@@ -39,6 +39,13 @@ internal fun playingNow(playWhenReady:Boolean,state:Int,suppression:Int=Player.P
  */
 internal fun resumesLive(loaded:String?,id:String,ended:Boolean,sample:Boolean)=loaded==id && !ended && !sample
 
+/**
+ * Whether opening lesson [id] again starts over because the learner heard it to the end: only when the
+ * player holds that lesson [ended], and not when what ended was a card's sentence heard in place
+ * ([sample]), which says nothing about where the learner stopped in the lesson.
+ */
+internal fun restartsCompleted(loaded:String?,id:String,ended:Boolean,sample:Boolean)=loaded==id && ended && !sample
+
 /** The live stop of the lesson in the player, refreshed every second while shown. */
 @Composable internal fun rememberLiveStop():LiveStop? {
     val service by Playback.running.collectAsState()

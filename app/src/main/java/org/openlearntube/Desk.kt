@@ -120,10 +120,13 @@ class Desk internal constructor(
         if(page==destination)return
         sharedChannel=null
         leaveSourceRoute()
-        // A card's sentence plays in place on its page, so it must not play on behind the next one.
-        player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
+        stopCardSample()
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
+    }
+    /** A card's sentence plays in place on its page, so it must not play on behind the next one. */
+    private fun stopCardSample() {
+        player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
     }
     fun back() {
         if(page=="channel" && channelReturn=="watch") {
@@ -323,6 +326,7 @@ class Desk internal constructor(
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
+        stopCardSample()
         sharedChannel=null
         resumeAsk=null
         page="search"
@@ -480,7 +484,7 @@ class Desk internal constructor(
                     activeCue?.line?.takeUnless { position in it.start until it.end }?.start ?: position
                 } else null
                 // The active player's EOF is newer than an in-range periodic history write.
-                val completed=at==null && previous==id && service.canReplayCompleted(id)
+                val completed=at==null && restartsCompleted(previous,id,service.canReplayCompleted(id),wasSample)
                 val pos=refreshStart ?: at ?: if(completed) 0 else livePosition?.takeIf { canResumeLive } ?: saved ?: 0
                 // Accept the switch once. A later share owns the route, but must not leave a
                 // committed resume point for media we did not switch to.

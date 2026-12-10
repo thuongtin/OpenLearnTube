@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.media.session.MediaController
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -22,11 +23,22 @@ class CardSentenceUiTest {
     private val cueEnd = 6000L
     private var owned: Long? = null
 
-    private fun seed() = runBlocking {
+    private var history = false
+
+    private fun seed(start: Long = cueStart, end: Long = cueEnd, sentence: String = "Keep your ticket safe.") = runBlocking {
         check(dao.cards().first().isEmpty())
-        owned = dao.save(Card(source = Sample.id, title = "Card sentence fixture", start = cueStart, end = cueEnd,
-            sentence = "Keep your ticket safe.", lo = 10, hi = 16, gloss = "Vé", createdDay = today()))
+        owned = dao.save(Card(source = Sample.id, title = "Card sentence fixture", start = start, end = end,
+            sentence = sentence, lo = 10, hi = 16, gloss = "Vé", createdDay = today()))
     }
+
+    /** Starts from no viewing history, as after the history clear that keeps cards, and clears it again after. */
+    private fun clearHistory() { history = true; runBlocking { dao.clearHistory() } }
+
+    /** The platform session the notification and the system media controls drive. */
+    private fun systemControls() =
+        MediaController(ui.activity, ui.runOnIdle { requireNotNull(Playback.running.value).platformToken }).transportControls
+
+    private fun sample() = ui.runOnIdle { requireNotNull(Playback.running.value).sample }
 
     @After fun clean() {
         ui.runOnIdle {
@@ -34,6 +46,7 @@ class CardSentenceUiTest {
                 Playback.running.value?.let { it.engine.pause(); it.continuous() }
         }
         owned?.let { runBlocking { dao.delete(it) } }
+        if (history) runBlocking { dao.clearHistory() }
     }
 
     private fun press(label: String) {
@@ -136,5 +149,65 @@ class CardSentenceUiTest {
         val position = ui.runOnIdle { engine().currentPosition }
         assertTrue("continued at $position ms instead of the saved stop", position in 1200 until cueStart)
         ui.runOnIdle { assertFalse(requireNotNull(Playback.running.value).sample) }
+    }
+
+    @Test fun aCardSentenceHeardToTheEndKeepsTheSavedStop() {
+        // The sample lesson ends with this sentence at 9 s; the lesson stopped at 4 s.
+        clearHistory()
+        val title = Sample.read(ui.activity).title
+        runBlocking { dao.visit(Lesson(Sample.id, title, 4000, System.currentTimeMillis())) }
+        seed(6000, 9000, "The train is on time.")
+        ui.openTab("Sổ từ")
+        press("Nghe nguồn")
+        ui.waitUntil(15_000) { ui.runOnIdle { engine().let { it.playbackState == Player.STATE_ENDED || (!it.isPlaying && it.currentPosition >= 8800) } } }
+        ui.runOnIdle { assertTrue(requireNotNull(Playback.running.value).sample) }
+        ui.openTab("Hôm nay")
+        press("Tiếp tục: $title")
+        ui.waitUntil(15_000) { ui.runOnIdle { desk.page == "watch" && engine().isPlaying } }
+        val position = ui.runOnIdle { engine().currentPosition }
+        assertTrue("continued at $position ms instead of the 4 s stop", position in 4000 until 6000)
+    }
+
+    @Test fun systemPlayAfterTheSentenceMakesItALessonVisit() {
+        clearHistory()
+        seed()
+        ui.openTab("Sổ từ")
+        press("Nghe nguồn")
+        awaitPlayingTheSentence()
+        assertStopsAtTheSentenceEnd()
+        assertNull(runBlocking { dao.lesson(Sample.id) })
+        // Play from the notification or the system controls goes on with the lesson from the sentence end.
+        systemControls().play()
+        ui.waitUntil(10_000) { ui.runOnIdle { engine().isPlaying } && runBlocking { dao.lesson(Sample.id) } != null }
+        assertFalse(sample())
+        val visit = requireNotNull(runBlocking { dao.lesson(Sample.id) })
+        assertTrue("visit recorded at ${visit.position} ms", visit.position >= cueEnd)
+    }
+
+    @Test fun aSystemSeekOutOfThePlayingSentenceMakesItALessonVisit() {
+        clearHistory()
+        seed()
+        ui.openTab("Sổ từ")
+        press("Nghe nguồn")
+        awaitPlayingTheSentence()
+        systemControls().seekTo(1000)
+        ui.waitUntil(10_000) { !sample() && runBlocking { dao.lesson(Sample.id) } != null }
+        ui.runOnIdle { assertNull(requireNotNull(Playback.running.value).cuePlayback) }
+        // The lesson's own checkpoints now record where it plays.
+        ui.waitUntil(10_000) { ui.runOnIdle { engine().isPlaying && engine().currentPosition > 2000 } }
+        ui.waitUntil(5_000) { (runBlocking { dao.lesson(Sample.id) }?.position ?: 0) > 1500 }
+    }
+
+    @Test fun aSharedChannelLinkStopsTheSentence() {
+        seed()
+        ui.openTab("Sổ từ")
+        press("Nghe nguồn")
+        awaitPlayingTheSentence()
+        ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
+        ui.runOnIdle {
+            assertEquals("channels", desk.page)
+            assertFalse("the sentence kept playing behind the shared channel", engine().playWhenReady)
+            assertNull(requireNotNull(Playback.running.value).cuePlayback)
+        }
     }
 }

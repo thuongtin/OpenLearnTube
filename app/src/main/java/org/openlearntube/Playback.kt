@@ -83,7 +83,12 @@ class Playback:MediaSessionService() {
                 if(reason==Player.DISCONTINUITY_REASON_SEEK) {
                     historyResume=null
                     val cue=segment
-                    if(cue==null || new.positionMs !in cue.start until cue.end) continuous()
+                    if(cue==null || new.positionMs !in cue.start until cue.end) {
+                        continuous()
+                        // A seek out of a card's sentence that keeps playing never pauses, so the
+                        // lesson takes over here rather than on the next start of playback.
+                        if(engine.isPlaying) leaveSample()
+                    }
                 }
             }
             override fun onEvents(player:Player,events:Player.Events) {
@@ -107,7 +112,7 @@ class Playback:MediaSessionService() {
                     val groups=engine.currentTracks.groups
                     android.util.Log.i("OLT-Player","playing audio=${groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}} video=${groups.any{it.type==C.TRACK_TYPE_VIDEO && it.isSelected}}")
                 }
-                if(isPlaying && segment==null) { studied=null; sample=false }
+                if(isPlaying && segment==null) { studied=null; leaveSample() }
             }
         })
         val intent=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
@@ -148,6 +153,24 @@ class Playback:MediaSessionService() {
             checkpointFailed=true
         } finally { checkpointGate.unlock() }
     }
+    /**
+     * The card's media now plays on as the lesson, from system controls or a seek out of the sentence.
+     * From here it is a lesson session, so it gets the visit a lesson open records, and with it a stop
+     * Today can offer, once earlier writes are done and only if the same media still plays.
+     */
+    private fun leaveSample() {
+        if(!sample) return
+        sample=false
+        val video=source ?: return
+        val item=engine.currentMediaItem
+        scope.launch {
+            checkpointGate.withLock {
+                if(sample || source?.id!=video.id || engine.currentMediaItem!==item) return@withLock
+                try { dao.visit(Lesson(video.id,video.title,engine.currentPosition.coerceAtLeast(0),System.currentTimeMillis())) }
+                catch(e:SQLiteException) { android.util.Log.w("OLT-Player","lesson visit rejected: ${e.javaClass.simpleName}") }
+            }
+        }
+    }
     internal fun canReplayCompleted(id:String):Boolean=engine.run {
         playbackState==Player.STATE_ENDED && currentMediaItem?.mediaId==id &&
             duration>0 && isCurrentMediaItemSeekable && !isCurrentMediaItemLive && !isCurrentMediaItemDynamic
@@ -176,7 +199,8 @@ class Playback:MediaSessionService() {
         studied=cue.line; cuePlayback=cue
     }
     internal fun listenCue(cue:CuePlayback) {
-        configureSegment(cue); sample=cue.mode==CueMode.CARD
+        configureSegment(cue)
+        if(cue.mode==CueMode.CARD) sample=true else leaveSample()
         engine.seekTo(cue.line.start); engine.play()
     }
     fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))

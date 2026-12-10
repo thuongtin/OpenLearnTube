@@ -25,4 +25,16 @@ class ResumesLiveTest {
             assertEquals(loaded==id && !ended && !sample,resumesLive(loaded,id,ended,sample))
         }
     } }
+
+    @Test fun aCardSentenceHeardToTheEndIsNoFinishedLesson() =
+        assertFalse(restartsCompleted("a","a",ended=true,sample=true))
+
+    @Test fun onlyTheLoadedLessonHeardToTheEndStartsOver() { runBlocking {
+        val ids=Arb.element("a","b","c")
+        checkAll(ids.orNull(),ids,Arb.boolean(),Arb.boolean()) { loaded,id,ended,sample ->
+            assertEquals(loaded==id && ended && !sample,restartsCompleted(loaded,id,ended,sample))
+            // Starting over and continuing live never both apply.
+            assertFalse(restartsCompleted(loaded,id,ended,sample) && resumesLive(loaded,id,ended,sample))
+        }
+    } }
 }
