@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -23,7 +24,9 @@ class SubscriptionFileTooLarge:Exception("Subscription file too large")
 
 /**
  * Follows channels and keeps their recent uploads on this device. Every source request goes
- * through one [Pacer], one task runs at a time, and nothing runs unless the learner asks.
+ * through one [Pacer] and one task runs at a time. Nothing runs unless the learner asks, except the
+ * bounded caption check of new uploads while the caption filter is on, which any task the learner
+ * starts replaces.
  */
 internal class ChannelBoard(
     val dao:ChannelDao,
@@ -37,7 +40,10 @@ internal class ChannelBoard(
     private val io:CoroutineDispatcher=Dispatchers.IO,
 ) {
     var work by mutableStateOf<BoardWork?>(null); private set
-    val busy get()=work!=null
+    /** The running task is the caption filter's own check, which the learner never has to wait for. */
+    var background by mutableStateOf(false); private set
+    /** A task the learner started is running; the background caption check does not count. */
+    val busy get()=work!=null && !background
     val refreshing get()=work==BoardWork.REFRESH
     var status by mutableStateOf<BoardStatus?>(null); private set
     /** Show only uploads known to have English captions. */
@@ -45,6 +51,10 @@ internal class ChannelBoard(
     /** Uploads whose caption check has not finished yet. */
     var probing by mutableStateOf(emptySet<String>()); private set
     private var job:Job?=null
+    /** Uploads the background check has asked about since the app started. */
+    private val autoTried=HashSet<String>()
+    /** A background check failed once; only the learner's own check asks the source again. */
+    private var autoHalted=false
 
     fun dismiss() { status=null }
 
@@ -53,15 +63,29 @@ internal class ChannelBoard(
         announce(text)
     }
 
-    private fun start(kind:BoardWork,retry:(()->Unit)?,block:suspend ()->Unit):Boolean {
-        if(busy) { show(BUSY); return false }
-        work=kind; status=null
-        job=scope.launch {
+    /**
+     * Runs [block] as the one task. A [quiet] task is the background caption check: it leaves the
+     * status alone, never reports BUSY, and gives way to a task the learner starts.
+     */
+    private fun start(kind:BoardWork,retry:(()->Unit)?,quiet:Boolean=false,block:suspend ()->Unit):Boolean {
+        if(work!=null) {
+            if(quiet) return false
+            if(!background) { show(BUSY); return false }
+            job?.cancel()
+        }
+        work=kind; background=quiet
+        if(!quiet) status=null
+        val task=scope.launch(start=CoroutineStart.LAZY) {
             try { block() }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) { fail(e,retry) }
-            finally { work=null; probing=emptySet() }
+            finally {
+                // A replaced task may finish after its successor started; only the current one clears the state.
+                if(job===coroutineContext[Job]) { work=null; background=false; probing=emptySet() }
+            }
         }
+        job=task
+        task.start()
         return true
     }
 
@@ -154,6 +178,30 @@ internal class ChannelBoard(
                 probing=probing-id
             }
             show(probeText(found))
+        }
+    }
+
+    /**
+     * With the caption filter on, checks the newest uploads of [unknown] captions (newest first) without
+     * being asked, within [AutoProbe]'s limits, only while online and idle, and quietly: the rows update,
+     * the status stays. A failure stops background checks until the app restarts; the learner's own
+     * check still reports why.
+     */
+    fun autoProbe(unknown:List<String>):Boolean {
+        if(!captionsOnly || autoHalted || work!=null || !hasNetwork()) return false
+        val batch=AutoProbe.next(unknown,autoTried)
+        if(batch.isEmpty()) return false
+        autoTried+=batch
+        return start(BoardWork.PROBE,null,quiet=true) {
+            probing=batch.toSet()
+            try {
+                for(id in batch) {
+                    val state=checkNotNull(pacer.run { withContext(io) { source.captions(id) } })
+                    dao.learnCaptions(id,state)
+                    probing=probing-id
+                }
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { autoHalted=true }
         }
     }
 

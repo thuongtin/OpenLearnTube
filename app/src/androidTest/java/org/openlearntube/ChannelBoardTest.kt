@@ -53,7 +53,16 @@ class ChannelBoardTest {
             failures[page.id]?.let { throw it }
             return page
         }
-        override fun captions(id:String)=captions[id] ?: CaptionState.UNKNOWN
+        /** Uploads whose captions were asked for, in order. */
+        val asked:MutableList<String> =java.util.Collections.synchronizedList(mutableListOf())
+        var captionGate:CountDownLatch?=null
+        var captionFailure:Exception?=null
+        override fun captions(id:String):CaptionState {
+            asked+=id
+            captionGate?.await(10,TimeUnit.SECONDS)
+            captionFailure?.let { throw it }
+            return captions[id] ?: CaptionState.UNKNOWN
+        }
     }
 
     private fun page(id:String,name:String,handle:String?=null,vararg videos:String)=
@@ -64,6 +73,80 @@ class ChannelBoardTest {
         while(board.busy && System.currentTimeMillis()<until) Thread.sleep(10)
         assertFalse("board still busy",board.busy)
     }
+
+    /** Waits for any task, the background caption check included. */
+    private fun idle() {
+        val until=System.currentTimeMillis()+10_000
+        while(board.work!=null && System.currentTimeMillis()<until) Thread.sleep(10)
+        assertNull("board still working",board.work)
+    }
+
+    private fun uploads(n:Int)=(1..n).map { "vid%08d".format(it) }
+
+    private suspend fun stored(ids:List<String>) {
+        dao.follow(Channel(a,"A",added=1))
+        dao.store(page(a,"A",null,*ids.toTypedArray()),now=1)
+    }
+
+    @Test fun backgroundCheckRunsOnlyWithTheFilterOnlineAndIdle() { runBlocking {
+        val ids=uploads(12); stored(ids)
+        ids.forEach { source.captions[it]=CaptionState.EN_MANUAL }
+        assertFalse("the filter is off",board.autoProbe(ids))
+        board.captionsOnly=true; network=false
+        assertFalse("offline",board.autoProbe(ids))
+        assertTrue(source.asked.isEmpty())
+        network=true
+        board.follow("not a channel")
+        assertTrue(board.autoProbe(ids))
+        assertFalse("the background check is not the learner's task",board.busy)
+        idle()
+        assertEquals(ids.take(AutoProbe.BATCH),source.asked.toList())
+        assertEquals(CaptionState.EN_MANUAL.code,dao.video(ids[0])?.captions)
+        // The learner's last message stays and nothing is spoken for the background check.
+        assertEquals(ChannelBoard.NOT_A_CHANNEL,board.status?.text)
+        assertTrue(synchronized(spoken) { spoken.none { it.startsWith("Đã kiểm tra") } })
+        assertTrue(board.probing.isEmpty())
+        // Each upload is asked about once: the next pass takes only the two left, then nothing.
+        assertTrue(board.autoProbe(ids)); idle()
+        assertEquals(ids,source.asked.toList())
+        assertFalse(board.autoProbe(ids))
+        assertEquals(ids.size,source.asked.size)
+    } }
+
+    @Test fun aLearnerTaskReplacesTheBackgroundCheck() { runBlocking {
+        val ids=uploads(3); stored(ids)
+        source.pages[a]=page(a,"A",null,*ids.toTypedArray())
+        board.captionsOnly=true
+        val gate=CountDownLatch(1); source.captionGate=gate
+        assertTrue(board.autoProbe(ids))
+        val until=System.currentTimeMillis()+10_000
+        while(source.asked.isEmpty() && System.currentTimeMillis()<until) Thread.sleep(10)
+        assertEquals(listOf(ids[0]),source.asked.toList())
+        // Refreshing is not refused as busy: the background check gives way.
+        val listing=CountDownLatch(1); source.gate=listing
+        assertTrue(board.refresh())
+        assertTrue(board.busy)
+        assertFalse("no second background check while the learner's task runs",board.autoProbe(ids))
+        gate.countDown(); listing.countDown(); settle()
+        assertTrue(board.status!!.text.startsWith("Đã làm mới 1/1 kênh"))
+        assertEquals(listOf(ids[0]),source.asked.toList())
+        assertNull(board.work)
+    } }
+
+    @Test fun aRefusedBackgroundCheckStopsFurtherBackgroundChecks() { runBlocking {
+        val ids=uploads(4); stored(ids)
+        board.captionsOnly=true
+        source.captionFailure=SourceDenied(429)
+        assertTrue(board.autoProbe(ids.take(2))); idle()
+        assertEquals(listOf(ids[0]),source.asked.toList())
+        assertNull("a background failure says nothing",board.status)
+        source.captionFailure=null
+        assertFalse(board.autoProbe(ids.drop(2)))
+        assertEquals(1,source.asked.size)
+        // The learner's own check still asks.
+        assertTrue(board.probe(listOf(ids[3]))); settle()
+        assertEquals(listOf(ids[0],ids[3]),source.asked.toList())
+    } }
 
     @Test fun followByHandleStoresUploadsAndOpensTheChannel() { runBlocking {
         source.pages[a]=page(a,"BBC Learning English","bbclearningenglish","vid00000001","vid00000002")

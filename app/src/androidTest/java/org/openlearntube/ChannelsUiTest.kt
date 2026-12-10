@@ -1,6 +1,8 @@
 package org.openlearntube
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The channel pages on the real app frame; only the channel source is replaced. */
 class ChannelsUiTest {
@@ -41,14 +47,24 @@ class ChannelsUiTest {
     private val switch=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Switch)
     private val tab=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
 
+    /** Image requests per upload; the fake answers every one with a small real PNG. */
+    private val imageAsks=ConcurrentHashMap<String,AtomicInteger>()
+    private val png:ByteArray by lazy {
+        val out=ByteArrayOutputStream()
+        Bitmap.createBitmap(32,18,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }.compress(Bitmap.CompressFormat.PNG,100,out)
+        out.toByteArray()
+    }
+    private val images:(String)->ByteArray? = { id -> imageAsks.getOrPut(id) { AtomicInteger() }.incrementAndGet(); png }
+    private val imageDir get()=File(ui.activity.cacheDir,"thumbnails")
+
     private fun forget()=runBlocking { StudyDb.get(ui.activity.application).channels().unfollow(a) }
-    @Before fun before()=forget()
-    @After fun after()=forget()
+    @Before fun before() { forget(); imageDir.deleteRecursively() }
+    @After fun after() { forget(); imageDir.deleteRecursively() }
 
     /** A null size fills the real window, so "displayed" means visible on the device screen. */
     private fun show(width:Dp?=400.dp,height:Dp?=800.dp,fontScale:Float?=null) {
         ui.runOnUiThread {
-            desk=Desk(ui.activity.application as Application,channelSource=source,hasNetwork={ true }) { _,_->emptyList() }
+            desk=Desk(ui.activity.application as Application,channelSource=source,hasNetwork={ true },thumbnailSource=images) { _,_->emptyList() }
         }
         ui.setContent {
             val base=LocalDensity.current
@@ -78,6 +94,11 @@ class ChannelsUiTest {
     /** Waits until a lazy list can bring the node on screen; items below the fold are not composed yet. */
     private fun scrollTo(m:SemanticsMatcher)=ui.waitUntil(15_000) {
         runCatching { ui.onNode(hasScrollToIndexAction()).performScrollToNode(m) }.isSuccess
+    }
+
+    private fun shownImages():Int {
+        ui.mainClock.advanceTimeByFrame()
+        return ui.onAllNodes(hasTestTag(THUMBNAIL_TAG),useUnmergedTree=true).fetchSemanticsNodes().size
     }
 
     private fun followFixture() {
@@ -142,6 +163,20 @@ class ChannelsUiTest {
         ui.runOnIdle { assertEquals("channels",desk.page) }
     }
 
+    @Test fun uploadsShowTheirImageFetchedOnceAndKeptOnDisk() {
+        show()
+        followFixture()
+        // The channel page lists three uploads, each with its own image in place of the placeholder.
+        ui.waitUntil(15_000) { shownImages()==3 }
+        ui.runOnIdle { desk.back() }
+        scrollTo(hasText("News review") and hasClickAction())
+        ui.waitUntil(15_000) { shownImages()>=1 }
+        // The feed reuses what the channel page loaded: one request per upload in all.
+        assertEquals(setOf("fixtvid0001","fixtvid0002","fixtvid0003"),imageAsks.keys)
+        assertTrue(imageAsks.values.all { it.get()==1 })
+        assertTrue(File(imageDir,"fixtvid0001.jpg").length()>0)
+    }
+
     @Test fun expandedWindowShowsChannelsBesideTheFeed() {
         show(width=1000.dp,height=760.dp)
         followFixture()
@@ -160,10 +195,12 @@ class ChannelsUiTest {
     @Test fun doubleFontKeepsEveryActionReachable() {
         show(width=null,height=null,fontScale=2f)
         followFixture()
-        // Large text drops the placeholder image and wraps the title instead of clipping the row.
+        // Large text drops the image and wraps the title instead of clipping the row.
         val first=hasText("Phrasal verbs at work") and hasClickAction()
         scrollTo(first)
         ui.onNode(first).assertIsDisplayed()
+        assertEquals(0,shownImages())
+        assertTrue(imageAsks.isEmpty())
         ui.runOnIdle { desk.back() }
         for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp")) {
             scrollTo(hasText(label) and hasClickAction())
