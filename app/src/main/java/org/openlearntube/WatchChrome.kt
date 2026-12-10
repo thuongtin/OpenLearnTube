@@ -122,7 +122,8 @@ internal val WATCH_BAR_HEIGHT=56.dp
     }
 }
 
-private fun Video.inPack()=(video ?: audio)?.startsWith("file:")==true
+/** Whether this lesson plays from a saved pack rather than a stream. */
+internal fun Video.inPack()=(video ?: audio)?.startsWith("file:")==true
 
 /** A pack can be offered, or the lesson already plays from one and can return to its source. */
 internal fun hasPackChoices(m:Desk,v:Video):Boolean {

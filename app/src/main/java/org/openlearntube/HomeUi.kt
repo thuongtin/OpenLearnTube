@@ -132,7 +132,7 @@ import org.openlearntube.ui.rememberKeptScrollState
  */
 @Composable internal fun TodayPage(
     m:Desk,history:List<Lesson>,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,openTab:(String)->Unit,
-    sitting:ReviewSitting,
+    sitting:ReviewSitting,packs:List<OfflinePack>,
 ) {
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     Column(Modifier.fillMaxSize()) {
@@ -142,9 +142,11 @@ import org.openlearntube.ui.rememberKeptScrollState
             val live=rememberLiveStop()
             // The "Đang mở" strip under every page already returns to the lesson it shows.
             val service by Playback.running.collectAsState()
-            val strip=m.video?.takeUnless { service?.sample==true }?.id
+            val strip=m.video?.takeUnless { service?.sample==true }
+            // A pack saved for the streamed lesson is what Continue would open, so the card stays.
+            val packWaiting=strip?.takeUnless { it.inPack() }?.let { v -> packs.any { it.source==v.id } }==true
             val resume=@Composable {
-                history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip,live) }?.let { ResumeCard(m,it,live) }
+                history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip?.id,live,packWaiting) }?.let { ResumeCard(m,it,live) }
             }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
             val links=@Composable {

@@ -297,5 +297,5 @@ internal val freshPages=setOf("review","quiz")
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
     "search" -> SearchPage(m,finishSearchInput,openTab)
-    else -> TodayPage(m,history,cards,due,reviewed,day,openTab,sitting)
+    else -> TodayPage(m,history,cards,due,reviewed,day,openTab,sitting,packs)
 }

@@ -114,4 +114,31 @@ class NowPlayingStripUiTest {
         } }
         ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "watch" } }
     }
+
+    /**
+     * A pack saved while the lesson streamed keeps Today's resume card: Continue opens that pack at the live
+     * place, while the strip only returns to the stream. The sample plays from its bundled asset, as a stream does.
+     */
+    @Test fun aPackSavedForTheStreamedLessonKeepsTheResumeCard() {
+        press("Học thử bài mẫu cục bộ")
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
+        } }
+        ui.runOnIdle { engine().pause() }
+        back()
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
+        strip("Về trình phát").assertIsDisplayed()
+        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        ui.waitForIdle()
+        ui.onAllNodes(resume).assertCountEquals(0)
+
+        val pack = OfflinePack(Sample.id, "audio", "strip-pack-${System.nanoTime()}", "Bài mẫu cục bộ")
+        runBlocking { dao.record(pack) }
+        try {
+            ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(resume).performScrollTo().assertIsDisplayed()
+        } finally {
+            runBlocking { dao.forget(pack.source, pack.kind, pack.directory) }
+        }
+    }
 }

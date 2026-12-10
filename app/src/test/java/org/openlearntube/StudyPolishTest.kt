@@ -48,15 +48,16 @@ class StudyPolishTest {
 
     /**
      * U9: Today drops the resume card only when the strip shows the same lesson, continuing it would not
-     * start over, and its player has not failed (continuing is what finds a fresh link).
+     * start over, its player has not failed (continuing is what finds a fresh link), and no pack saved
+     * meanwhile waits for it (continuing is what opens the pack).
      */
     @Test fun resumeCardRepeatsTheStripOnlyForTheLiveUnfinishedLesson() { runBlocking {
         val ids=listOf("a","b")
-        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
-            lesson,open,loaded,ended,failed,playing,now ->
+        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
+            lesson,open,loaded,ended,failed,playing,pack,now ->
             val live=LiveStop(loaded,now,playing,ended,failed)
-            assertEquals(open==lesson && loaded==lesson && !ended && !failed,resumeRepeatsStrip(lesson,open,live))
-            assertFalse(resumeRepeatsStrip(lesson,open,null))
+            assertEquals(open==lesson && loaded==lesson && !ended && !failed && !pack,resumeRepeatsStrip(lesson,open,live,pack))
+            assertFalse(resumeRepeatsStrip(lesson,open,null,pack))
         }
     } }
 
