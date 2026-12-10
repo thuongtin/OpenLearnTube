@@ -14,14 +14,20 @@ import org.openlearntube.ui.AppIcons
 
 /**
  * Whether the learner holds the transcript where they scrolled it. A drag takes the list from playback,
- * and only the learner gives it back: by asking for the playing line, or by leaving that line in view
- * once the list comes to rest. No timer returns it, so a paused lesson stays where it was read.
+ * and only the learner gives it back: by asking for the playing line, by choosing a line, or by ending a
+ * scroll with the playing line in view. No timer returns it, so a paused lesson stays where it was read,
+ * and playback reaching a line the learner left on screen does not take the list back either.
  */
 internal class FollowHold {
     var held by mutableStateOf(false)
         private set
+    private var scrolling=false
     fun dragStarted() { held=true }
-    fun settled(playingOnScreen:Boolean) { if(playingOnScreen) held=false }
+    /** The list started or stopped moving; only the end of a scroll can give the list back. */
+    fun scrollChanged(inProgress:Boolean,playingOnScreen:Boolean) {
+        if(scrolling && !inProgress && playingOnScreen) held=false
+        scrolling=inProgress
+    }
     fun resume() { held=false }
 }
 
@@ -60,10 +66,11 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         state.interactionSource.interactions.collect { if(it is DragInteraction.Start) hold.dragStarted() }
     }
     val row=if(showLines) playing?.let(lines::indexOf) ?: -1 else -1
-    // Scrolling back to the playing line, or choosing a line, hands the list back to playback.
-    LaunchedEffect(state,row) {
-        snapshotFlow { !state.isScrollInProgress && row>=0 && wholeOnScreen(state,row+1) }
-            .collect { hold.settled(it) }
+    val playingRow by rememberUpdatedState(row)
+    // Scrolling back to the playing line hands the list back to playback; a new playing line does not.
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }
+            .collect { moving -> hold.scrollChanged(moving,playingRow>=0 && wholeOnScreen(state,playingRow+1)) }
     }
     // A screen reader keeps its place: moving the list under it would move its focus.
     val following=follow && !screenReader
@@ -83,7 +90,10 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         LazyColumn(Modifier.fillMaxSize().testTag("lesson-list"),state=state,contentPadding=PaddingValues(bottom=12.dp)) {
             item { header() }
             if(showLines) itemsIndexed(lines) { _,line ->
-                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này") { onChoose(line) }
+                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này") {
+                    // Choosing a line is asking for it: the list follows from there.
+                    hold.resume(); onChoose(line)
+                }
             }
         }
         val offScreen by remember(row) {

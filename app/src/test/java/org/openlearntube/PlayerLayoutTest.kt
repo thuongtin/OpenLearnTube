@@ -47,25 +47,35 @@ class PlayerLayoutTest {
     @Test fun aHandScrollHoldsTheListUntilTheLearnerGivesItBack() {
         val hold=FollowHold()
         assertFalse(hold.held)
-        hold.dragStarted()
+        hold.dragStarted();hold.scrollChanged(true,false)
         assertTrue(hold.held)
         // Resting away from the playing line keeps the hold, however long the lesson waits.
-        hold.settled(playingOnScreen=false)
+        hold.scrollChanged(false,playingOnScreen=false)
         assertTrue(hold.held)
-        hold.settled(playingOnScreen=true)
+        // Playback reaching a line the resting list shows is not the learner giving it back.
+        hold.scrollChanged(false,playingOnScreen=true)
+        assertTrue(hold.held)
+        // A scroll that ends with the playing line in view is.
+        hold.dragStarted();hold.scrollChanged(true,false);hold.scrollChanged(false,playingOnScreen=true)
         assertFalse(hold.held)
         hold.dragStarted();hold.resume()
         assertFalse(hold.held)
     }
 
     @Test fun onlyTheLearnerReleasesAHold() { runBlocking {
-        // 0 drag, 1 rest away from the playing line, 2 rest on it, 3 the chip.
+        // 0 drag, 1 a scroll ends away from the playing line, 2 the list reports rest with the line in view,
+        // 3 the chip or a chosen line.
         checkAll(Arb.list(Arb.int(0..3),0..20)) { events ->
             val hold=FollowHold()
-            events.forEach { when(it) { 0->hold.dragStarted(); 1->hold.settled(false); 2->hold.settled(true); else->hold.resume() } }
-            val lastDrag=events.lastIndexOf(0)
-            val lastRelease=events.indexOfLast { it==2 || it==3 }
-            assertEquals(lastDrag>lastRelease,hold.held)
+            var moving=false
+            var released=-1
+            events.forEachIndexed { i,e -> when(e) {
+                0 -> { hold.dragStarted(); hold.scrollChanged(true,false); moving=true }
+                1 -> { hold.scrollChanged(false,false); moving=false }
+                2 -> { if(moving) released=i; hold.scrollChanged(false,true); moving=false }
+                else -> { hold.resume(); released=i }
+            } }
+            assertEquals(events.lastIndexOf(0)>released,hold.held)
         } }
     }
 

@@ -32,7 +32,11 @@ class StudyMarkUiTest {
         ui.runOnIdle { assertTrue(svc.engine.currentPosition>=6000) }
         ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
+        // A small screen may not have composed the rows yet; bring each into view before reading its mark.
+        val list=ui.onNode(hasScrollToIndexAction())
+        list.performScrollToNode(hasText(heard) and hasClickAction() and hasStateDescription())
         row(heard).assertIsSelected()
+        list.performScrollToNode(hasText("The train is on time.") and hasClickAction() and hasStateDescription())
         row("The train is on time.").assert(!isSelected())
         // On a phone the card is the list's first item; it still holds the sentence just heard.
         ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
