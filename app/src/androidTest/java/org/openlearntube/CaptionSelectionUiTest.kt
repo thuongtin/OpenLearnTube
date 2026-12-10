@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -77,7 +78,9 @@ class CaptionSelectionUiTest {
             it.config.getOrNull(SemanticsProperties.EditableText)?.text }} " +
             "wrong=${ui.onAllNodesWithText("Chưa đúng. Hãy thử lại.").fetchSemanticsNodes().size}"
         awaitOrFail("answer typed", ::state) { ui.onAllNodes(answer and hasText("café")).fetchSemanticsNodes().size == 1 }
-        click("Kiểm tra")
+        // Activates "Kiểm tra" the way an accessibility service does, as QuizExerciseUiTest does: after
+        // typing, the keyboard can cover it or move it on the small CI emulators, and a touch then misses.
+        ui.onNode(hasText("Kiểm tra") and hasClickAction()).scrollIntoView().performSemanticsAction(SemanticsActions.OnClick)
         awaitOrFail("answer graded", ::state) { ui.onAllNodesWithText("Đúng!").fetchSemanticsNodes().size == 1 }
         assertEquals(before, runBlocking { dao.schedule(card.id) })
     }
