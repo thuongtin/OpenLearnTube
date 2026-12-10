@@ -133,12 +133,42 @@ private fun clozeRanges(sentence:String,lo:Int,hi:Int):List<IntRange> {
 
 /**
  * A caption sentence on one line. Captions keep the line breaks of the subtitle cue, which break a
- * card's sentence mid phrase; each break becomes a space, so offsets such as a card's span stay valid.
+ * card's sentence mid phrase, and a cue line often ends in a space before its break ("communicate \ncurrent").
+ * Every run of spaces that holds a break becomes a single space; runs without a break are kept as they are.
+ * [at] moves an offset in the source, such as the ends of a card's span, to the same place in [text].
  */
-internal fun oneLine(text:String):String=
-    if(text.none(::isLineBreak)) text else String(CharArray(text.length) { i -> text[i].let { if(isLineBreak(it)) ' ' else it } })
+internal class OneLine(source:String) {
+    val text:String
+    /** Offset in [text] of each source offset, including the end; null when nothing moved. */
+    private val map:IntArray?
+    init {
+        if(source.none(::isLineBreak)) { text=source; map=null }
+        else {
+            val out=StringBuilder(source.length)
+            val m=IntArray(source.length+1)
+            var i=0
+            while(i<source.length) {
+                if(!isRunSpace(source[i])) { m[i]=out.length; out.append(source[i]); i++; continue }
+                var j=i
+                while(j<source.length && isRunSpace(source[j])) j++
+                if((i until j).any { isLineBreak(source[it]) }) {
+                    for(k in i until j) m[k]=out.length
+                    out.append(' ')
+                } else for(k in i until j) { m[k]=out.length; out.append(source[k]) }
+                i=j
+            }
+            m[source.length]=out.length
+            text=out.toString(); map=m
+        }
+    }
+    /** Where source offset [i] falls in [text]. */
+    fun at(i:Int):Int=map?.let { it[i.coerceIn(0,it.lastIndex)] } ?: i
+}
+
+internal fun oneLine(text:String):String=OneLine(text).text
 
 private fun isLineBreak(c:Char)=c=='\n' || c=='\r' || c=='\u2028' || c=='\u2029' || c=='\u000B' || c=='\u000C' || c=='\u0085'
+private fun isRunSpace(c:Char)=c.isWhitespace() || isLineBreak(c)
 
 /** The blank that marks the answer itself. */
 internal const val CLOZE_BLANK="[…]"
