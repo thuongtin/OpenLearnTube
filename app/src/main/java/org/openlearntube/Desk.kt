@@ -37,6 +37,8 @@ class Desk internal constructor(
     private val hasNetwork:()->Boolean = { app.getSystemService(ConnectivityManager::class.java).activeNetwork!=null },
     private val findSource:(String)->Found = YoutubeSource::find,
     channelSource:ChannelSource = YoutubeChannels,
+    /** The image of an upload by video ID; null when the source has none. */
+    thumbnailSource:(String)->ByteArray? = YoutubeThumbnails::fetch,
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -80,6 +82,8 @@ class Desk internal constructor(
     internal val spoken=StatusQueue()
     /** Followed channels and their cached uploads; every request there runs only when the learner asks. */
     internal val channels=ChannelBoard(db.channels(),viewModelScope,channelSource,hasNetwork,spoken::post)
+    /** Upload images for the channel lists, kept in the app cache. */
+    internal val thumbnails=Thumbnails(ThumbnailStore(java.io.File(app.cacheDir,"thumbnails"),thumbnailSource,hasNetwork))
     /** The status banner text. Every assignment is a new event for screen readers. */
     var message:String
         get()=status.text

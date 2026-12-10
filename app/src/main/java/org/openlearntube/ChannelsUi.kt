@@ -84,7 +84,7 @@ private fun markLabel(mark:StudyMark)=when(mark) {
 }
 
 private const val IMPORT_HINT="Nhập subscriptions.csv từ Google Takeout hoặc tệp JSON xuất từ NewPipe. Ứng dụng chỉ đọc tệp bạn chọn."
-private const val PROBE_BATCH=10
+private const val PROBE_BATCH=AutoProbe.BATCH
 /** The window height, at normal text size, below which the feed header would leave the two lists too little room. */
 private val TWO_COLUMN_MIN_HEIGHT=560.dp
 
@@ -102,8 +102,8 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ChannelsPage(m:Desk,history:List<Lesson>,cards:List<Card>) {
     val board=m.channels
-    val channels by remember(board) { board.dao.channels() }.collectAsState(null)
-    val feed by remember(board) { board.dao.feed() }.collectAsState(null)
+    val channels by remember(board) { board.dao.channels() }.collectOnMain(null)
+    val feed by remember(board) { board.dao.feed() }.collectOnMain(null)
     val (opened,studied)=studyMarks(history,cards)
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -118,6 +118,9 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
         if(board.captionsOnly) rows.filter { CaptionState.of(it.video.captions).hasEnglish } else rows
     }
     val unknown=feed.orEmpty().filter { CaptionState.of(it.video.captions)==CaptionState.UNKNOWN }
+    val unknownIds=remember(unknown) { unknown.map { it.video.id } }
+    // With the filter on, new uploads of unknown captions are checked without a tap, a bounded few at a time.
+    LaunchedEffect(board.captionsOnly,board.work,unknownIds) { board.autoProbe(unknownIds) }
     val pad=pagePadding()
 
     val feedItems:LazyListScope.()->Unit={
@@ -133,11 +136,11 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
             }
             shown.isEmpty() -> item(key="no-english") {
                 EmptyState(AppIcons.ClosedCaption,"Chưa có video nào được biết là có phụ đề tiếng Anh",
-                    "Mở một video, hoặc bấm Kiểm tra phụ đề bên dưới để biết phụ đề của các video mới nhất.")
+                    "Ứng dụng tự kiểm tra phụ đề của một số video mới nhất. Bấm Kiểm tra phụ đề để kiểm tra thêm, hoặc mở một video.")
             }
             else -> items(shown,key={ it.video.id }) { row ->
                 VideoRow(row,studyMark(row.video.id,opened,studied),now,row.video.id in board.probing,!board.busy,
-                    onProbe={ board.probe(listOf(row.video.id)) }) { m.open(row.video.id) }
+                    thumbnails=m.thumbnails,onProbe={ board.probe(listOf(row.video.id)) }) { m.open(row.video.id) }
             }
         }
     }
@@ -198,7 +201,7 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
     val scheme=MaterialTheme.colorScheme
     Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=8.dp)) {
         PageTitle("Kênh của tôi")
-        Text("Video mới từ các kênh bạn theo dõi. Danh sách chỉ lưu trên máy này, không cần tài khoản; ứng dụng chỉ kết nối nguồn khi bạn làm mới.",
+        Text("Video mới từ các kênh bạn theo dõi. Danh sách chỉ lưu trên máy này, không cần tài khoản. Ứng dụng kết nối nguồn khi bạn làm mới, khi tải ảnh video và khi kiểm tra phụ đề lúc bật lọc.",
             style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             StudyButton("Làm mới",AppIcons.Autorenew,Emphasis.Filled,enabled=!board.busy && count>0) { board.refresh() }
@@ -224,7 +227,7 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
         BoardWork.FOLLOW -> "Đang theo dõi kênh…"
         BoardWork.IMPORT -> "Đang đọc danh sách kênh…"
         BoardWork.REFRESH -> "Đang làm mới danh sách video…"
-        BoardWork.PROBE -> "Đang kiểm tra phụ đề…"
+        BoardWork.PROBE -> if(board.background) "Đang tự kiểm tra phụ đề video mới…" else "Đang kiểm tra phụ đề…"
         null -> return
     }
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -252,12 +255,12 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
 }
 
 /**
- * One cached upload. No thumbnail is fetched, so the list sends no image requests. Screen readers
+ * One cached upload with its image, fetched once and kept on disk ([Thumbnails]). Screen readers
  * hear the title, then the channel, length, date, caption state and study mark, as one button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun VideoRow(row:FeedRow,mark:StudyMark,now:Long,probing:Boolean,canProbe:Boolean,
-                                  showChannel:Boolean=true,onProbe:()->Unit,onOpen:()->Unit) {
+                                  showChannel:Boolean=true,thumbnails:Thumbnails?=null,onProbe:()->Unit,onOpen:()->Unit) {
     val v=row.video
     val scheme=MaterialTheme.colorScheme
     val captions=CaptionState.of(v.captions)
@@ -271,10 +274,7 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
                 .heightIn(min=84.dp).clip(MaterialTheme.shapes.medium).clickable(onClick=onOpen).padding(vertical=8.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp),
         ) {
-            if(!large) Box(Modifier.size(120.dp,68.dp).clip(MaterialTheme.shapes.medium).background(scheme.inverseSurface),
-                contentAlignment=Alignment.Center) {
-                Icon(AppIcons.Videocam,null,tint=scheme.inverseOnSurface)
-            }
+            if(!large) VideoThumbnail(v.id,thumbnails)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(v.title,style=MaterialTheme.typography.titleSmall.copy(fontSize=15.sp),maxLines=if(large) 4 else 2,overflow=TextOverflow.Ellipsis)
                 if(facts.isNotEmpty()) Text(facts.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
@@ -309,8 +309,8 @@ private fun channelDetail(c:Channel,now:Long)=when {
 @Composable internal fun ChannelPage(m:Desk,history:List<Lesson>,cards:List<Card>) {
     val board=m.channels
     val id=m.channelId
-    val channels by remember(board) { board.dao.channels() }.collectAsState(null)
-    val uploads by remember(board,id) { if(id==null) kotlinx.coroutines.flow.flowOf(emptyList()) else board.dao.uploads(id) }.collectAsState(null)
+    val channels by remember(board) { board.dao.channels() }.collectOnMain(null)
+    val uploads by remember(board,id) { if(id==null) kotlinx.coroutines.flow.flowOf(emptyList()) else board.dao.uploads(id) }.collectOnMain(null)
     val (opened,studied)=studyMarks(history,cards)
     val channel=channels?.firstOrNull { it.id==id }
     val expanded=LocalWidthClass.current==WidthClass.Expanded
@@ -353,7 +353,7 @@ private fun channelDetail(c:Channel,now:Long)=when {
                     pair.forEach { row ->
                         Box(Modifier.weight(1f)) {
                             VideoRow(row,studyMark(row.video.id,opened,studied),now,row.video.id in board.probing,!board.busy,
-                                showChannel=false,onProbe={ board.probe(listOf(row.video.id)) }) { m.open(row.video.id) }
+                                showChannel=false,thumbnails=m.thumbnails,onProbe={ board.probe(listOf(row.video.id)) }) { m.open(row.video.id) }
                         }
                     }
                     repeat(columns-pair.size) { Spacer(Modifier.weight(1f)) }
@@ -390,7 +390,7 @@ private fun channelDetail(c:Channel,now:Long)=when {
 
 /** The followed channel IDs, for follow buttons outside the channel pages. */
 @Composable private fun followedIds(board:ChannelBoard):Set<String> {
-    val channels by remember(board) { board.dao.channels() }.collectAsState(emptyList())
+    val channels by remember(board) { board.dao.channels() }.collectOnMain(emptyList())
     return remember(channels) { channels.mapTo(HashSet()) { it.id } }
 }
 
