@@ -75,6 +75,37 @@ class CrispAsr(private val nativeDir:File,private val threads:Int=DEFAULT_THREAD
         }
     }
 
+    /**
+     * The command for several WAVs in one run, so the model loads once: CrispASR pairs each `-f`
+     * with the `-of` after it. Below normal priority when the system `nice` exists, so playback and
+     * the interface keep the CPU they need.
+     */
+    fun batchCommand(model:File,wavs:List<File>,outBases:List<File>):List<String> {
+        require(wavs.isNotEmpty() && wavs.size==outBases.size)
+        val nice=File(NICE)
+        return (if(nice.canExecute()) listOf(nice.path,"-n","10") else emptyList()) +
+            listOf(binary.path,"-m",model.path,"-l","en","-t",threads.toString(),"-ng","-ojf") +
+            wavs.indices.flatMap { listOf("-f",wavs[it].path,"-of",outBases[it].path) }
+    }
+
+    /** Words heard in each WAV, each shifted by its own offset; every WAV must produce output. */
+    suspend fun transcribeAll(model:File,wavs:List<File>,offsets:List<Long>,work:File):List<List<HeardWord>> {
+        val bases=wavs.indices.map { File(work,"asr-$it") }
+        val outputs=bases.map { File(it.path+".json") }
+        outputs.forEach { it.delete() }
+        try {
+            run(batchCommand(model,wavs,bases),work)
+            return withContext(Dispatchers.IO) {
+                outputs.mapIndexed { i,json ->
+                    if(!json.isFile) throw AsrFailure("ASR wrote no output for part ${i+1}")
+                    AsrJson.words(json.readText(),offsets[i])
+                }
+            }
+        } finally {
+            outputs.forEach { it.delete() }
+        }
+    }
+
     /** The runner's build banner: proves the libraries load and a CPU variant was chosen. */
     suspend fun version(work:File):String=run(listOf(binary.path,"--version"),work)
 
@@ -104,6 +135,7 @@ class CrispAsr(private val nativeDir:File,private val threads:Int=DEFAULT_THREAD
 
     companion object {
         const val BINARY="libcrispasr_cli.so"
+        private const val NICE="/system/bin/nice"
         const val DEFAULT_THREADS=4
         private const val LOG_TAIL=4096
         /** The runner has exited; its pipe closes with it, so the drain ends almost at once. */

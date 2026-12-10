@@ -78,9 +78,31 @@ with tempfile.TemporaryDirectory() as tmp:
     output = p/'out.bin'
     assert convert(source,output)[0] == [1]*7+[0]
     assert output.read_bytes() == gold.read_bytes()
+
+# Version 4 adds word timing heard on the device. It can be heard again, so it is not copied either.
+with tempfile.TemporaryDirectory() as tmp:
+    p = Path(tmp)
+    source = p/'fixture'
+    (source/'databases').mkdir(parents=True)
+    schema = json.loads((ROOT/'app/schemas/org.openlearntube.StudyDb/4.json').read_text())['database']
+    db = sqlite3.connect(source/'databases/study.db')
+    for ent in schema['entities']:
+        for sql in [ent['createSql'], *[idx['createSql'] for idx in ent['indices']]]:
+            db.execute(sql.replace('${TABLE_NAME}', ent['tableName']))
+    for sql in schema['setupQueries']:
+        db.execute(sql)
+    db.execute('PRAGMA user_version=4')
+    for t, row in rows.items():
+        db.execute('INSERT INTO '+t+' VALUES ('+','.join('?'*len(row))+')', row)
+    db.execute("INSERT INTO WordTiming VALUES ('nymoLQzsrsA','en','source','m.gguf@e6ea048e799a',1,'ab','[]')")
+    db.commit()
+    db.close()
+    output = p/'out.bin'
+    assert convert(source,output)[0] == [1]*7+[0]
+    assert output.read_bytes() == gold.read_bytes()
     # A version this converter does not know is refused, even with a matching identity.
     db = sqlite3.connect(source/'databases/study.db')
-    db.execute('PRAGMA user_version=4')
+    db.execute('PRAGMA user_version=5')
     db.commit()
     db.close()
     try:

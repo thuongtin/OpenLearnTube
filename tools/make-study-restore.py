@@ -21,9 +21,11 @@ TABLES = [
 ]
 # Room schema versions this converter reads. Version 3 adds followed channels and their cached
 # uploads; those are not learning data (a subscription file restores them) and are not copied.
+# Version 4 adds word timing heard on the device, which the device can hear again.
 SCHEMAS = {
     2: ("ae459a6d96fea250671f0e1f0f18642f", set()),
     3: ("84df4c3c824f0bc91888f35f9195e148", {"Channel", "FeedVideo"}),
+    4: ("6d5252c3cbb949b9131d8a052d13cc11", {"Channel", "FeedVideo", "WordTiming"}),
 }
 LIMIT = 4 * 1024 * 1024
 HEADER = b"OLTR\x01\x02"
