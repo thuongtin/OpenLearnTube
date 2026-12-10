@@ -84,6 +84,25 @@ class SenseUsageTest {
         assertEquals(Complement.OBJECT,complementAt(words("They gave the kids a book"),1))
     }
 
+    @Test fun aDegreePhraseIsNotAnObject() {
+        assertNull(complementAt(words("They swim a lot"),1))
+        assertNull(complementAt(words("They rest a little."),1))
+        assertNull(complementAt(words("We talked a great deal yesterday"),1))
+        assertNull(complementAt(words("It helps a little bit"),1))
+        // "of" makes the phrase an amount of something the verb takes.
+        assertEquals(Complement.OBJECT,complementAt(words("They drink a lot of water"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("Grammar provides a little of everything"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("They swim a race"),1))
+    }
+
+    @Test fun aDegreePhraseNeverReadsAsAnObject(): Unit = runBlocking {
+        val phrases=listOf("a lot","a little","a bit","a little bit","a great deal","a good deal","a whole lot","a tad")
+        val after=listOf("",".","more","today","and then","harder")
+        checkAll(300,PropTestConfig(seed=20261210),Arb.element(phrases),Arb.element(after)) { p,a ->
+            assertNull(complementAt(words("they swim $p $a".replace(" .",".").trim()),1))
+        }
+    }
+
     @Test fun aPhraseFollowedByAVerbNeverReadsAsAnObject(): Unit = runBlocking {
         val determiners=listOf("a","the","this","my","their","some","every")
         val between=listOf("","new ","whole ")

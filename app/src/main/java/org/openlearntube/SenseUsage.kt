@@ -104,6 +104,10 @@ internal fun complementAt(words:List<String>,index:Int):Complement? {
     if(next=="that" || next !in objectStarts) return null
     // "every afternoon", "this morning", "the next day" say when, not what: "I rest every afternoon".
     if(word(index+2) in timeWords || word(index+3) in timeWords) return null
+    // "swim a lot", "rest a little" say how much, not what; "drink a lot of water" still has an object.
+    if(next=="a") degreePhrases.firstOrNull { p -> p.indices.all { word(index+2+it)==p[it] } }?.let { p ->
+        if(word(index+2+p.size)!="of") return null
+    }
     // "We agree the proposal is reasonable": the phrase is the subject of a clause, not an object.
     for(at in index+2..index+4) {
         val w=word(at) ?: break
@@ -112,6 +116,10 @@ internal fun complementAt(words:List<String>,index:Int):Complement? {
     }
     return Complement.OBJECT
 }
+
+// Words after "a" that make a degree adjunct: "a lot", "a little bit", "a great deal".
+private val degreePhrases=listOf(listOf("little","bit"),listOf("whole","lot"),listOf("great","deal"),listOf("good","deal"),
+    listOf("lot"),listOf("lots"),listOf("little"),listOf("bit"),listOf("tad"))
 
 // Verbs that make the phrase before them a clause's subject: "the proposal is", "the plan will", "the plan isn't".
 private val clauseVerbs=setOf("is","are","was","were","am","will","would","can","could","shall","should","may","might",
