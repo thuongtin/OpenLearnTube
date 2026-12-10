@@ -65,6 +65,21 @@ class ReviewSessionUiTest {
         assertTrue(checkNotNull(scheduled).due > today())
     }
 
+    /** U2: a card flipped and left ungraded opens face down again, so the learner still recalls it first. */
+    @Test fun aFlippedCardLeftUngradedOpensFaceDown() {
+        seed("harbour")
+        press("Ôn thẻ đến hạn")
+        waitFor("Thẻ 1 / 1")
+        press("Lật thẻ")
+        waitFor("Đáp án")
+        ui.openTab("Hôm nay")
+        press("Ôn thẻ đến hạn")
+        waitFor("Thẻ 1 / 1")
+        waitFor("Lật thẻ")
+        assertTrue(ui.onAllNodesWithText("Đáp án").fetchSemanticsNodes().isEmpty())
+        assertEquals(0, revision(owned[0]))
+    }
+
     @Test fun cardsGradedBeforeTheSittingDoNotCount() {
         seed("harbour", "lantern", "meadow")
         // Two cards were graded earlier today, outside this sitting.
