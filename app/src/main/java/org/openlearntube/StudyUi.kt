@@ -393,10 +393,16 @@ internal const val SAVED_WORD_STATE="đã lưu"
     }
 }
 
-/** Pauses or resumes the lesson in its current mode. The label says what a tap does. */
-@Composable internal fun PlayPauseAction(a:StudyActions,modifier:Modifier=Modifier) =
-    if(a.playing) StudyIconAction(PAUSE_LABEL,AppIcons.Pause,true,modifier,footerCaption(PAUSE_LABEL,"Dừng"),a.togglePlay)
-    else StudyIconAction(PLAY_LABEL,Icons.Filled.PlayArrow,true,modifier,PLAY_LABEL,a.togglePlay)
+/**
+ * Pauses or resumes the lesson in its current mode. The label says what a tap does. One call site for
+ * both states keeps the same button, so a keyboard or D-pad press that toggles playback keeps its focus.
+ */
+@Composable internal fun PlayPauseAction(a:StudyActions,modifier:Modifier=Modifier) {
+    val label=if(a.playing) PAUSE_LABEL else PLAY_LABEL
+    val icon=if(a.playing) AppIcons.Pause else Icons.Filled.PlayArrow
+    val caption=if(a.playing) footerCaption(PAUSE_LABEL,"Dừng") else PLAY_LABEL
+    StudyIconAction(label,icon,true,modifier,caption,a.togglePlay)
+}
 
 /** What the study controls act on. Every call goes to the running player service. */
 internal class StudyActions(

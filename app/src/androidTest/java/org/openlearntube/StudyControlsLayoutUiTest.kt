@@ -3,7 +3,14 @@ package org.openlearntube
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -62,6 +69,31 @@ class StudyControlsLayoutUiTest {
         ui.onNode(hasText(PLAY_LABEL) and hasClickAction()).assertIsDisplayed()
         assertTrue(ui.onAllNodesWithText(PAUSE_LABEL).fetchSemanticsNodes().isEmpty())
         assertEquals(1,taps)
+    }
+
+    /** U1: toggling playback from the keyboard or a D-pad keeps focus on the play/pause button. */
+    @OptIn(ExperimentalComposeUiApi::class,ExperimentalTestApi::class)
+    @Test fun playPauseKeepsFocusAcrossTheToggle() {
+        var playing by mutableStateOf(false)
+        lateinit var input:InputModeManager
+        ui.setContent {
+            input=LocalInputModeManager.current
+            OpenLearnTubeTheme(dark=false) {
+                Box(Modifier.width(600.dp)) {
+                    StudyControls(actions(cue=Line(0,1000,"Now"),playing=playing,togglePlay={ playing=!playing }),compact=false)
+                }
+            }
+        }
+        try {
+            // Buttons take focus only outside touch mode, as for a keyboard or switch user.
+            ui.runOnIdle { assertTrue("Keyboard input mode",input.requestInputMode(InputMode.Keyboard)) }
+            ui.onNode(hasText(PLAY_LABEL) and hasClickAction()).performSemanticsAction(SemanticsActions.RequestFocus)
+            ui.onNode(hasText(PLAY_LABEL) and hasClickAction()).assertIsFocused()
+            ui.onRoot().performKeyInput { pressKey(Key.Enter) }
+            ui.onNode(hasText(PAUSE_LABEL) and hasClickAction()).assertIsFocused()
+            ui.onRoot().performKeyInput { pressKey(Key.Enter) }
+            ui.onNode(hasText(PLAY_LABEL) and hasClickAction()).assertIsFocused()
+        } finally { InstrumentationRegistry.getInstrumentation().setInTouchMode(true) }
     }
 
     /** U1 with large text: only the main control stays in the footer, and play/pause stays beside it. */
