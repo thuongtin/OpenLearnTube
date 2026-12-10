@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +48,12 @@ internal const val THUMBNAIL_TAG="video-thumbnail"
  */
 @Composable internal fun VideoThumbnail(id:String,thumbnails:Thumbnails?) {
     val scheme=MaterialTheme.colorScheme
-    val image by produceState(thumbnails?.remembered(id),id,thumbnails) {
-        // Written on the main thread for the same reason as collectOnMain: load() resumes off it.
-        if(value==null) withContext(Dispatchers.Main.immediate) { value=thumbnails?.load(id) }
+    // Keyed so another video in the same slot starts from its own image, never the previous one's.
+    val image by key(id,thumbnails) {
+        produceState(thumbnails?.remembered(id)) {
+            // Written on the main thread for the same reason as collectOnMain: load() resumes off it.
+            if(value==null) withContext(Dispatchers.Main.immediate) { value=thumbnails?.load(id) }
+        }
     }
     Box(Modifier.size(120.dp,68.dp).clip(MaterialTheme.shapes.medium).background(scheme.inverseSurface),
         contentAlignment=Alignment.Center) {

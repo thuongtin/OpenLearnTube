@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -175,6 +176,19 @@ class ChannelsUiTest {
         assertEquals(setOf("fixtvid0001","fixtvid0002","fixtvid0003"),imageAsks.keys)
         assertTrue(imageAsks.values.all { it.get()==1 })
         assertTrue(File(imageDir,"fixtvid0001.jpg").length()>0)
+    }
+
+    @Test fun aSlotGivenAnotherVideoDropsTheOldImage() {
+        // A refresh can hand a list slot a different upload; it must not keep the previous one's image.
+        val thumbs=Thumbnails(ThumbnailStore(imageDir,{ id -> if(id=="fixtvid0001") png else null }))
+        val id=mutableStateOf("fixtvid0001")
+        ui.setContent { VideoThumbnail(id.value,thumbs) }
+        ui.waitUntil(15_000) { shownImages()==1 }
+        ui.runOnIdle { id.value="fixtvid0009" }
+        ui.waitForIdle()
+        assertEquals("the new upload has no image, so the placeholder shows",0,shownImages())
+        ui.runOnIdle { id.value="fixtvid0001" }
+        ui.waitUntil(15_000) { shownImages()==1 }
     }
 
     @Test fun expandedWindowShowsChannelsBesideTheFeed() {

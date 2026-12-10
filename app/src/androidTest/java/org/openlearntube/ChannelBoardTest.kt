@@ -131,6 +131,44 @@ class ChannelBoardTest {
         assertTrue(board.status!!.text.startsWith("Đã làm mới 1/1 kênh"))
         assertEquals(listOf(ids[0]),source.asked.toList())
         assertNull(board.work)
+        // Only the upload actually asked about was spent: the next pass picks up the two never asked.
+        source.captionGate=null
+        assertTrue(board.autoProbe(ids)); idle()
+        assertEquals(ids,source.asked.toList())
+    } }
+
+    @Test fun turningTheFilterOffStopsTheBackgroundCheck() { runBlocking {
+        val ids=uploads(5); stored(ids)
+        board.captionsOnly=true
+        val gate=CountDownLatch(1); source.captionGate=gate
+        assertTrue(board.autoProbe(ids))
+        val until=System.currentTimeMillis()+10_000
+        while(source.asked.isEmpty() && System.currentTimeMillis()<until) Thread.sleep(10)
+        board.captionsOnly=false
+        gate.countDown(); idle()
+        assertEquals("no request after the learner opted out",listOf(ids[0]),source.asked.toList())
+        assertTrue(board.probing.isEmpty())
+    } }
+
+    @Test fun aRefusalOfTheLearnersOwnRequestStopsBackgroundChecks() { runBlocking {
+        val ids=uploads(4); stored(ids)
+        board.captionsOnly=true
+        source.captionFailure=SourceDenied(403)
+        assertTrue(board.probe(listOf(ids[0]))); settle()
+        assertTrue(board.status!!.error)
+        source.captionFailure=null
+        assertFalse("a source that just refused is not asked again unprompted",board.autoProbe(ids))
+        assertEquals(listOf(ids[0]),source.asked.toList())
+    } }
+
+    @Test fun aRefusedRefreshStopsBackgroundChecks() { runBlocking {
+        val ids=uploads(4); stored(ids)
+        source.pages[a]=page(a,"A",null,*ids.toTypedArray()); source.failures[a]=SourceDenied(429)
+        board.captionsOnly=true
+        assertTrue(board.refresh()); settle()
+        assertTrue(board.status!!.text.contains("HTTP 429"))
+        assertFalse(board.autoProbe(ids))
+        assertTrue(source.asked.isEmpty())
     } }
 
     @Test fun aRefusedBackgroundCheckStopsFurtherBackgroundChecks() { runBlocking {

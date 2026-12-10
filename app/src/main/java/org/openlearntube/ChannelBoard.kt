@@ -46,8 +46,11 @@ internal class ChannelBoard(
     val busy get()=work!=null && !background
     val refreshing get()=work==BoardWork.REFRESH
     var status by mutableStateOf<BoardStatus?>(null); private set
-    /** Show only uploads known to have English captions. */
-    var captionsOnly by mutableStateOf(false)
+    private var filter by mutableStateOf(false)
+    /** Show only uploads known to have English captions. Turning it off stops the background check. */
+    var captionsOnly:Boolean
+        get()=filter
+        set(on) { filter=on; if(!on && background) job?.cancel() }
     /** Uploads whose caption check has not finished yet. */
     var probing by mutableStateOf(emptySet<String>()); private set
     private var job:Job?=null
@@ -89,7 +92,11 @@ internal class ChannelBoard(
         return true
     }
 
+    /** A source that refused the learner's own request is not asked again without being asked. */
+    private fun denied(e:Throwable?) { if(e is SourceDenied) autoHalted=true }
+
     private fun fail(e:Exception,retry:(()->Unit)?) {
+        denied(e)
         val network=SourceFailure.network(e)
         // Retrying cannot help a denial, a missing channel or a file that is not a subscription list.
         val final=e is SourceDenied || SourceFailure.unavailable(e) || e is ImportFormatException || e is SubscriptionFileTooLarge
@@ -159,6 +166,7 @@ internal class ChannelBoard(
             }
         }
         val stop=summary.stoppedBy
+        denied(stop)
         show(refreshText(summary,added.get()),error=stop!=null || (summary.listed==0 && summary.attempted>0),
             offline=stop!=null && SourceFailure.network(stop) && !hasNetwork(),
             retry=if(stop is SourceDenied) null else if(stop!=null || summary.failed>0) ({ refresh(only) }) else null)
@@ -191,11 +199,13 @@ internal class ChannelBoard(
         if(!captionsOnly || autoHalted || work!=null || !hasNetwork()) return false
         val batch=AutoProbe.next(unknown,autoTried)
         if(batch.isEmpty()) return false
-        autoTried+=batch
         return start(BoardWork.PROBE,null,quiet=true) {
             probing=batch.toSet()
             try {
                 for(id in batch) {
+                    if(!captionsOnly || !hasNetwork()) break
+                    // Only an upload actually asked about counts against the session's limit.
+                    autoTried+=id
                     val state=checkNotNull(pacer.run { withContext(io) { source.captions(id) } })
                     dao.learnCaptions(id,state)
                     probing=probing-id
