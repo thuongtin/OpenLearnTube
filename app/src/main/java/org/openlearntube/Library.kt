@@ -185,8 +185,10 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
     val color=MaterialTheme.colorScheme.primary
     return remember(c.sentence,c.lo,c.hi,color) {
         buildAnnotatedString {
-            append(oneLine(c.sentence))
-            if(c.lo>=0 && c.hi<=c.sentence.length && c.lo<c.hi) addStyle(SpanStyle(fontWeight=FontWeight.SemiBold,color=color),c.lo,c.hi)
+            // Joining a cue's lines can shorten the sentence, so the span moves with the text.
+            val line=OneLine(c.sentence)
+            append(line.text)
+            if(c.lo>=0 && c.hi<=c.sentence.length && c.lo<c.hi) addStyle(SpanStyle(fontWeight=FontWeight.SemiBold,color=color),line.at(c.lo),line.at(c.hi))
         }
     }
 }
