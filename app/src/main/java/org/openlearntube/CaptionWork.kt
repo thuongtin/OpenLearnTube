@@ -17,17 +17,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -160,45 +155,6 @@ internal class CaptionPipeline(
     }
 }
 
-/** Without a length, assume a ten-minute talk at 128 kbit/s for the progress bar. */
-private const val AUDIO_GUESS=10_000_000L
-
-/**
- * Copies the audio stream at [url] to [out]. A body that ends cleanly but early would decode as a
- * shorter recording and replace complete timing, so the file must fill the boxes or elements its
- * container declares, as an offline download must. [room] is checked every MiB.
- */
-internal suspend fun downloadAudio(fetch:RangeFetch,url:String,out:File,room:()->Boolean,progress:(Float)->Unit) {
-    fetch.request(url,0).use { body ->
-        if(body.code!=200) throw IOException("Audio download failed: HTTP ${body.code}")
-        coroutineScope {
-            val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
-                try { awaitCancellation() } finally { body.close() }
-            }
-            try {
-                out.outputStream().use { o ->
-                    val buf=ByteArray(64*1024); var count=0L
-                    while(true) {
-                        currentCoroutineContext().ensureActive()
-                        val n=body.stream.read(buf)
-                        if(n<0) break
-                        o.write(buf,0,n); count+=n
-                        if(count%(1L shl 20)<n) {
-                            if(!room()) throw IOException("Not enough free space")
-                            progress(minOf(0.95f,count/AUDIO_GUESS.toFloat()))
-                        }
-                    }
-                }
-            } catch(e:IOException) {
-                currentCoroutineContext().ensureActive()
-                throw e
-            } finally { watch.cancel() }
-        }
-    }
-    try { verifyContainerExtents(out) } catch(e:IllegalStateException) { throw IOException("Audio download ended early",e) }
-    progress(1f)
-}
-
 /**
  * Stored word timing applied to a video: captions made on the device, or timing for its own
  * captions. A stored result is the newest one, so it wins over what an offline pack carries; the
@@ -311,6 +267,8 @@ class CaptionService:Service() {
             } catch(e:OutOfMemoryError) {
                 CaptionOutcome(request.source,false,"Máy không đủ bộ nhớ để nghe video này.")
             } catch(e:Exception) {
+                // Class names and the failure kind only: messages can carry stream URLs.
+                android.util.Log.w("OLT-Captions","job failed ${e.javaClass.simpleName} kind=${(e as? AudioFetchFailure)?.kind ?: "NONE"} cause=${e.cause?.javaClass?.simpleName ?: "NONE"}")
                 CaptionOutcome(request.source,false,failureText(e))
             }
             CaptionJobs.job=null
@@ -322,6 +280,12 @@ class CaptionService:Service() {
 
     private fun failureText(e:Exception)=when {
         e is AsrFailure -> "Bộ nhận dạng giọng nói gặp lỗi. Hãy thử lại."
+        e is AudioFetchFailure -> when(e.kind) {
+            AudioFetchFailure.Kind.EXPIRED -> "Liên kết âm thanh của video đã hết hạn. Hãy mở lại video rồi thử lại."
+            AudioFetchFailure.Kind.NETWORK -> "Mạng chập chờn nên chưa tải hết âm thanh của video. Hãy kiểm tra kết nối rồi thử lại."
+            AudioFetchFailure.Kind.REFUSED -> "Máy chủ video không gửi được âm thanh. Hãy mở lại video rồi thử lại."
+            AudioFetchFailure.Kind.INCOMPLETE -> "Âm thanh tải về bị thiếu. Hãy thử lại."
+        }
         e.message?.contains("space",true)==true -> "Không đủ dung lượng trống để xử lý âm thanh."
         e.message?.contains("model",true)==true -> "Chưa tải model phụ đề."
         else -> "Không đọc được âm thanh của video."
