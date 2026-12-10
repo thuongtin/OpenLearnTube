@@ -55,6 +55,13 @@ class CaptionTextTest {
         assertEquals(1_800L,out[1].words[1].start)
     }
 
+    @Test fun aRepeatedPhraseGoesToTheSayingNearestEachCue() {
+        val lines=listOf(Line(0,1_000,"Hello there"),Line(1_000,2_000,"Hello there"))
+        val out=WordAlign.align(lines,heard("Hello","there","Hello","there",step=500))
+        assertEquals(listOf(0L,500L),out[0].words.map { it.start })
+        assertEquals(listOf(1_000L,1_500L),out[1].words.map { it.start })
+    }
+
     @Test fun alignedTimesStayInsideTheCueAndInOrder() { runBlocking {
         val vocab=listOf("the","a","cat","sat","on","mat","dog","ran","far","away","and","then")
         checkAll(200,Arb.list(Arb.element(vocab),1..12),Arb.list(Arb.element(vocab),0..20),Arb.long(0L..5_000L),Arb.int(-1_500..1_500)) { said,captioned,start,shift ->

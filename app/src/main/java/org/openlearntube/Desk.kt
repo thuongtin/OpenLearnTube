@@ -263,8 +263,10 @@ class Desk internal constructor(
     init {
         viewModelScope.launch { downloads.cleanup() }
         viewModelScope.launch {
+            // A job that finished while no Desk was open still shows on the open video; only its
+            // message, already shown or no longer timely, is not repeated.
             var seen=CaptionJobs.outcomes.replayCache.lastOrNull()
-            CaptionJobs.outcomes.collect { o -> if(o!==seen) { seen=null; applyHeard(o) } }
+            CaptionJobs.outcomes.collect { o -> applyHeard(o,announce=o!==seen);seen=null }
         }
         viewModelScope.launch { Playback.activeSource.collect { active->
             if(video!=active) { closeLookup(false);video=active }
@@ -563,15 +565,14 @@ class Desk internal constructor(
         return CaptionJobs.start(app,CaptionRequest(v.id,v.title,audio,own))
     }
     /** Shows what a finished caption job heard on the video that is still open. */
-    private suspend fun applyHeard(o:CaptionOutcome) {
+    private suspend fun applyHeard(o:CaptionOutcome,announce:Boolean=true) {
         val current=Playback.activeSource.value?.takeIf { it.id==o.source } ?: return
         if(o.ok) {
-            // A new result replaces older timing, so start from the captions without it.
-            val plain=current.copy(en=current.en?.takeIf { it.model==null }?.let { t -> t.copy(lines=t.lines.map { it.copy(words=emptyList()) }) })
-            val next=dao.withHeard(plain)
+            // The stored result replaces older timing, the pack's included.
+            val next=dao.withHeard(current)
             if(Playback.activeSource.value===current) Playback.activeSource.value=next
         }
-        message=o.message
+        if(announce) message=o.message
     }
     fun pick(cue:Line,index:Int) {
         val pl=player?.engine ?: return

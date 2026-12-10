@@ -132,35 +132,7 @@ internal class CaptionPipeline(
     private suspend fun audioFile(audio:String,progress:(Float)->Unit):File {
         if(audio.startsWith("file:")) return File(requireNotNull(audio.toUri().path))
         require(audio.startsWith("https://")) { "Unsupported audio source" }
-        val out=File(work,"audio")
-        fetch.request(audio,0).use { body ->
-            if(body.code!=200) throw IOException("Audio download failed: HTTP ${body.code}")
-            coroutineScope {
-                val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
-                    try { awaitCancellation() } finally { body.close() }
-                }
-                try {
-                    out.outputStream().use { o ->
-                        val buf=ByteArray(64*1024); var count=0L
-                        while(true) {
-                            currentCoroutineContext().ensureActive()
-                            val n=body.stream.read(buf)
-                            if(n<0) break
-                            o.write(buf,0,n); count+=n
-                            if(count%(1L shl 20)<n) {
-                                if(freeBytes(work)<MIN_FREE) throw IOException("Not enough free space")
-                                progress(minOf(0.95f,count/AUDIO_GUESS.toFloat()))
-                            }
-                        }
-                    }
-                } catch(e:IOException) {
-                    currentCoroutineContext().ensureActive()
-                    throw e
-                } finally { watch.cancel() }
-            }
-        }
-        progress(1f)
-        return out
+        return File(work,"audio").also { downloadAudio(fetch,audio,it,{ freeBytes(work)>=MIN_FREE },progress) }
     }
 
     companion object {
@@ -170,8 +142,6 @@ internal class CaptionPipeline(
         const val BATCH_MS=120_000L
         private const val COOL_POLL_MS=15_000L
         private const val MIN_FREE=200L*1024*1024
-        /** Without a length, assume a ten-minute talk at 128 kbit/s for the progress bar. */
-        private const val AUDIO_GUESS=10_000_000L
         private const val AUDIO_SHARE=0.1f
         private const val DECODE_SHARE=0.1f
         private const val LISTEN_SHARE=0.78f
@@ -190,18 +160,62 @@ internal class CaptionPipeline(
     }
 }
 
-/** Stored word timing applied to a video: captions made on the device, or timing for its own captions. */
+/** Without a length, assume a ten-minute talk at 128 kbit/s for the progress bar. */
+private const val AUDIO_GUESS=10_000_000L
+
+/**
+ * Copies the audio stream at [url] to [out]. A body that ends cleanly but early would decode as a
+ * shorter recording and replace complete timing, so the file must fill the boxes or elements its
+ * container declares, as an offline download must. [room] is checked every MiB.
+ */
+internal suspend fun downloadAudio(fetch:RangeFetch,url:String,out:File,room:()->Boolean,progress:(Float)->Unit) {
+    fetch.request(url,0).use { body ->
+        if(body.code!=200) throw IOException("Audio download failed: HTTP ${body.code}")
+        coroutineScope {
+            val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
+                try { awaitCancellation() } finally { body.close() }
+            }
+            try {
+                out.outputStream().use { o ->
+                    val buf=ByteArray(64*1024); var count=0L
+                    while(true) {
+                        currentCoroutineContext().ensureActive()
+                        val n=body.stream.read(buf)
+                        if(n<0) break
+                        o.write(buf,0,n); count+=n
+                        if(count%(1L shl 20)<n) {
+                            if(!room()) throw IOException("Not enough free space")
+                            progress(minOf(0.95f,count/AUDIO_GUESS.toFloat()))
+                        }
+                    }
+                }
+            } catch(e:IOException) {
+                currentCoroutineContext().ensureActive()
+                throw e
+            } finally { watch.cancel() }
+        }
+    }
+    try { verifyContainerExtents(out) } catch(e:IllegalStateException) { throw IOException("Audio download ended early",e) }
+    progress(1f)
+}
+
+/**
+ * Stored word timing applied to a video: captions made on the device, or timing for its own
+ * captions. A stored result is the newest one, so it wins over what an offline pack carries; the
+ * pack's copy stays when nothing usable is stored.
+ */
 internal suspend fun StudyDao.withHeard(v:Video):Video {
     val en=v.en
-    if(en==null) {
+    if(en==null || en.model!=null) {
         val row=timing(v.id,"en",CaptionPipeline.ORIGIN_DEVICE) ?: return v
         val lines=TimedLines.decode(row.body) ?: return v
         return v.copy(en=Track("en",true,lines,row.model))
     }
-    if(en.model!=null || en.lines.any { it.words.isNotEmpty() }) return v
     val row=timing(v.id,"en",CaptionPipeline.ORIGIN_SOURCE)?.takeIf { it.cues==TimedLines.fingerprint(en.lines) } ?: return v
     val timed=TimedLines.decode(row.body) ?: return v
-    return v.copy(en=en.copy(lines=TimedLines.attach(en.lines,timed)))
+    val plain=en.lines.map { it.copy(words=emptyList()) }
+    val attached=TimedLines.attach(plain,timed)
+    return if(attached===plain) v else v.copy(en=en.copy(lines=attached))
 }
 
 /** True while the device is too warm for a long transcription; it waits between batches. */

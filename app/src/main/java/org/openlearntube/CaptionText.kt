@@ -51,13 +51,16 @@ private fun similar(a:String,b:String)=a==b || (a.length>=3 && b.length>=3 && ed
  * near its own time (the source timing is close but not exact), with an edit-distance alignment so
  * that words missing on either side do not shift the rest. Matched words take the heard times;
  * the others are spread over the gaps between them. A cue where fewer than half of the words were
- * heard gets no timing at all, so a wrong highlight is never shown.
+ * heard gets no timing at all, so a wrong highlight is never shown. A phrase said more than once
+ * near a cue goes to the saying closest to where the cue puts it.
  */
 object WordAlign {
     const val SLACK=2_000L
     private const val GAP=1.0
     private const val NEAR=0.4
     private const val MISS=1.3
+    /** Added to a pair per [SLACK] between the heard word and where the cue puts it: less than [NEAR]. */
+    private const val LATE=0.3
 
     fun align(lines:List<Line>,heard:List<HeardWord>):List<Line> {
         val all=heardTokens(heard)
@@ -67,7 +70,7 @@ object WordAlign {
             if(toks.isEmpty()) return@map line.copy(words=emptyList())
             val from=lowerBound(starts,line.start-SLACK)
             val to=lowerBound(starts,line.end+SLACK)
-            val times=match(toks,all.subList(from,to))
+            val times=match(line,toks,all.subList(from,to))
             line.copy(words=times?.let { fill(line,toks,it) }.orEmpty())
         }
     }
@@ -79,9 +82,12 @@ object WordAlign {
     }
 
     /** Heard times per caption token, or null when too few were heard. Heard words outside the cue are free to skip. */
-    private fun match(toks:List<Token>,heard:List<Heard>):Array<WordTime?>? {
+    private fun match(line:Line,toks:List<Token>,heard:List<Heard>):Array<WordTime?>? {
         val n=toks.size; val m=heard.size
         if(m==0) return null
+        // Where the cue puts each token, by its place in the text.
+        val length=line.text.length.coerceAtLeast(1)
+        val expected=LongArray(n) { line.start+(line.end-line.start)*toks[it].lo/length }
         // cost[i][j]: caption tokens [0,i) against heard tokens [0,j), heard tokens before the cue free.
         val cost=Array(n+1) { DoubleArray(m+1) }
         val move=Array(n+1) { ByteArray(m+1) }
@@ -89,7 +95,8 @@ object WordAlign {
         for(j in 1..m) { cost[0][j]=0.0; move[0][j]=LEFT }
         for(i in 1..n) for(j in 1..m) {
             val a=toks[i-1].key; val b=heard[j-1].key
-            val pair=cost[i-1][j-1]+when { a==b -> 0.0; similar(a,b) -> NEAR; else -> MISS }
+            val off=kotlin.math.abs(heard[j-1].start-expected[i-1]).toDouble()/SLACK
+            val pair=cost[i-1][j-1]+when { a==b -> 0.0; similar(a,b) -> NEAR; else -> MISS }+LATE*off
             val skipCaption=cost[i-1][j]+GAP
             // Heard words after the last caption token are free as well.
             val skipHeard=cost[i][j-1]+if(i==n) 0.0 else GAP
