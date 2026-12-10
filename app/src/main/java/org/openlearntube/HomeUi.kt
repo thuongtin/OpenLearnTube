@@ -144,6 +144,7 @@ import org.openlearntube.ui.rememberKeptScrollState
             val links=@Composable {
                 Column {
                     LinkRow("Khôi phục dữ liệu học",AppIcons.History) { m.navigate("restore") }
+                    LinkRow("Phụ đề trên máy",AppIcons.ClosedCaption) { m.navigate("captions") }
                     LinkRow("Quyền riêng tư và giấy phép",AppIcons.Shield) { m.navigate("licenses") }
                 }
             }

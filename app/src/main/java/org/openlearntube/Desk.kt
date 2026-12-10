@@ -229,6 +229,8 @@ class Desk internal constructor(
         }
     }
     var hidden by mutableStateOf(false)
+    /** Opt-in on-device English captions; created on first use so tests that never open it pay nothing. */
+    internal val captions by lazy { OnDeviceCaptions(app,viewModelScope) }
     // A local display preference only: the word-tap hint shows until the first lookup opens.
     private val uiPrefs=app.getSharedPreferences("olt-ui",android.content.Context.MODE_PRIVATE)
     var lookupHintSeen by mutableStateOf(uiPrefs.getBoolean(LOOKUP_HINT_SEEN,false)); private set
