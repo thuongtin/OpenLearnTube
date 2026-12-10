@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,11 +35,14 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import org.openlearntube.ui.AppIcons
 import org.openlearntube.ui.Dimens
+import org.openlearntube.ui.LocalWidthClass
 import org.openlearntube.ui.StudyType
+import org.openlearntube.ui.WidthClass
 
 /** Text sizes above this scale move secondary study controls out of the fixed footer. */
 internal const val LARGE_TEXT_SCALE=1.5f
@@ -332,8 +337,24 @@ internal const val SAVED_WORD_STATE="đã lưu"
     return size(width=width,height=height)
 }
 
+/**
+ * The caption under a footer control. It keeps to one line so the row stays level; the full
+ * label is on the control's semantics, so a cut caption still reads whole to TalkBack.
+ */
+@Composable private fun FooterCaption(text:String,color:Color) =
+    Text(text,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,color=color,
+        maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
+
+/**
+ * A phone-width footer has about 55dp per control, so it shows [short] captions; wider windows
+ * show the [full] label. The control's semantics always carry the full label.
+ */
+@Composable internal fun footerCaption(full:String,short:String):String =
+    if(LocalWidthClass.current==WidthClass.Compact) short else full
+
 /** A labelled two-state control such as Lặp câu or Liên tục. */
-@Composable internal fun StudyToggle(label:String,icon:ImageVector,on:Boolean,enabled:Boolean=true,modifier:Modifier=Modifier,onChange:(Boolean)->Unit) {
+@Composable internal fun StudyToggle(label:String,icon:ImageVector,on:Boolean,enabled:Boolean=true,modifier:Modifier=Modifier,
+    caption:String=label,onChange:(Boolean)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val toggle={ onChange(!on) }
     Column(
@@ -350,13 +371,13 @@ internal const val SAVED_WORD_STATE="đã lưu"
             .background(if(on) scheme.secondaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
             TextIcon(icon,22.dp,tint=tint)
         }
-        Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
-            color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
+        FooterCaption(caption,if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
     }
 }
 
 /** An icon control with a caption under it, such as Câu trước. */
-@Composable private fun StudyIconAction(label:String,icon:ImageVector,enabled:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+@Composable private fun StudyIconAction(label:String,icon:ImageVector,enabled:Boolean,modifier:Modifier=Modifier,
+    caption:String=label,onClick:()->Unit) {
     val scheme=MaterialTheme.colorScheme
     Column(
         modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
@@ -368,10 +389,14 @@ internal const val SAVED_WORD_STATE="đã lưu"
     ) {
         val tint=if(enabled) scheme.onSurfaceVariant else scheme.onSurface.copy(alpha=.38f)
         Box(Modifier.modeIconTile(),contentAlignment=Alignment.Center) { TextIcon(icon,24.dp,tint=tint) }
-        Text(label,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,
-            color=if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
+        FooterCaption(caption,if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
     }
 }
+
+/** Pauses or resumes the lesson in its current mode. The label says what a tap does. */
+@Composable internal fun PlayPauseAction(a:StudyActions,modifier:Modifier=Modifier) =
+    if(a.playing) StudyIconAction(PAUSE_LABEL,AppIcons.Pause,true,modifier,footerCaption(PAUSE_LABEL,"Dừng"),a.togglePlay)
+    else StudyIconAction(PLAY_LABEL,Icons.Filled.PlayArrow,true,modifier,PLAY_LABEL,a.togglePlay)
 
 /** What the study controls act on. Every call goes to the running player service. */
 internal class StudyActions(
@@ -388,6 +413,10 @@ internal class StudyActions(
     val go:(Line)->Unit,
     val setContinuous:(Boolean)->Unit,
     val setSpeed:(Float)->Unit,
+    /** True while playback is requested, so the play/pause control offers Pause. */
+    val playing:Boolean=false,
+    /** Pauses, or resumes in the current mode; after the end it starts over. */
+    val togglePlay:()->Unit={},
 ) {
     /** Continuous play can only stop at the end of a sentence, so some sentence must remain. */
     val canStopContinuous get()=stopAt!=null
@@ -427,10 +456,13 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
 
 /** Loop, previous, next and continuous playback, for the footer or for the scrolling page. */
 @Composable internal fun PlaybackModes(a:StudyActions,inline:Boolean) {
-    val loop=@Composable { m:Modifier -> StudyToggle("Lặp câu",AppIcons.Repeat,a.looping,a.cue!=null,m,a.loop) }
-    val continuous=@Composable { m:Modifier -> StudyToggle("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,!a.continuous || a.canStopContinuous,m,a.setContinuous) }
-    val previous=@Composable { m:Modifier -> StudyIconAction("Câu trước",AppIcons.SkipPrevious,a.previous!=null,m) { a.previous?.let(a.go) } }
-    val next=@Composable { m:Modifier -> StudyIconAction("Câu sau",AppIcons.SkipNext,a.next!=null,m) { a.next?.let(a.go) } }
+    // The footer row is narrow on a phone, so it uses the short captions; the inline block has room.
+    val short=@Composable { full:String,brief:String -> if(inline) full else footerCaption(full,brief) }
+    val loop=@Composable { m:Modifier -> StudyToggle("Lặp câu",AppIcons.Repeat,a.looping,a.cue!=null,m,short("Lặp câu","Lặp"),a.loop) }
+    val continuous=@Composable { m:Modifier -> StudyToggle("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,
+        !a.continuous || a.canStopContinuous,m,short("Liên tục","Liền"),a.setContinuous) }
+    val previous=@Composable { m:Modifier -> StudyIconAction("Câu trước",AppIcons.SkipPrevious,a.previous!=null,m,short("Câu trước","Trước")) { a.previous?.let(a.go) } }
+    val next=@Composable { m:Modifier -> StudyIconAction("Câu sau",AppIcons.SkipNext,a.next!=null,m,short("Câu sau","Sau")) { a.next?.let(a.go) } }
     if(inline) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Chế độ phát",Modifier.semantics { heading() },style=MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -438,7 +470,8 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
         }
         SpeedChoice(a)
     } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-        // One row, as in Enjoy's player controls: the speed is a menu beside the sentence controls.
+        // One row, as in Enjoy's player controls: play/pause, the sentence controls, then the speed menu.
+        PlayPauseAction(a,Modifier.weight(1f))
         loop(Modifier.weight(1f))
         previous(Modifier.weight(1f))
         ListenOnce(a,round=true,modifier=Modifier.weight(1.2f))
@@ -465,7 +498,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
             Box(Modifier.modeIconTile(),contentAlignment=Alignment.Center) {
                 Text(current,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
             }
-            Text("Tốc độ",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center,color=scheme.onSurface)
+            FooterCaption("Tốc độ",scheme.onSurface)
         }
         DropdownMenu(open,{ open=false }) {
             studySpeeds.forEach { (value,label) ->
@@ -498,7 +531,7 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
             .background(if(enabled) scheme.primary else scheme.onSurface.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
             TextIcon(AppIcons.Headphones,26.dp,tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
         }
-        Text("Nghe một lần",style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+        FooterCaption(footerCaption("Nghe một lần","Nghe câu"),if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
     } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),onClick=a.listen)
 }
 
@@ -507,8 +540,11 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
     Surface(modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
             .padding(horizontal=8.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            if(compact) ListenOnce(a,round=false)
-            else PlaybackModes(a,inline=false)
+            // Large text keeps play/pause beside the main control; the other modes move into the page.
+            if(compact) Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                PlayPauseAction(a)
+                ListenOnce(a,round=false,modifier=Modifier.weight(1f))
+            } else PlaybackModes(a,inline=false)
         }
     }
 }
