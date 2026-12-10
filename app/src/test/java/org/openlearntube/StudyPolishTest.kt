@@ -36,6 +36,16 @@ class StudyPolishTest {
         }
     } }
 
+    /** The strip says what Today's resume line would say for the open lesson, and only "open" before it knows the place. */
+    @Test fun stripSaysWhetherTheOpenLessonPlays() { runBlocking {
+        checkAll(Arb.long(0L..10_000_000L),Arb.boolean()) { now,playing ->
+            assertEquals(resumeLine("a",0,LiveStop("a",now,playing)),stripLine(now,playing))
+        }
+        checkAll(Arb.long(Long.MIN_VALUE..-1L),Arb.boolean()) { unknown,playing ->
+            assertEquals("Đang mở",stripLine(unknown,playing))
+        }
+    } }
+
     /** U9: Today drops the resume card only when the strip shows the same lesson and continuing it would not start over. */
     @Test fun resumeCardRepeatsTheStripOnlyForTheLiveUnfinishedLesson() { runBlocking {
         val ids=listOf("a","b")

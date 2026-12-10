@@ -83,8 +83,9 @@ class StudyControlsLayoutUiTest {
         val boxes=footerLabels.map { label -> ui.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().getBoundsInRoot() }
         // The round listen button is taller by design; the others share one height.
         val tops=boxes.filterIndexed { i,_ -> footerLabels[i]!="Nghe một lần" }
-        val heights=tops.map { it.bottom-it.top }.distinct()
-        assertEquals("Footer controls differ in height: $heights",1,heights.size)
+        // Bounds come from whole pixels, so equal heights can differ by a pixel once read back in dp.
+        val heights=tops.map { it.bottom-it.top }
+        assertTrue("Footer controls differ in height: $heights",heights.max()-heights.min()<=1.dp)
     }
 
     @Test fun speedChoicesStayWholeWithLargeText() {

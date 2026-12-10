@@ -62,8 +62,8 @@ class NowPlayingStripUiTest {
 
         // Today: the strip already offers the unfinished lesson, so no second card repeats it.
         strip("Về trình phát").assertIsDisplayed()
-        // The place sits on the short label line, where a long title cannot push it out of view.
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Đang mở · 0:0", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // The state and place sit on the short label line, where a long title cannot push them out of view.
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Dừng ở 0:0", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
         ui.onAllNodes(hasText("Tiếp tục: Bài mẫu cục bộ", substring = true)).assertCountEquals(0)
 

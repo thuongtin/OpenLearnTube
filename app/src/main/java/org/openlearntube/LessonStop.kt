@@ -32,6 +32,16 @@ internal fun resumeLine(id:String,stored:Long,live:LiveStop?):String=when {
 }
 
 /**
+ * The status line of the strip under every page: whether the open lesson plays and where it is,
+ * in the words of [resumeLine], or only that a lesson is open while its place is unknown.
+ */
+internal fun stripLine(position:Long,playing:Boolean):String=when {
+    position<0 -> "Đang mở"
+    playing -> "Đang phát · ${clock(position)}"
+    else -> "Dừng ở ${clock(position)}"
+}
+
+/**
  * Playing as the learner sees it: buffering after Play still counts, an ended lesson does not, and neither does one
  * held silent by a [suppression] such as a call taking audio focus, which keeps play requested while nothing moves.
  */

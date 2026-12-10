@@ -255,8 +255,8 @@ import org.openlearntube.ui.rememberKeptScrollState
         Row(Modifier.padding(start=16.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f)) {
-                // The place goes on the short label line, so a long title cannot push it out of view.
-                Text(if(position>=0) "Đang mở · ${clock(position)}" else "Đang mở",style=MaterialTheme.typography.labelSmall)
+                // The state and place go on the short label line, so a long title cannot push them out of view.
+                Text(stripLine(position,engine!=null && pause),style=MaterialTheme.typography.labelSmall)
                 Text(video.title,
                     style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
