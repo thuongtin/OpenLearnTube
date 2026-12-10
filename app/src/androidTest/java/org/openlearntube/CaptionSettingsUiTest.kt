@@ -77,7 +77,7 @@ class CaptionSettingsUiTest {
         val urls=mutableListOf<String>()
         val scratch=File(context.cacheDir,"asr-gate").apply { deleteRecursively();mkdirs() }
         var network=NetworkKind.NONE
-        val store=ModelStore(scratch,fetch={ url,_ -> urls+=url;throw ModelFailure("offline fixture") })
+        val store=ModelStore(scratch,fetch={ url,_,_ -> urls+=url;throw ModelFailure("offline fixture") })
         var held=0
         var released=0
         val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ network },totalRam={ 8L shl 30 },
@@ -111,7 +111,7 @@ class CaptionSettingsUiTest {
         val scratch=File(context.cacheDir,"asr-release").apply { deleteRecursively();mkdirs() }
         val fetch=Stalling(200_000)
         var calls=0
-        val store=ModelStore(scratch,fetch={ url,from -> if(calls++==0) fetch.open(url,from) else throw ModelFailure("offline fixture") },
+        val store=ModelStore(scratch,fetch={ url,from,last -> if(calls++==0) fetch.open(url,from,last) else throw ModelFailure("offline fixture") },
             freeBytes={ Long.MAX_VALUE })
         val releasedOn=java.util.concurrent.CopyOnWriteArrayList<Thread>()
         // The page's scope runs on the main thread; letting the network go closes connections.
@@ -140,7 +140,7 @@ class CaptionSettingsUiTest {
     /** Serves [prefix] bytes of the Q8 model from wherever it is asked, then blocks until the body is closed. */
     private class Stalling(val prefix:Int):RangeFetch {
         val asked=java.util.concurrent.CopyOnWriteArrayList<Long>()
-        override fun open(url:String,from:Long):RangeBody {
+        override fun open(url:String,from:Long,last:Long):RangeBody {
             asked+=from
             val closed=CountDownLatch(1)
             var sent=0
@@ -193,7 +193,7 @@ class CaptionSettingsUiTest {
         val scratch=File(context.cacheDir,"asr-delete").apply { deleteRecursively();mkdirs() }
         File(scratch,AsrModel.Q8.file+".part").writeBytes(ByteArray(1000))
         val asked=mutableListOf<Long>()
-        val store=ModelStore(scratch,fetch={ _,from -> asked+=from;throw ModelFailure("offline fixture") },freeBytes={ Long.MAX_VALUE })
+        val store=ModelStore(scratch,fetch={ _,from,_ -> asked+=from;throw ModelFailure("offline fixture") },freeBytes={ Long.MAX_VALUE })
         val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ NetworkKind.UNMETERED },
             totalRam={ 8L shl 30 },hold={ NetworkHold(null) {} })
         try {

@@ -40,7 +40,7 @@ class ModelStoreTest {
     /** Serves [data]; [cut] ends the body early, [ignoreRange] answers every request with the whole file. */
     private class Source(val data:ByteArray,var cut:Int?=null,var ignoreRange:Boolean=false,var range:((Long)->String)?=null):RangeFetch {
         val asked=ArrayList<Long>()
-        override fun open(url:String,from:Long):RangeBody {
+        override fun open(url:String,from:Long,last:Long):RangeBody {
             asked+=from
             val start=if(ignoreRange) 0 else from.toInt()
             val end=minOf(data.size,cut?.let { start+it } ?: data.size)
@@ -133,7 +133,7 @@ class ModelStoreTest {
         val m=model(data)
         val reading=CountDownLatch(1)
         val closed=CountDownLatch(1)
-        val fetch=RangeFetch { _,_ ->
+        val fetch=RangeFetch { _,_,_ ->
             val stream=object:InputStream() {
                 var sent=0
                 override fun read():Int=throw UnsupportedOperationException()
@@ -161,7 +161,7 @@ class ModelStoreTest {
         val data=ByteArray(1_000)
         val m=model(data)
         val waiting=CountDownLatch(1)
-        val fetch=RangeFetch { _,_ -> waiting.countDown();CountDownLatch(1).await();error("never answers") }
+        val fetch=RangeFetch { _,_,_ -> waiting.countDown();CountDownLatch(1).await();error("never answers") }
         val store=ModelStore(tempDir(),fetch)
         val job=async(Dispatchers.IO) { store.download(m) }
         waiting.await()

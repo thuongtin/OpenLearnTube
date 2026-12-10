@@ -61,29 +61,37 @@ class RangeBody(val code:Int,val contentRange:String?,val stream:InputStream,pri
     override fun close()=release()
 }
 
-/** Opens [url], asking for the bytes from [from] on when it is above zero. */
+/**
+ * Opens [url] for the bytes [from] to [last], both included. A negative [last] leaves the end open,
+ * and from zero with an open end the request asks for the whole file without a Range header.
+ */
 fun interface RangeFetch {
-    fun open(url:String,from:Long):RangeBody
+    fun open(url:String,from:Long,last:Long):RangeBody
 
     /**
      * [open] for a coroutine: cancelling the caller abandons the request, also while it still
      * connects or waits for the response headers.
      */
-    suspend fun request(url:String,from:Long):RangeBody =
-        try { runInterruptible(Dispatchers.IO) { open(url,from) } }
+    suspend fun request(url:String,from:Long,last:Long=OPEN_END):RangeBody =
+        try { runInterruptible(Dispatchers.IO) { open(url,from,last) } }
         catch(e:IOException) {
             // An interrupted open surfaces as an I/O error; report the cancellation instead.
             currentCoroutineContext().ensureActive()
             throw e
         }
+
+    companion object {
+        /** [last] for a request that runs to the end of the file. */
+        const val OPEN_END=-1L
+    }
 }
 
 object HttpRangeFetch:RangeFetch {
     internal val client=OkHttpClient.Builder().retryOnConnectionFailure(false)
         .connectTimeout(15,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
 
-    override fun open(url:String,from:Long)=openRange(client,url,from)
-    override suspend fun request(url:String,from:Long)=requestRange(client,url,from)
+    override fun open(url:String,from:Long,last:Long)=openRange(client,url,from,last)
+    override suspend fun request(url:String,from:Long,last:Long)=requestRange(client,url,from,last)
 }
 
 /**
@@ -98,19 +106,26 @@ class NetworkRangeFetch(network:Network):RangeFetch,Closeable {
         .dns(object:Dns { override fun lookup(hostname:String)=network.getAllByName(hostname).toList() })
         .build()
 
-    override fun open(url:String,from:Long)=openRange(client,url,from)
-    override suspend fun request(url:String,from:Long)=requestRange(client,url,from)
+    override fun open(url:String,from:Long,last:Long)=openRange(client,url,from,last)
+    override suspend fun request(url:String,from:Long,last:Long)=requestRange(client,url,from,last)
     override fun close()=client.connectionPool.evictAll()
 }
 
-private fun rangeCall(client:OkHttpClient,url:String,from:Long):Call =
-    client.newCall(Request.Builder().url(url).apply { if(from>0) header("Range","bytes=$from-") }.build())
+/** The Range header value for [from]..[last], or null for a request of the whole file. */
+internal fun rangeHeader(from:Long,last:Long):String? = when {
+    last>=0 -> { require(last>=from) { "Empty range" }; "bytes=$from-$last" }
+    from>0 -> "bytes=$from-"
+    else -> null
+}
 
-private fun openRange(client:OkHttpClient,url:String,from:Long)=rangeBody(rangeCall(client,url,from).execute())
+private fun rangeCall(client:OkHttpClient,url:String,from:Long,last:Long):Call =
+    client.newCall(Request.Builder().url(url).apply { rangeHeader(from,last)?.let { header("Range",it) } }.build())
+
+private fun openRange(client:OkHttpClient,url:String,from:Long,last:Long)=rangeBody(rangeCall(client,url,from,last).execute())
 
 /** Cancelling the caller cancels the call, which also ends a connect or a wait for headers. */
-private suspend fun requestRange(client:OkHttpClient,url:String,from:Long):RangeBody {
-    val call=rangeCall(client,url,from)
+private suspend fun requestRange(client:OkHttpClient,url:String,from:Long,last:Long):RangeBody {
+    val call=rangeCall(client,url,from,last)
     val response=suspendCancellableCoroutine<Response> { cont ->
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
