@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -353,25 +354,40 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
     ConfirmHost(confirm) { confirm=null }
 }
 
+/** How wide a notebook card's word line must be, at default text, to keep its three icon actions at its end. */
+internal val CARD_ACTIONS_NEED=280.dp
+
 /** One saved card in the notebook. */
 @Composable private fun VocabCard(m:Desk,c:Card,modifier:Modifier,edit:()->Unit,delete:()->Unit) {
     val scheme=MaterialTheme.colorScheme
+    val actions=@Composable {
+        Row {
+            CardAction("Nghe nguồn",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
+            CardAction("Sửa",Icons.Outlined.Edit,scheme.primary,onClick=edit)
+            CardAction("Xóa thẻ",AppIcons.DeleteOutline,scheme.error,onClick=delete)
+        }
+    }
     SectionCard(modifier) {
-        // The card's actions sit as icons at the end of the word's line, so they take no line of their own.
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(c.word(),style=StudyType.termCard)
-                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
-                Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
-            }
-            Row {
-                CardAction("Nghe nguồn",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
-                CardAction("Sửa",Icons.Outlined.Edit,scheme.primary,onClick=edit)
-                CardAction("Xóa thẻ",AppIcons.DeleteOutline,scheme.error,onClick=delete)
+        BoxWithConstraints {
+            // The actions sit as icons at the end of the word's line while the word keeps room beside them;
+            // on a narrow card or at large text they close the card instead. The meaning always has the full width.
+            val beside=fitsBeside(maxWidth,LocalDensity.current.fontScale,CARD_ACTIONS_NEED)
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth().testTag("vocab-card-head"),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text(c.word(),style=StudyType.termCard)
+                            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+                        }
+                        if(beside) actions()
+                    }
+                    Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
+                }
+                Text(highlighted(c),style=StudyType.sourceCard)
+                Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+                if(!beside) actions()
             }
         }
-        Text(highlighted(c),style=StudyType.sourceCard)
-        Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
     }
 }
 

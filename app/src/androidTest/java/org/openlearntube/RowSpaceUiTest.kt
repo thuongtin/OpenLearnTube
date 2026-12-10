@@ -85,12 +85,23 @@ class RowSpaceUiTest {
         ui.openTab("Sổ từ")
         ui.waitUntil(10000) { ui.onAllNodes(hasText("ticket")).fetchSemanticsNodes().isNotEmpty() }
         val word=bounds(hasText("ticket"))
-        val sentence=bounds(hasText("Can you pick up my ticket?"))
+        val meaning=bounds(hasText("Nghĩa mẫu."))
+        val source=bounds(hasText("Row space fixture",substring=true))
+        val head=bounds(hasTestTag("vocab-card-head"))
+        val beside=fitsBeside(dp(head.width),fontScale,CARD_ACTIONS_NEED)
+        if(roomy) assertTrue("a tablet at default text keeps the actions on the word's line",beside)
+        // The meaning has the card's full width under the word line, whichever way the actions land.
+        assertTrue("meaning $meaning under the word line $head",meaning.top>=head.bottom)
         for(label in listOf("Nghe nguồn","Sửa","Xóa thẻ")) {
             val action=bounds(hasText(label) and hasClickAction())
-            // On the word's line, after the word, and above the source sentence.
-            assertTrue("$label at $action, word at $word",action.top<word.bottom && action.left>=word.right)
-            assertTrue("$label at $action runs into the sentence at $sentence",action.bottom<=sentence.top)
+            if(beside) {
+                // On the word's line, after the word, and above the meaning.
+                assertTrue("$label at $action, word at $word",action.top<word.bottom && action.left>=word.right)
+                assertTrue("$label at $action runs into the meaning at $meaning",action.bottom<=meaning.top)
+            } else {
+                // A narrow card or large text: the actions close the card, under its source line.
+                assertTrue("$label at $action is not under the source $source",action.top>=source.bottom)
+            }
             assertTrue("$label is ${dp(action.width)} wide",dp(action.width)>=Dimens.touch-0.5.dp)
             assertTrue("$label is ${dp(action.height)} tall",dp(action.height)>=Dimens.touch-0.5.dp)
         }
