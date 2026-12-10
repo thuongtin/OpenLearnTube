@@ -120,6 +120,9 @@ class ReviewSessionUiTest {
         // Deleted while Today is open, so the review page never sees the sitting run out.
         runBlocking { dao.delete(first.id) }
         owned.clear()
+        // Let Today see the sitting run out before the next card exists. Saved at once, Room may report the
+        // deletion and the save together, and the sitting would rightly go on counting with the new card.
+        ui.waitUntil(15_000) { !shown("Ôn lại thẻ vừa quên") }
         val lead = "Sitting fixture number 9 keeps the "
         val next = runBlocking {
             checkNotNull(dao.card(dao.save(Card(source = Sample.id, title = "Review sitting fixture", start = 3009L, end = 6000,
