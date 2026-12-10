@@ -77,10 +77,25 @@ class SenseRankingTest {
         // A cross-reference filed as a noun, to a headword whose relevant meaning is an adjective.
         "acidness" to listOf(s("noun","Xem acid")),
         "acid" to listOf(s("noun","Axit.",entry=0),s("adj","Chua.",entry=1)),
+        // The bundled "drum" lists one verb meaning in two entries, each with its own examples.
+        "drum" to listOf(Sense("verb","Gõ gõ, đập đập.","","","",emptyList(),0,setOf(Complement("on"))),
+            Sense("verb","Gõ gõ, đập đập.","","","",emptyList(),1,setOf(Complement.OBJECT))),
+        "drummed" to listOf(s("verb","Quá khứ và phân từ quá khứ của drum")),
+        "beat" to listOf(Sense("verb","Đánh.","","","",emptyList(),0,setOf(Complement("on"))),s("verb","Đánh.",entry=1)),
+        "beaten" to listOf(s("verb","Phân từ quá khứ của beat")),
     )
     private fun fetch(w:String)=lexicon[w].orEmpty()
     // What the lookup panel offers: resolved pointer lines stay out of it.
     private fun offered(w:String)=resolveSenses(w,::fetch).filterNot { it.pointer }
+
+    @Test fun aHeadwordMeaningListedTwicePoolsItsUsage() {
+        // "drummed the table" must not see "Gõ gõ, đập đập" as a meaning that never takes an object.
+        val drummed=offered("drummed").single()
+        assertEquals(setOf(Complement("on"),Complement.OBJECT),drummed.usage)
+        assertFalse(drummed.unfitFor(Complement.OBJECT))
+        // A repeat with no examples leaves the meaning without evidence, so it is never put later.
+        assertEquals(emptySet<Complement>(),offered("beaten").single().usage)
+    }
 
     @Test fun pointerFormsShowTheirHeadwordWithPronunciation() {
         val rules=offered("rules")

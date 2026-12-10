@@ -44,6 +44,23 @@ private fun inflections(headword:String):Set<String> {
     }
 }
 
+// Particles a phrasal verb may put before its object: "to heap up stones", "give back the book".
+private val separable=setOf("up","out","off","down","away","back","over","in","on","about","around","along")
+
+/**
+ * The complement the verb at [at] shows in an example. A particle followed by a word that opens no
+ * phrase of its own may be part of the verb with its object after it ("to heap up stones"), or an
+ * adverb before one ("come back home"), so it says nothing; one with a determiner or object pronoun
+ * after it shows an object.
+ */
+private fun exampleComplement(words:List<String>,at:Int):Complement? {
+    val next=complementOf(words.getOrNull(at+1))
+    val word=next?.word ?: return next
+    val after=words.getOrNull(at+2) ?: return next
+    if(word !in separable || after in particles || after in unrelated) return next
+    return if(after in objectStarts && words.getOrNull(at+3) !in timeWords) Complement.OBJECT else null
+}
+
 /** Fewer examples than this say too little about a meaning to move it. */
 internal const val USAGE_EXAMPLES=2
 
@@ -58,7 +75,7 @@ internal fun usageOf(headword:String,examples:List<String>):Set<Complement> {
         // An optional word is read as left out: "to wring [out] water" wrings water.
         val words=wordPattern.findAll(optional.replace(example.lowercase(Locale.ROOT)," ")).map { it.value }.toList()
         val at=words.indexOfFirst { it in spellings }
-        if(at<0 || passive(words,at)) null else complementOf(words.getOrNull(at+1))
+        if(at<0 || passive(words,at)) null else exampleComplement(words,at)
     }
     return if(found.size<USAGE_EXAMPLES) emptySet() else found.toSet()
 }
@@ -87,8 +104,20 @@ internal fun complementAt(words:List<String>,index:Int):Complement? {
     if(next=="that" || next !in objectStarts) return null
     // "every afternoon", "this morning", "the next day" say when, not what: "I rest every afternoon".
     if(word(index+2) in timeWords || word(index+3) in timeWords) return null
+    // "We agree the proposal is reasonable": the phrase is the subject of a clause, not an object.
+    for(at in index+2..index+4) {
+        val w=word(at) ?: break
+        if(w in particles || w in unrelated) break
+        if(finite(w)) return null
+    }
     return Complement.OBJECT
 }
+
+// Verbs that make the phrase before them a clause's subject: "the proposal is", "the plan will", "the plan isn't".
+private val clauseVerbs=setOf("is","are","was","were","am","will","would","can","could","shall","should","may","might",
+    "must","has","have","had","does","do","did")
+private fun finite(word:String)=word in clauseVerbs || word in setOf("won't","can't","shan't") ||
+    (word.endsWith("n't") && word.removeSuffix("n't") in clauseVerbs)
 
 private val objectStarts=setOf("a","an","the","this","these","those","my","your","his","her","its","our","their",
     "some","any","every","each","many","several","another","me","him","them","us")

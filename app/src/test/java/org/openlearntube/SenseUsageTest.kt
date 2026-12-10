@@ -62,6 +62,38 @@ class SenseUsageTest {
         assertEquals(setOf(Complement("for")),usageOf("provide",listOf("he is providing for them","we were providing for all")))
     }
 
+    @Test fun aParticleBeforeAnotherWordIsReadWithIt() {
+        // "heap up stones" takes stones; "up" alone would make it look like a verb without an object.
+        assertEquals(emptySet<Complement>(),usageOf("heap",listOf("to heap up stones","to heap up riches")))
+        assertEquals(setOf(Complement.OBJECT),usageOf("give",listOf("to give back the book","to give up the fight")))
+        // A particle at the end, or before a phrase of its own, still shows what the verb takes.
+        assertEquals(setOf(Complement("away")),usageOf("run",listOf("to run away","to run away from home")))
+        assertEquals(setOf(Complement("up")),usageOf("heap",listOf("to heap up","it heaped up and spilled")))
+        // "come back home" says nothing, so one telling example is too few.
+        assertEquals(emptySet<Complement>(),usageOf("come",listOf("to come back home","to come back")))
+        // A preposition before its own object stays a preposition: "provide for a family".
+        assertEquals(setOf(Complement("for")),usageOf("provide",listOf("to provide for a family","to provide for them")))
+    }
+
+    @Test fun aClauseAfterTheVerbIsNotAnObject() {
+        assertNull(complementAt(words("We agree the proposal is reasonable"),1))
+        assertNull(complementAt(words("I think the new plan isn't fair"),1))
+        assertNull(complementAt(words("They say the team will win."),1))
+        assertEquals(Complement.OBJECT,complementAt(words("Grammar provides a system of rules"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("Grammar provides a system that is simple"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("They gave the kids a book"),1))
+    }
+
+    @Test fun aPhraseFollowedByAVerbNeverReadsAsAnObject(): Unit = runBlocking {
+        val determiners=listOf("a","the","this","my","their","some","every")
+        val between=listOf("","new ","whole ")
+        val nouns=listOf("proposal","plan","team","rules","answer")
+        val verbs=listOf("is","are","was","were","will","can","must","has","did","isn't","won't","can't")
+        checkAll(500,PropTestConfig(seed=20261210),Arb.element(determiners),Arb.element(between),Arb.element(nouns),Arb.element(verbs)) { d,b,n,v ->
+            assertNull(complementAt(words("we agree $d $b$n $v right".replace("  "," ")),1))
+        }
+    }
+
     @Test fun aTimePhraseIsNotAnObject() {
         assertNull(complementAt(words("I rest every afternoon"),1))
         assertNull(complementAt(words("They swim every day."),1))
@@ -144,11 +176,16 @@ class SenseUsageTest {
         assertEquals("(tôn giáo) (+ to) Chỉ định.",tidyGloss("; (tôn giáo) (+ to) Chỉ định."))
         assertEquals("Chỉ định; bổ nhiệm.",tidyGloss(" ;, :Chỉ định; bổ nhiệm."))
         assertEquals("Cung cấp.",tidyGloss("Cung cấp."))
+        // Only separators go: a meaning that starts with "s" keeps it.
+        assertEquals("sự ngược đãi",tidyGloss("sự ngược đãi"))
+        assertEquals("so sánh hơn của able",tidyGloss("so sánh hơn của able"))
+        assertEquals("sự ngược đãi",tidyGloss("; sự ngược đãi"))
+        assertEquals("able",formOf(tidyGloss("so sánh hơn của able"))?.base)
         assertTrue(entries.none { it.gloss.startsWith(";") })
     }
 
     @Test fun tidyingKeepsTheRestOfAMeaning(): Unit = runBlocking {
-        val text=Arb.list(Arb.element(listOf(' ',';',',',':','a','(',')','.','đ','ư')),0..12).map { it.joinToString("") }
+        val text=Arb.list(Arb.element(listOf(' ',';',',',':','a','s','S','\\','(',')','.','đ','ư')),0..12).map { it.joinToString("") }
         checkAll(2000,PropTestConfig(seed=20261210),text) { raw ->
             val tidy=tidyGloss(raw)
             assertTrue(raw.endsWith(tidy))
