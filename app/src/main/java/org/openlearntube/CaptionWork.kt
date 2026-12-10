@@ -36,7 +36,7 @@ import java.io.IOException
 data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?)
 
 /** How far a caption job is. [done] is 0 to 1 within the whole job. */
-data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Boolean=false) {
+data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null) {
     enum class Stage { AUDIO, DECODE, LISTEN, SAVE }
 }
 
@@ -58,8 +58,8 @@ internal class CaptionPipeline(
     private val dao:StudyDao,
     private val fetch:RangeFetch=HttpRangeFetch,
     private val freeBytes:(File)->Long={ it.usableSpace },
-    /** True while the device is too warm to keep transcribing. */
-    private val hot:()->Boolean={ false },
+    /** The device's heat before each batch; null where it is unknown, which never pauses. */
+    private val heat:()->Heat?={ null },
     private val now:()->Long=System::currentTimeMillis,
 ) {
     suspend fun run(r:CaptionRequest,report:(CaptionProgress)->Unit):CaptionOutcome = withContext(Dispatchers.IO) {
@@ -67,7 +67,7 @@ internal class CaptionPipeline(
         work.deleteRecursively()
         check(work.mkdirs()) { "Cannot create $work" }
         try {
-            fun progress(stage:CaptionProgress.Stage,done:Float,cooling:Boolean=false)=
+            fun progress(stage:CaptionProgress.Stage,done:Float,cooling:Cooling?=null)=
                 report(CaptionProgress(r.source,r.title,stage,done.coerceIn(0f,1f),cooling))
             progress(CaptionProgress.Stage.AUDIO,0f)
             val audio=audioFile(r.audio) { progress(CaptionProgress.Stage.AUDIO,it*AUDIO_SHARE) }
@@ -81,9 +81,11 @@ internal class CaptionPipeline(
             val total=windows.sumOf { it.last-it.first+1 }.coerceAtLeast(1)
             var finished=0L
             for(batch in batches(windows)) {
-                while(hot()) {
-                    progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE,cooling=true)
+                var cooling=ThermalGate.next(null,heat())
+                while(cooling!=null) {
+                    progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE,cooling)
                     delay(COOL_POLL_MS)
+                    cooling=ThermalGate.next(cooling,heat())
                 }
                 progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE)
                 val parts=batch.mapIndexed { i,w ->
@@ -174,18 +176,6 @@ internal suspend fun StudyDao.withHeard(v:Video):Video {
     return if(attached===plain) v else v.copy(en=en.copy(lines=attached))
 }
 
-/** True while the device is too warm for a long transcription; it waits between batches. */
-internal fun deviceHot(ctx:Context):Boolean {
-    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q) return false
-    val power=ctx.getSystemService(PowerManager::class.java) ?: return false
-    if(power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE) return true
-    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
-        val headroom=power.getThermalHeadroom(10)
-        if(!headroom.isNaN() && headroom>=0.9f) return true
-    }
-    return false
-}
-
 /**
  * Runs [block] holding a partial wake lock, so a caption job goes on with the screen off and nothing
  * playing: a foreground service keeps the process, not the CPU. The lock lapses by itself after
@@ -254,7 +244,7 @@ class CaptionService:Service() {
         if(CaptionJobs.job!=null) return START_NOT_STICKY
         val captions=OnDeviceCaptions.store(this)
         val pipeline=CaptionPipeline(File(cacheDir,"asr-job"),captions,CrispAsr(File(applicationInfo.nativeLibraryDir)),
-            StudyDb.get(this).dao(),hot={ deviceHot(this) })
+            StudyDb.get(this).dao(),heat={ deviceHeat(this) })
         CaptionJobs.job=scope.launch {
             val outcome=try {
                 awake(this@CaptionService) { pipeline.run(request) { p ->
@@ -304,7 +294,7 @@ class CaptionService:Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text=when {
             p==null -> "Đang chuẩn bị…"
-            p.cooling -> "Máy đang nóng, tạm dừng cho máy nguội…"
+            p.cooling!=null -> ThermalGate.text(p.cooling)
             p.stage==CaptionProgress.Stage.AUDIO -> "Đang lấy âm thanh…"
             p.stage==CaptionProgress.Stage.DECODE -> "Đang đọc âm thanh…"
             p.stage==CaptionProgress.Stage.LISTEN -> "Đang nghe lời nói…"

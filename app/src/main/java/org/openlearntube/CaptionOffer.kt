@@ -35,7 +35,7 @@ internal fun heardOffer(v:Video,lines:List<Line>):HeardOffer? = when {
 }
 
 internal fun stageText(p:CaptionProgress)=when {
-    p.cooling -> "Máy đang nóng, tạm nghỉ rồi nghe tiếp…"
+    p.cooling!=null -> ThermalGate.text(p.cooling)
     p.stage==CaptionProgress.Stage.AUDIO -> "Đang lấy âm thanh của video…"
     p.stage==CaptionProgress.Stage.DECODE -> "Đang chuẩn bị âm thanh…"
     p.stage==CaptionProgress.Stage.LISTEN -> "Model trên máy đang nghe…"
