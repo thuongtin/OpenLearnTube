@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +49,8 @@ internal val WATCH_BAR_HEIGHT=56.dp
             if(v!=null) Column {
                 Text(v.title,Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium,
                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(v.channelName.isNotBlank()) Text(v.channelName,style=MaterialTheme.typography.bodySmall,
+                // The bar keeps one height, so with large text the channel line would be cut in half.
+                if(v.channelName.isNotBlank() && LocalDensity.current.fontScale<LARGE_TEXT_SCALE) Text(v.channelName,style=MaterialTheme.typography.bodySmall,
                     color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         },
