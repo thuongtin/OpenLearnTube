@@ -53,7 +53,7 @@ class SiblingClozeUiTest {
 
     @Test fun quizCoversTheOtherCardsAnswerOnEveryCard() {
         seed()
-        press("Quiz từ câu đã lưu")
+        press("Quiz từ sổ từ")
         assertCovered()
         press("Câu tiếp")
         assertCovered()

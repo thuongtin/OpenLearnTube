@@ -36,7 +36,7 @@ class QuizProgressUiTest {
                 owned += checkNotNull(dao.card(id))
             }
         }
-        press("Quiz từ câu đã lưu")
+        press("Quiz từ sổ từ")
         waitFor("Câu 1 / 2")
         press("Câu tiếp")
         waitFor("Câu 2 / 2")

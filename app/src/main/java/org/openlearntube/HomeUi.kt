@@ -208,7 +208,7 @@ import org.openlearntube.ui.rememberKeptScrollState
     SectionCard(padding=0.dp) {
         Column(Modifier.padding(vertical=8.dp)) {
             if(cards?.isEmpty()==true) ListRow("Tìm video","Tìm bằng từ khóa hoặc dán liên kết YouTube.",Icons.Outlined.Search) { openTab("search") }
-            ListRow("Quiz từ câu đã lưu","Điền từ hoặc chọn nghĩa. Không đổi lịch ôn.",AppIcons.HelpOutline) { m.navigate("quiz") }
+            ListRow("Quiz từ sổ từ","Điền từ hoặc chọn nghĩa. Không đổi lịch ôn.",AppIcons.HelpOutline) { m.navigate("quiz") }
             if(cards?.isEmpty()!=true) ListRow("Học thử bài mẫu cục bộ","Có sẵn trong máy, không cần mạng.",AppIcons.MenuBook) {
                 m.open(Sample.id,fresh=true)
             }
@@ -299,14 +299,26 @@ import org.openlearntube.ui.rememberKeptScrollState
     PageColumn {
         PageTitle("Tìm video")
         Column(Modifier.widthIn(max=Dimens.secondaryMax),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(m.query,{ m.query=it },Modifier.fillMaxWidth(),
-                label={ Text("Từ khóa hoặc liên kết YouTube") },
-                leadingIcon={ Icon(Icons.Outlined.Search,null) },
-                singleLine=true,shape=MaterialTheme.shapes.medium,
-                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                keyboardActions=KeyboardActions(onSearch={ if(!m.busy) submit() }))
-            StudyButton("Tìm hoặc mở",Icons.Outlined.Search,if(m.busy) Emphasis.Outlined else Emphasis.Filled,
-                enabled=!m.busy,modifier=Modifier.fillMaxWidth(),onClick=submit)
+            val field=@Composable { modifier:Modifier ->
+                OutlinedTextField(m.query,{ m.query=it },modifier,
+                    label={ Text("Từ khóa hoặc liên kết YouTube") },
+                    leadingIcon={ Icon(Icons.Outlined.Search,null) },
+                    singleLine=true,shape=MaterialTheme.shapes.medium,
+                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                    keyboardActions=KeyboardActions(onSearch={ if(!m.busy) submit() }))
+            }
+            val button=@Composable { modifier:Modifier ->
+                StudyButton("Tìm hoặc mở",Icons.Outlined.Search,if(m.busy) Emphasis.Outlined else Emphasis.Filled,
+                    enabled=!m.busy,modifier=modifier,onClick=submit)
+            }
+            // Where the field still has room beside it, the button sits at its end instead of on a row of its own.
+            BoxWithConstraints {
+                if(besideField(maxWidth)) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    field(Modifier.weight(1f));button(Modifier.padding(top=8.dp))
+                } else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    field(Modifier.fillMaxWidth());button(Modifier.fillMaxWidth())
+                }
+            }
             Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.",
                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }

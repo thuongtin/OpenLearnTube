@@ -27,8 +27,9 @@ class LearningUiTest {
     private val db get()=room.dao()
     private val input=hasText("Điền từ hoặc cụm") and hasSetTextAction()
     private val empty=hasText("Lưu ít nhất một câu để tạo bài.")
-    private val quiz=hasText("Quiz từ sổ từ")
-    private val homeQuiz=hasText("Quiz từ câu đã lưu") and hasClickAction()
+    // Today's row and the quiz page share one name; the page says it as its heading.
+    private val quiz=hasText("Quiz từ sổ từ") and isHeading()
+    private val homeQuiz=hasText("Quiz từ sổ từ") and hasClickAction()
     private val started=SystemClock.elapsedRealtime()
     private var step="start"
     private val milestones=mutableListOf<String>()
@@ -124,7 +125,7 @@ class LearningUiTest {
                 }
             }
             // Today may place the Quiz row below a short screen; click scrolls like a screen reader would.
-            native.click("Quiz từ câu đã lưu")
+            native.click("Quiz từ sổ từ")
             native.requireTransition("quiz empty",present=listOf("Quiz từ sổ từ","Lưu ít nhất một câu để tạo bài."),
                 enabled="Tìm video", forbidden="Điền từ hoặc cụm")
             assertRoute("quiz")

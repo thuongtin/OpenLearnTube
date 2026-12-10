@@ -176,19 +176,23 @@ import kotlin.coroutines.EmptyCoroutineContext
         Text("Đã tạm dừng ở ${clock(s.position)}",style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
         // Give a newly opened dialog a non-editing input-focus target before the editor.
         // Do not request focus when the selection or dictionary results change.
-        Text(s.term,style=StudyType.term,modifier=Modifier.semantics { heading() }.focusable())
+        val selected=voice
+        val label=when { !checked->"Đang kiểm tra giọng EN cục bộ…"; selected==null->"Thiếu giọng EN cục bộ"; else->"Đọc bằng giọng EN" }
+        // The speak button follows the word on its line and wraps below it only when the line is full.
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(s.term,Modifier.align(Alignment.CenterVertically).semantics { heading() }.focusable(),style=StudyType.term)
+            StudyButton(label,if(checked && selected==null) AppIcons.VolumeOff else AppIcons.VolumeUp,Emphasis.Tonal,checked && selected!=null,
+                Modifier.align(Alignment.CenterVertically)) {
+                val engine=tts
+                if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
+                    engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
+            }
+        }
         val active=m.selectedEntry
         active?.ipa?.takeIf(String::isNotBlank)?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
         // A form borrows its headword's meaning and pronunciation; say whose they are.
         active?.relation?.let { Text(it,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant) }
-        val selected=voice
-        val label=when { !checked->"Đang kiểm tra giọng EN cục bộ…"; selected==null->"Thiếu giọng EN cục bộ"; else->"Đọc bằng giọng EN" }
-        StudyButton(label,if(checked && selected==null) AppIcons.VolumeOff else AppIcons.VolumeUp,Emphasis.Tonal,checked && selected!=null) {
-            val engine=tts
-            if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
-                engine.speak(s.term,TextToSpeech.QUEUE_FLUSH,null,"term")
-        }
-        Text(s.cue.text,style=StudyType.sourceCard,color=scheme.onSurfaceVariant)
+        Text(oneLine(s.cue.text),style=StudyType.sourceCard,color=scheme.onSurfaceVariant)
         val firstMeaning=m.entries.firstOrNull()
         // Keep the first result above secondary controls without putting all senses before them.
         if(m.lookupBusy) Text("Đang mở từ điển…",style=MaterialTheme.typography.bodyMedium)

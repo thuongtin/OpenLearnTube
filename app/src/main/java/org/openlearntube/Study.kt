@@ -122,6 +122,15 @@ private fun clozeRanges(sentence:String,lo:Int,hi:Int):List<IntRange> {
     return hidden
 }
 
+/**
+ * A caption sentence on one line. Captions keep the line breaks of the subtitle cue, which break a
+ * card's sentence mid phrase; each break becomes a space, so offsets such as a card's span stay valid.
+ */
+internal fun oneLine(text:String):String=
+    if(text.none(::isLineBreak)) text else String(CharArray(text.length) { i -> text[i].let { if(isLineBreak(it)) ' ' else it } })
+
+private fun isLineBreak(c:Char)=c=='\n' || c=='\r' || c=='\u2028' || c=='\u2029' || c=='\u000B' || c=='\u000C' || c=='\u0085'
+
 /** The blank that marks the answer itself. */
 internal const val CLOZE_BLANK="[…]"
 /** The mark over another saved answer in the same sentence, so one card never gives away the next. */

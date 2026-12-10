@@ -59,7 +59,7 @@ class CaptionSelectionUiTest {
 
         val before = runBlocking { dao.schedule(card.id) }
         ui.openTab("Hôm nay")
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         val answer = hasText("Điền từ hoặc cụm") and hasSetTextAction()
         ui.waitUntil(10_000) {
             ui.onAllNodes(answer).fetchSemanticsNodes().size == 1 &&

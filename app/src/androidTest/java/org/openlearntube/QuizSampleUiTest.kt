@@ -35,7 +35,7 @@ class QuizSampleUiTest {
         val schedule = runBlocking { dao.schedule(card.id) }
         val input = hasText("Điền từ hoặc cụm") and hasSetTextAction()
         try {
-            click("Quiz từ câu đã lưu")
+            click("Quiz từ sổ từ")
             ui.waitUntil(15_000) { ui.onAllNodesWithText(card.cloze()).fetchSemanticsNodes().size == 1 }
             ui.onNode(input).performTextReplacement("train")
             click("Kiểm tra")

@@ -34,8 +34,8 @@ class StudyTypographyUiTest {
                 val ui=NativeQuizFixtureUi(ctx.packageName)
                 it.onActivity(ui::observeActivityWindow)
                 // Today may place the Quiz row below a short screen; scroll like a screen reader would.
-                ui.reveal("Quiz từ câu đã lưu")
-                ui.click("Quiz từ câu đã lưu")
+                ui.reveal("Quiz từ sổ từ")
+                ui.click("Quiz từ sổ từ")
                 ui.waitForLabel("Please […].")
                 ui.type("dont stop")
                 ui.click("Kiểm tra");ui.waitForLabel("Chưa đúng. Hãy thử lại.")
@@ -43,7 +43,8 @@ class StudyTypographyUiTest {
                 ui.click("Kiểm tra");ui.waitForLabel("Đúng!")
                 ui.type("Don't run")
                 ui.click("Kiểm tra");ui.waitForLabel("Chưa đúng. Hãy thử lại.")
-                ui.click("Hiện đáp án");ui.waitForLabel(sentence)
+                // The revealed sentence shows the subtitle's line break as a space, on one line.
+                ui.click("Hiện đáp án");ui.waitForLabel(oneLine(sentence))
             }
             assertEquals(term,runBlocking { dao.card(id)?.word() })
             assertEquals(schedule,runBlocking { dao.schedule(id) })

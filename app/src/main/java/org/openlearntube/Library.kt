@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -181,7 +184,7 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
     val color=MaterialTheme.colorScheme.primary
     return remember(c.sentence,c.lo,c.hi,color) {
         buildAnnotatedString {
-            append(c.sentence)
+            append(oneLine(c.sentence))
             if(c.lo>=0 && c.hi<=c.sentence.length && c.lo<c.hi) addStyle(SpanStyle(fontWeight=FontWeight.SemiBold,color=color),c.lo,c.hi)
         }
     }
@@ -330,7 +333,11 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
             val scope=rememberCoroutineScope()
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
                 Column((if(width==WidthClass.Medium) Modifier.widthIn(max=Dimens.secondaryMax) else Modifier).fillMaxWidth()) {
-                    SegmentedButtons("Mục thư viện",listOf("Đã mở","Đánh dấu","Gói đã tải"),picked ?: shown,
+                    // The jump bar looks like a filter; it only moves the list, so show it once there is somewhere to go.
+                    // Neither change flips the condition back: showing the bar only shortens a list that already
+                    // scrolls, and hiding it only lengthens a list that already fits.
+                    val scrolls by remember(list) { derivedStateOf { list.canScrollForward || list.canScrollBackward } }
+                    if(scrolls) SegmentedButtons("Mục thư viện",listOf("Đã mở","Đánh dấu","Gói đã tải"),picked ?: shown,
                         Modifier.padding(start=pad,end=pad,bottom=8.dp)) { i ->
                         picked=i
                         scope.launch { list.animateScrollToItem(heads[i]) }
@@ -347,22 +354,32 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
 }
 
 /** One saved card in the notebook. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun VocabCard(m:Desk,c:Card,modifier:Modifier,edit:()->Unit,delete:()->Unit) {
     val scheme=MaterialTheme.colorScheme
     SectionCard(modifier) {
-        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(c.word(),style=StudyType.termCard)
-            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
-            Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
+        // The card's actions sit as icons at the end of the word's line, so they take no line of their own.
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(c.word(),style=StudyType.termCard)
+                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+                Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
+            }
+            Row {
+                CardAction("Nghe nguồn",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
+                CardAction("Sửa",Icons.Outlined.Edit,scheme.primary,onClick=edit)
+                CardAction("Xóa thẻ",AppIcons.DeleteOutline,scheme.error,onClick=delete)
+            }
         }
         Text(highlighted(c),style=StudyType.sourceCard)
         Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            StudyButton("Nghe nguồn",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
-            StudyButton("Sửa",Icons.Outlined.Edit,Emphasis.Text,onClick=edit)
-            StudyButton("Xóa thẻ",AppIcons.DeleteOutline,Emphasis.Text,danger=true,onClick=delete)
-        }
+    }
+}
+
+/** An icon action on a notebook card. Screen readers and tests read [label] as its text. */
+@Composable private fun CardAction(label:String,icon:ImageVector,tint:Color,fill:Color=Color.Transparent,onClick:()->Unit) {
+    IconButton(onClick=onClick,modifier=Modifier.buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick).size(Dimens.touch),
+        colors=IconButtonDefaults.iconButtonColors(containerColor=fill,contentColor=tint)) {
+        Icon(icon,contentDescription=null)
     }
 }
 
@@ -465,7 +482,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
         if(c==null || r==null) {
             if(cards.isEmpty()) EmptyNotebook(m)
             else EmptyState(AppIcons.EventAvailable,"Đã hết thẻ đến hạn.","Thẻ mới lưu sẽ đến hạn ngay. Quiz không đổi lịch ôn.") {
-                StudyButton("Quiz từ câu đã lưu",AppIcons.HelpOutline,Emphasis.Filled) { m.navigate("quiz") }
+                StudyButton("Quiz từ sổ từ",AppIcons.HelpOutline,Emphasis.Filled) { m.navigate("quiz") }
                 StudyButton("Về Hôm nay") { m.navigate("home") }
             }
             return@Column
@@ -476,7 +493,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
         Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
         if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
         // The prompt stays above the answer, so the learner compares what they recalled with the gap.
-        ReviewFront(c,remember(c,cards){c.cloze(cards)}) { m.playCardSentence(c) }
+        ReviewFront(c,remember(c,cards){oneLine(c.cloze(cards))}) { m.playCardSentence(c) }
         // The prompt with its meaning and listen button can fill a small screen, so a flip brings the answer and
         // sentence up. Only on the tap: a restored page keeps the learner's own scroll position.
         val back=remember { BringIntoViewRequester() }
@@ -606,17 +623,30 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
                 } else {
                     SectionCard(padding=24.dp) {
                         Eyebrow("Điền từ còn thiếu")
-                        Text(remember(c,cards){c.cloze(cards)},style=StudyType.cloze)
+                        Text(remember(c,cards){oneLine(c.cloze(cards))},style=StudyType.cloze)
                         // Approved by Ethan: the meaning hint stays on, as in the design.
                         if(c.gloss.isNotBlank()) Text("Nghĩa: ${c.gloss}",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
                     }
-                    // The keyboard's suggestion strip would otherwise offer the missing word.
-                    NoSuggestions {
-                        OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
-                            keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,imeAction=ImeAction.Done),
-                            keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                    val field=@Composable { modifier:Modifier ->
+                        // The keyboard's suggestion strip would otherwise offer the missing word.
+                        NoSuggestions {
+                            OutlinedTextField(typed,{typed=it},modifier,label={Text("Điền từ hoặc cụm")},singleLine=true,
+                                keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,imeAction=ImeAction.Done),
+                                keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
+                        }
                     }
-                    StudyButton("Kiểm tra",emphasis=Emphasis.Filled) { check(clozeAnswerMatches(typed,c.word())) }
+                    val button=@Composable { modifier:Modifier ->
+                        StudyButton("Kiểm tra",emphasis=Emphasis.Filled,modifier=modifier) { check(clozeAnswerMatches(typed,c.word())) }
+                    }
+                    // "Kiểm tra" sits at the end of the answer field when both fit, as a search button does.
+                    BoxWithConstraints {
+                        if(besideField(maxWidth,320.dp)) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.weight(1f)) { field(Modifier.fillMaxWidth()) }
+                            button(Modifier.padding(top=8.dp))
+                        } else Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                            field(Modifier.fillMaxWidth());button(Modifier)
+                        }
+                    }
                 }
                 QuizResult(result)
                 // The keyboard can still cover most of a small screen, so bring the answer up when it is asked for.
