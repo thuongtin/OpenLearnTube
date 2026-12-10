@@ -230,6 +230,20 @@ internal fun deviceHot(ctx:Context):Boolean {
     return false
 }
 
+/**
+ * Runs [block] holding a partial wake lock, so a caption job goes on with the screen off and nothing
+ * playing: a foreground service keeps the process, not the CPU. The lock lapses by itself after
+ * [limit] (Android 15 ends the service after six hours anyway) and is released when [block] ends,
+ * fails or is cancelled. [block] gets the lock, or null when the device offers none.
+ */
+internal suspend fun <T> awake(ctx:Context,limit:Long=WAKE_LIMIT_MS,block:suspend (PowerManager.WakeLock?)->T):T {
+    val lock=ctx.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"OpenLearnTube:captions")
+    lock?.setReferenceCounted(false)
+    lock?.acquire(limit)
+    try { return block(lock) } finally { if(lock?.isHeld==true) lock.release() }
+}
+private const val WAKE_LIMIT_MS=6*60*60*1000L
+
 /** The one caption job of the process: its progress, its outcome, and the service that keeps it alive. */
 object CaptionJobs {
     private val _progress=MutableStateFlow<CaptionProgress?>(null)
@@ -287,11 +301,11 @@ class CaptionService:Service() {
             StudyDb.get(this).dao(),hot={ deviceHot(this) })
         CaptionJobs.job=scope.launch {
             val outcome=try {
-                pipeline.run(request) { p ->
+                awake(this@CaptionService) { pipeline.run(request) { p ->
                     CaptionJobs.report(p)
                     val t=System.currentTimeMillis()
                     if(t-last>=NOTIFY_MS) { last=t; scope.launch { notify(p) } }
-                }
+                } }
             } catch(e:CancellationException) {
                 CaptionOutcome(request.source,false,"Đã hủy tạo phụ đề.")
             } catch(e:OutOfMemoryError) {
