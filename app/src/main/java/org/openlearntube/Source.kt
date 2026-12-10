@@ -15,7 +15,8 @@ import org.schabi.newpipe.extractor.stream.*
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-data class Track(val language: String, val auto: Boolean, val lines: List<Line>)
+/** A caption track; [model] names the on-device model that made it, or is null for the source's own captions. */
+data class Track(val language: String, val auto: Boolean, val lines: List<Line>, val model: String? = null)
 data class Video(val id: String, val title: String, val video: String?, val audio: String?, val split: Boolean,
                  val en: Track?, val vi: Track?, val unloadedCaptions: Set<String> = emptySet(), val videoBytes:Long?=null, val audioBytes:Long?=null, val pendingCaptions:List<CaptionRef> = emptyList(),
                  val rateLimitedCaptions:Set<String> = emptySet(), val savedCaptions:Set<String> = emptySet(),

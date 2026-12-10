@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ internal class NetworkHold(val fetch:RangeFetch?,val release:()->Unit)
 internal class OnDeviceCaptions(
     app:Application,
     private val scope:CoroutineScope,
-    val store:ModelStore=ModelStore(File(app.filesDir,"models")),
+    val store:ModelStore=store(app),
     val runner:CrispAsr=CrispAsr(File(app.applicationInfo.nativeLibraryDir)),
     private val network:()->NetworkKind={ networkKind(app) },
     /** Holds a download to the current unmetered network; the callback hears that it went away or became metered. */
@@ -90,7 +91,7 @@ internal class OnDeviceCaptions(
 
     fun turn(on:Boolean) {
         enabled=on
-        prefs.edit().putBoolean(ENABLED,on).apply()
+        prefs.edit { putBoolean(ENABLED,on) }
     }
 
     /**
@@ -142,6 +143,8 @@ internal class OnDeviceCaptions(
         val running=job
         val next=scope.launch {
             running?.cancelAndJoin()
+            // A caption job reads the model file; it ends before the file goes.
+            CaptionJobs.job?.cancelAndJoin()
             withContext(Dispatchers.IO) { store.delete() }
             problem=null
             reload()
@@ -152,6 +155,8 @@ internal class OnDeviceCaptions(
 
     companion object {
         private const val ENABLED="enabled"
+        /** Where the model lives: filesDir/models, which the backup rules exclude. */
+        fun store(ctx:Context)=ModelStore(File(ctx.filesDir,"models"))
     }
 }
 

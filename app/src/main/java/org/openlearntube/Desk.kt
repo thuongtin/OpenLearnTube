@@ -262,6 +262,12 @@ class Desk internal constructor(
     private val player get()=Playback.running.value
     init {
         viewModelScope.launch { downloads.cleanup() }
+        viewModelScope.launch {
+            // A job that finished while no Desk was open still shows on the open video; only its
+            // message, already shown or no longer timely, is not repeated.
+            var seen=CaptionJobs.outcomes.replayCache.lastOrNull()
+            CaptionJobs.outcomes.collect { o -> applyHeard(o,announce=o!==seen);seen=null }
+        }
         viewModelScope.launch { Playback.activeSource.collect { active->
             if(video!=active) { closeLookup(false);video=active }
         } }
@@ -451,11 +457,13 @@ class Desk internal constructor(
                     }
             }
             val item=retained?.engine?.currentMediaItem
-            val v=local ?: retained?.source ?: withContext(Dispatchers.IO) {
+            val resolved=local ?: retained?.source ?: withContext(Dispatchers.IO) {
                 if(id==Sample.id) Sample.read(app) else if(resolveSource!=null) resolveSource.invoke(id) else YoutubeSource.resolve(id)
             }
             // A fresh resolve already lists the captions, so the channel lists learn them for free.
-            if(v!==local && v!==retained?.source) channels.learn(v)
+            if(resolved!==local && resolved!==retained?.source) channels.learn(resolved)
+            // Word timing heard on this device earlier, or captions made here for a video without them.
+            val v=if(retained==null) dao.withHeard(resolved) else resolved
             val service=retained ?: withTimeout(8000) { Playback.running.filterNotNull().first() }
             fun retainedStillUsable()=service.engine.let { e ->
                 service.source?.id==id && e.currentMediaItem===item && e.playerError==null &&
@@ -537,13 +545,34 @@ class Desk internal constructor(
                     val live=when(ref.language) { "en"->fetched.en; "vi"->fetched.vi; else->continue }
                     if(live==null) dao.savedTranscript(v.id,ref.language,ref.auto)?.let { saved[ref.language]=it }
                 }
-                val ready=fetched.copy(en=fetched.en ?: saved["en"],vi=fetched.vi ?: saved["vi"],savedCaptions=saved.keys.toSet())
+                val ready=dao.withHeard(fetched.copy(en=fetched.en ?: saved["en"],vi=fetched.vi ?: saved["vi"],savedCaptions=saved.keys.toSet()))
                 if(player?.source!==v) return@work
                 // Publish only track data; do not replace the MediaSource, seek, or restart audio.
                 Playback.activeSource.value=ready
                 listOfNotNull(fetched.en,fetched.vi).forEach { dao.transcript(v.id,it) }
             } finally { if(captionsFor===v){captionsFor=null;captionLoading=false} }
         }
+    }
+    /**
+     * Starts listening to the open video on the device: word timing for its English captions, or
+     * captions of its own when it has none. False when nothing can be heard or a job is running.
+     */
+    internal fun hearCaptions():Boolean {
+        val v=video ?: return false
+        if(!captions.ready || v.id==Sample.id) return false
+        val audio=v.audio ?: v.video ?: return false
+        val own=v.en?.takeIf { it.model==null }?.lines?.map { it.copy(words=emptyList()) }
+        return CaptionJobs.start(app,CaptionRequest(v.id,v.title,audio,own))
+    }
+    /** Shows what a finished caption job heard on the video that is still open. */
+    private suspend fun applyHeard(o:CaptionOutcome,announce:Boolean=true) {
+        val current=Playback.activeSource.value?.takeIf { it.id==o.source } ?: return
+        if(o.ok) {
+            // The stored result replaces older timing, the pack's included.
+            val next=dao.withHeard(current)
+            if(Playback.activeSource.value===current) Playback.activeSource.value=next
+        }
+        if(announce) message=o.message
     }
     fun pick(cue:Line,index:Int) {
         val pl=player?.engine ?: return

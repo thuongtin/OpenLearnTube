@@ -9,7 +9,8 @@ import javax.xml.parsers.SAXParserFactory
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-data class Line(val start: Long, val end: Long, val text: String)
+/** A caption cue; [words] holds one time per [tokens] match of [text], or nothing when no word timing is known. */
+data class Line(val start: Long, val end: Long, val text: String, val words: List<WordTime> = emptyList())
 object Transcript {
     fun millis(s: String?): Long? {
         if (s == null) return null

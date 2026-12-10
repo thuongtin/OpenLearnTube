@@ -21,6 +21,15 @@ data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,v
 data class ReviewState(@PrimaryKey val card:Long,val due:Long,val streak:Int=0,val days:Int=0,val ease:Double=2.5,val revision:Int=0)
 @Entity(indices=[Index("card"), Index(value=["card","revision"],unique=true)],foreignKeys=[ForeignKey(entity=Card::class,parentColumns=["id"],childColumns=["card"],onDelete=ForeignKey.CASCADE)])
 data class ReviewEvent(@PrimaryKey(autoGenerate=true) val id:Long=0,val card:Long,val revision:Int,val quality:Int,val day:Long,val at:Long)
+/**
+ * Word timing heard on the device for one caption track of [source]. With [origin] "device" the
+ * captions themselves were made on the device; with "source" they are the source's own captions
+ * and [cues] fingerprints the exact cues the times were aligned to, so changed captions never show
+ * stale highlights. [model] names the model file and revision that heard the words. [body] holds
+ * the timed cues in the [TimedLines] format.
+ */
+@Entity(primaryKeys=["source","language","origin"])
+data class WordTiming(val source:String,val language:String,val origin:String,val model:String,val created:Long,val cues:String,val body:String)
 @Entity(primaryKeys=["source","kind"]) data class OfflinePack(val source:String,val kind:String,val directory:String,val title:String)
 data class Due(val id:Long,val revision:Int)
 @Dao abstract class StudyDao {
@@ -36,6 +45,8 @@ data class Due(val id:Long,val revision:Int)
     @Insert abstract suspend fun putCues(rows:List<Cue>)
     @Query("DELETE FROM Cue WHERE source=:id AND language=:lang") abstract suspend fun removeCues(id:String,lang:String)
     @Transaction open suspend fun transcript(id:String,t:Track) {
+        // Captions made on the device live in WordTiming; the cue cache holds the source's own.
+        if(t.model!=null) return
         removeCues(id,t.language); track(CaptionTrack(id,t.language,t.auto))
         putCues(t.lines.mapIndexed { i,l -> Cue(id,t.language,i,l.start,l.end,l.text) })
     }
@@ -52,6 +63,10 @@ data class Due(val id:Long,val revision:Int)
         })return null
         return Track(saved.language,saved.auto,cues.map { Line(it.start,it.end,it.text) })
     }
+    @Upsert abstract suspend fun timing(row:WordTiming)
+    @Query("SELECT * FROM WordTiming WHERE source=:id AND language=:language AND origin=:origin")
+    abstract suspend fun timing(id:String,language:String,origin:String):WordTiming?
+    @Query("DELETE FROM WordTiming WHERE source=:id") abstract suspend fun forgetTiming(id:String)
     @Query("SELECT * FROM Card ORDER BY id DESC") abstract fun cards():Flow<List<Card>>
     @Query("SELECT * FROM Card WHERE id=:id") abstract suspend fun card(id:Long):Card?
     @Query("SELECT id FROM Card WHERE source=:source AND start=:start AND end=:end AND sentence=:sentence AND lo=:lo AND hi=:hi") abstract suspend fun existing(source:String,start:Long,end:Long,sentence:String,lo:Int,hi:Int):Long
@@ -88,7 +103,7 @@ data class Due(val id:Long,val revision:Int)
     @Query("SELECT directory FROM OfflinePack") abstract suspend fun directories():List<String>
 }
 @Database(entities=[Bookmark::class,Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class,
-    Channel::class,FeedVideo::class],version=3)
+    Channel::class,FeedVideo::class,WordTiming::class],version=4)
 abstract class StudyDb:RoomDatabase() {
     abstract fun dao():StudyDao
     abstract fun channels():ChannelDao
@@ -104,9 +119,16 @@ abstract class StudyDb:RoomDatabase() {
                 CHANNEL_TABLES.forEach(db::execSQL)
             }
         }
+        /** Adds word timing heard on the device; every version 3 table is left as it is. */
+        val migration3to4=object:androidx.room.migration.Migration(3,4) {
+            override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `WordTiming` (`source` TEXT NOT NULL, `language` TEXT NOT NULL, `origin` TEXT NOT NULL, " +
+                    "`model` TEXT NOT NULL, `created` INTEGER NOT NULL, `cues` TEXT NOT NULL, `body` TEXT NOT NULL, PRIMARY KEY(`source`, `language`, `origin`))")
+            }
+        }
         @Volatile private var instance:StudyDb?=null
         fun get(c:Context):StudyDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2,migration2to3).build().also { instance=it }
+            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2,migration2to3,migration3to4).build().also { instance=it }
         }
     }
 }

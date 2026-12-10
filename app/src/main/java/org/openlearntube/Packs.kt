@@ -137,12 +137,21 @@ class DownloadRepository(private val ctx:Context,private val dao:StudyDao, priva
             md.digest().joinToString("") { "%02x".format(it) }
         }
     }
-    private fun track(t:Track) = JSONObject().put("lang",t.language).put("auto",t.auto).put("lines",JSONArray().apply {
-        t.lines.forEach { put(JSONArray().put(it.start).put(it.end).put(it.text)) }
+    // Word timing rides as an optional fourth element of each line and "model" marks captions made
+    // on the device; packs written before either existed read the same as before.
+    private fun track(t:Track) = JSONObject().put("lang",t.language).put("auto",t.auto).apply { t.model?.let { put("model",it) } }.put("lines",JSONArray().apply {
+        t.lines.forEach { l -> put(JSONArray().put(l.start).put(l.end).put(l.text).apply {
+            if(l.words.isNotEmpty()) put(JSONArray().apply { l.words.forEach { put(it.start); put(it.end) } })
+        }) }
     })
     private fun track(j:JSONObject) = Track(j.getString("lang"),j.getBoolean("auto"),j.getJSONArray("lines").let { a ->
-        (0 until a.length()).map { a.getJSONArray(it).let { v -> Line(v.getLong(0),v.getLong(1),v.getString(2)) } }
-    })
+        (0 until a.length()).map { a.getJSONArray(it).let { v ->
+            val line=Line(v.getLong(0),v.getLong(1),v.getString(2))
+            val flat=v.optJSONArray(3)
+            val words=if(flat==null) emptyList() else (0 until flat.length()/2).map { k -> WordTime(flat.getLong(2*k),flat.getLong(2*k+1)) }
+            if(TimedLines.valid(line,words)) line.copy(words=words) else line
+        } }
+    },j.optString("model").takeIf { it.isNotEmpty() })
     // Caption validity is independent of the stored hashes for the media files.
     private fun requireStudyTrack(t:Track,language:String):Track {
         check(t.language==language && t.lines.isNotEmpty() && t.lines.withIndex().all { (i,cue) ->
