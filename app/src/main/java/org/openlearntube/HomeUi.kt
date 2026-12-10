@@ -299,26 +299,18 @@ import org.openlearntube.ui.rememberKeptScrollState
     PageColumn {
         PageTitle("Tìm video")
         Column(Modifier.widthIn(max=Dimens.secondaryMax),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            val field=@Composable { modifier:Modifier ->
-                OutlinedTextField(m.query,{ m.query=it },modifier,
+            // Where the field still has room beside it, the button sits at its end instead of on a row of its own.
+            FieldWithButton(fillBelow=true,field={
+                OutlinedTextField(m.query,{ m.query=it },Modifier.fillMaxWidth(),
                     label={ Text("Từ khóa hoặc liên kết YouTube") },
                     leadingIcon={ Icon(Icons.Outlined.Search,null) },
                     singleLine=true,shape=MaterialTheme.shapes.medium,
                     keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
                     keyboardActions=KeyboardActions(onSearch={ if(!m.busy) submit() }))
-            }
-            val button=@Composable { modifier:Modifier ->
+            },button={
                 StudyButton("Tìm hoặc mở",Icons.Outlined.Search,if(m.busy) Emphasis.Outlined else Emphasis.Filled,
-                    enabled=!m.busy,modifier=modifier,onClick=submit)
-            }
-            // Where the field still has room beside it, the button sits at its end instead of on a row of its own.
-            BoxWithConstraints {
-                if(besideField(maxWidth)) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    field(Modifier.weight(1f));button(Modifier.padding(top=8.dp))
-                } else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    field(Modifier.fillMaxWidth());button(Modifier.fillMaxWidth())
-                }
-            }
+                    enabled=!m.busy,onClick=submit)
+            })
             Text("Tìm, mở và tải video trực tuyến sẽ kết nối với nhà cung cấp. Không cần tài khoản.",
                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }

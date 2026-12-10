@@ -627,26 +627,17 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
                         // Approved by Ethan: the meaning hint stays on, as in the design.
                         if(c.gloss.isNotBlank()) Text("Nghĩa: ${c.gloss}",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
                     }
-                    val field=@Composable { modifier:Modifier ->
+                    // "Kiểm tra" sits at the end of the answer field when both fit, as a search button does.
+                    FieldWithButton(needs=320.dp,below=16.dp,field={
                         // The keyboard's suggestion strip would otherwise offer the missing word.
                         NoSuggestions {
-                            OutlinedTextField(typed,{typed=it},modifier,label={Text("Điền từ hoặc cụm")},singleLine=true,
+                            OutlinedTextField(typed,{typed=it},Modifier.fillMaxWidth(),label={Text("Điền từ hoặc cụm")},singleLine=true,
                                 keyboardOptions=KeyboardOptions(autoCorrectEnabled=false,imeAction=ImeAction.Done),
                                 keyboardActions=KeyboardActions(onDone={ check(clozeAnswerMatches(typed,c.word())) }))
                         }
-                    }
-                    val button=@Composable { modifier:Modifier ->
-                        StudyButton("Kiểm tra",emphasis=Emphasis.Filled,modifier=modifier) { check(clozeAnswerMatches(typed,c.word())) }
-                    }
-                    // "Kiểm tra" sits at the end of the answer field when both fit, as a search button does.
-                    BoxWithConstraints {
-                        if(besideField(maxWidth,320.dp)) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.weight(1f)) { field(Modifier.fillMaxWidth()) }
-                            button(Modifier.padding(top=8.dp))
-                        } else Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                            field(Modifier.fillMaxWidth());button(Modifier)
-                        }
-                    }
+                    },button={
+                        StudyButton("Kiểm tra",emphasis=Emphasis.Filled) { check(clozeAnswerMatches(typed,c.word())) }
+                    })
                 }
                 QuizResult(result)
                 // The keyboard can still cover most of a small screen, so bring the answer up when it is asked for.
