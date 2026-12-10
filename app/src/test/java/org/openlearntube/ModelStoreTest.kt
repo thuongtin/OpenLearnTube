@@ -23,6 +23,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
@@ -153,6 +155,42 @@ class ModelStoreTest {
         }
         assertTrue(store.partial(m)>0)
         assertFalse(store.ready(m))
+    }
+
+    @Test fun cancellingStopsAFetchThatHasNotAnsweredYet() = runBlocking<Unit> {
+        val data=ByteArray(1_000)
+        val m=model(data)
+        val waiting=CountDownLatch(1)
+        val fetch=RangeFetch { _,_ -> waiting.countDown();CountDownLatch(1).await();error("never answers") }
+        val store=ModelStore(tempDir(),fetch)
+        val job=async(Dispatchers.IO) { store.download(m) }
+        waiting.await()
+        job.cancel()
+        withTimeout(5_000) {
+            try { job.await();fail() } catch(e:CancellationException) {}
+        }
+        assertFalse(store.ready(m))
+    }
+
+    @Test fun cancellingAnHttpRequestWaitingForHeadersClosesItsConnection() = runBlocking<Unit> {
+        ServerSocket(0,1,InetAddress.getLoopbackAddress()).use { server ->
+            val accepted=async(Dispatchers.IO) { server.accept() }
+            val job=async(Dispatchers.IO) { HttpRangeFetch.request("http://127.0.0.1:${server.localPort}/m.gguf",0) }
+            // The server reads the request and never answers it, well inside the 30 s read timeout.
+            val peer=withTimeout(5_000) { accepted.await() }
+            peer.use {
+                it.soTimeout=5_000
+                val head=it.getInputStream().bufferedReader()
+                @Suppress("ControlFlowWithEmptyBody")
+                while(head.readLine().orEmpty().isNotEmpty()) {}
+                job.cancel()
+                withTimeout(5_000) {
+                    try { job.await();fail() } catch(e:CancellationException) {}
+                }
+                // The client closed its end: the next read sees the end of the stream.
+                assertEquals(-1,it.getInputStream().read())
+            }
+        }
     }
 
     @Test fun installingOneModelRemovesTheOther() = runBlocking<Unit> {

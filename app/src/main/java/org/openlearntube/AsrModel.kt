@@ -8,11 +8,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
@@ -20,6 +25,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * One quantization of Cohere Transcribe 2 Nano (Apache-2.0), pinned to a revision of the GGUF
@@ -55,13 +62,28 @@ class RangeBody(val code:Int,val contentRange:String?,val stream:InputStream,pri
 }
 
 /** Opens [url], asking for the bytes from [from] on when it is above zero. */
-fun interface RangeFetch { fun open(url:String,from:Long):RangeBody }
+fun interface RangeFetch {
+    fun open(url:String,from:Long):RangeBody
+
+    /**
+     * [open] for a coroutine: cancelling the caller abandons the request, also while it still
+     * connects or waits for the response headers.
+     */
+    suspend fun request(url:String,from:Long):RangeBody =
+        try { runInterruptible(Dispatchers.IO) { open(url,from) } }
+        catch(e:IOException) {
+            // An interrupted open surfaces as an I/O error; report the cancellation instead.
+            currentCoroutineContext().ensureActive()
+            throw e
+        }
+}
 
 object HttpRangeFetch:RangeFetch {
     internal val client=OkHttpClient.Builder().retryOnConnectionFailure(false)
         .connectTimeout(15,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
 
     override fun open(url:String,from:Long)=openRange(client,url,from)
+    override suspend fun request(url:String,from:Long)=requestRange(client,url,from)
 }
 
 /**
@@ -77,12 +99,32 @@ class NetworkRangeFetch(network:Network):RangeFetch,Closeable {
         .build()
 
     override fun open(url:String,from:Long)=openRange(client,url,from)
+    override suspend fun request(url:String,from:Long)=requestRange(client,url,from)
     override fun close()=client.connectionPool.evictAll()
 }
 
-private fun openRange(client:OkHttpClient,url:String,from:Long):RangeBody {
-    val request=Request.Builder().url(url).apply { if(from>0) header("Range","bytes=$from-") }.build()
-    val response=client.newCall(request).execute()
+private fun rangeCall(client:OkHttpClient,url:String,from:Long):Call =
+    client.newCall(Request.Builder().url(url).apply { if(from>0) header("Range","bytes=$from-") }.build())
+
+private fun openRange(client:OkHttpClient,url:String,from:Long)=rangeBody(rangeCall(client,url,from).execute())
+
+/** Cancelling the caller cancels the call, which also ends a connect or a wait for headers. */
+private suspend fun requestRange(client:OkHttpClient,url:String,from:Long):RangeBody {
+    val call=rangeCall(client,url,from)
+    val response=suspendCancellableCoroutine<Response> { cont ->
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object:Callback {
+            override fun onFailure(call:Call,e:IOException)=cont.resumeWithException(e)
+            override fun onResponse(call:Call,response:Response) {
+                // A response that arrives after the cancellation is closed, not leaked.
+                cont.resume(response) { response.close() }
+            }
+        })
+    }
+    return rangeBody(response)
+}
+
+private fun rangeBody(response:Response):RangeBody {
     val body=response.body
     if(body==null) { response.close(); throw ModelFailure("Empty response") }
     return RangeBody(response.code,response.header("Content-Range"),body.byteStream()) { response.close() }
@@ -126,7 +168,7 @@ class ModelStore(val dir:File,private val fetch:RangeFetch=HttpRangeFetch,privat
         var have=part.length()
         if(freeBytes(dir)<model.bytes-have+SPACE_MARGIN) throw ModelFailure("Not enough free space",noSpace=true)
         if(have<model.bytes) {
-            (via ?: fetch).open(model.url,have).use { body ->
+            (via ?: fetch).request(model.url,have).use { body ->
                 val append=when {
                     have>0 && body.code==206 && body.contentRange==contentRange(have,model.bytes) -> true
                     body.code==200 -> false
