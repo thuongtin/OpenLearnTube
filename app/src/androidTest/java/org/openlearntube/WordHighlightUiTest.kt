@@ -157,6 +157,59 @@ class WordHighlightUiTest {
 
     @Test fun theSpokenWordLightsUpAtLargeText() = highlightFollowsTheClock(2f)
 
+    @Test fun aLoopedSentenceKeepsLightingUpWhereTheNextOneBegins() {
+        openSample()
+        // The first sentence runs on to 4.5 s, past the start of the second at 3 s.
+        val base=ui.runOnIdle { Playback.activeSource.value!! }
+        val lines=base.en!!.lines.mapIndexed { i,l -> if(i==0) l.copy(end=4_500) else l }
+        val untimed=base.copy(en=base.en!!.copy(lines=lines))
+        publish(untimed)
+        val first=lines.first()
+        // Loop it and hold the playhead in its last word, where the second sentence also plays.
+        ui.runOnIdle { Playback.running.value!!.apply { listen(first,true);engine.pause();engine.seekTo(3_700) } }
+        settle()
+        val chipMatch=hasText("word") and hasClickAction()
+        val rowMatch=hasText(first.text) and hasClickAction() and isSelected()
+        val list=ui.onNodeWithTag("lesson-list")
+        fun chip()=list.performScrollToNode(chipMatch).let { ui.onNode(chipMatch) }
+        fun row()=list.performScrollToNode(rowMatch).let { ui.onNode(rowMatch) }
+        val chipPlain=colours(chip())
+        val rowPlain=colours(row())
+        publish(untimed.copy(en=untimed.en!!.copy(lines=lines.map { l ->
+            val n=tokens.findAll(l.text).count()
+            val step=(l.end-l.start)/n
+            l.copy(words=List(n) { WordTime(l.start+it*step,l.start+(it+1)*step-1) })
+        })))
+        ui.runOnIdle { assertEquals(first.text,Playback.running.value!!.studied?.text) }
+        assertTrue("the looped sentence's word lights up on the card",!drawable || added(chipPlain,colours(chip())).isNotEmpty())
+        assertTrue("and in the transcript",!drawable || added(rowPlain,colours(row())).isNotEmpty())
+        ui.runOnIdle { Playback.running.value!!.continuous() }
+    }
+
+    @Test fun captionSetupOpenedFromALessonGoesBackToIt() {
+        assumeTrue("this build carries no caption runner",File(context.applicationInfo.nativeLibraryDir,CrispAsr.BINARY).isFile)
+        openSample()
+        val d=desk
+        val sample=ui.runOnIdle { Playback.activeSource.value!! }
+        ui.runOnIdle { Playback.activeSource.value=sample.copy(id="olt-heard-back",title="Heard back",en=null) }
+        val setup=hasText("Tạo lời EN bằng phụ đề trên máy") and hasClickAction()
+        ui.waitUntil(5_000) { exists(setup) }
+        ui.onNode(setup).performScrollTo().performClick()
+        ui.waitUntil(5_000) { ui.runOnIdle { d.page=="captions" } }
+        fun back() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle() }
+        // Back lands on the lesson, where captioning can start, and the lesson keeps its own way back.
+        back()
+        ui.runOnIdle { assertEquals("watch",d.page) }
+        ui.waitUntil(5_000) { exists(setup) }
+        back()
+        ui.runOnIdle { assertEquals("home",d.page) }
+        // Opened from Today, it still goes back to Today.
+        ui.runOnIdle { d.openCaptions() }
+        ui.waitForIdle()
+        back()
+        ui.runOnIdle { assertEquals("home",d.page) }
+    }
+
     @Test fun aLookupStaysOpenWhenTheTimingArrives() {
         openSample()
         val v=timed()

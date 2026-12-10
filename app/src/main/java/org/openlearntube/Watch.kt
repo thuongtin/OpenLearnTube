@@ -133,11 +133,14 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             delay(100)
         }
     }
-    // The word being said in the playing cue. It changes several times a second, so only the
-    // chip and the transcript row that show it read it, through lambdas, and nothing else recomposes.
-    var spoken by remember(current) { mutableIntStateOf(-1) }
-    LaunchedEffect(pl,current) {
-        val line=current
+    // The word being said in the sentence the learner hears: the one chosen for a replay or a loop,
+    // which can outlast the start of the next one, or else the one under the playhead. It changes
+    // several times a second, so only the chip and the transcript row that show it read it, through
+    // lambdas, and nothing else recomposes. spokenWord stays quiet outside the sentence's own time.
+    val heard=Transcript.marked(service?.studied,current)
+    var spoken by remember(heard) { mutableIntStateOf(-1) }
+    LaunchedEffect(pl,heard) {
+        val line=heard
         if(line==null || line.words.isEmpty())return@LaunchedEffect
         while(true) {
             spoken=withContext(Dispatchers.Main.immediate) { spokenWord(line,pl.currentPosition) }
@@ -222,7 +225,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         val waiting=waitingMediaId==v.id
         val card=@Composable {
             StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning,
-                spoken={ if(cue!=null && cue==current) spoken else -1 })
+                spoken={ if(cue!=null && cue==heard) spoken else -1 })
             if(compact) PlaybackModes(actions,inline=true)
         }
         val notices=@Composable {
@@ -278,7 +281,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         val transcript=@Composable { modifier:Modifier,withCard:Boolean,follow:Boolean ->
             val marked=Transcript.marked(service?.studied,current)
             TranscriptList(listState,lines,marked,showTranscript,follow,screenReader,choose,modifier,
-                spoken={ if(marked!=null && marked==current) spoken else -1 }) {
+                spoken={ if(marked!=null && marked==heard) spoken else -1 }) {
                 header(withCard)
             }
         }

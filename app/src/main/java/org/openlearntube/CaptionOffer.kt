@@ -65,7 +65,7 @@ internal fun stageText(p:CaptionProgress)=when {
     if(!m.captions.ready) {
         if(offer==HeardOffer.CAPTIONS || m.captions.enabled) Action(
             if(m.captions.enabled) "Tải model phụ đề trên máy" else "Tạo lời EN bằng phụ đề trên máy",
-        ) { m.navigate("captions") }
+        ) { m.openCaptions() }
         return
     }
     val ctx=LocalContext.current

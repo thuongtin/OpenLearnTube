@@ -110,6 +110,10 @@ class Desk internal constructor(
     private var channelReturn="channels"
     /** The player's own Back destination, kept while a channel opened from the player is shown. */
     private var playerReturn:String?=null
+    /** Whether caption settings were opened from the lesson, which Back then returns to. */
+    private var captionsFromLesson=false
+    /** The lesson's own Back destination, kept while caption settings opened from it are shown. */
+    private var captionsPlayerReturn:String?=null
     /**
      * A channel link another app shared, waiting for the learner to confirm the follow.
      * Nothing is requested or stored until they do.
@@ -128,7 +132,21 @@ class Desk internal constructor(
     private fun stopCardSample() {
         player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
     }
+    /** Opens caption settings, from Today or from a lesson that needs the model, keeping the way back. */
+    internal fun openCaptions() {
+        if(page=="captions")return
+        captionsFromLesson=page=="watch"
+        captionsPlayerReturn=if(page=="watch") returnPage else null
+        navigate("captions")
+    }
     fun back() {
+        if(page=="captions" && captionsFromLesson) {
+            // Back to the lesson that linked here, where captioning can now start.
+            leaveSourceRoute()
+            page="watch"; returnPage=captionsPlayerReturn
+            captionsFromLesson=false; captionsPlayerReturn=null
+            return
+        }
         if(page=="channel" && channelReturn=="watch") {
             // Back to the lesson that opened the channel, with the player's own Back destination intact.
             leaveSourceRoute()
