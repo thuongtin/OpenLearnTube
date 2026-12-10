@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -25,6 +26,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -57,8 +59,30 @@ data class AsrModel(val file:String,val bytes:Long,val sha256:String,val revisio
 class ModelFailure(message:String,val noSpace:Boolean=false):IOException(message)
 
 /** A response to a ranged GET: the status, its Content-Range and the body. */
-class RangeBody(val code:Int,val contentRange:String?,val stream:InputStream,private val release:()->Unit):Closeable {
+/**
+ * An answered request. [abort] ends a read blocked on another thread (for OkHttp it cancels the
+ * call); [close] releases the response and runs only after the read has unwound, because closing an
+ * OkHttp body drains it on the closing thread and would race the read in progress.
+ */
+class RangeBody(val code:Int,val contentRange:String?,val stream:InputStream,private val stop:()->Unit,private val release:()->Unit):Closeable {
+    /** For a body whose release also ends a blocked read, as a plain stream does. */
+    constructor(code:Int,contentRange:String?,stream:InputStream,release:()->Unit):this(code,contentRange,stream,release,release)
+    fun abort()=stop()
     override fun close()=release()
+}
+
+/**
+ * Runs [read] on this body. Cancelling the caller, or a [deadline] above zero passing first, aborts
+ * the request so a blocked read ends with an IOException; a read that finishes in time leaves the
+ * connection alone so it can be reused.
+ */
+internal suspend fun <T> RangeBody.guarded(deadline:Long=0,read:suspend ()->T):T = coroutineScope {
+    val finished=AtomicBoolean(false)
+    val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
+        try { if(deadline>0) delay(deadline) else awaitCancellation() }
+        finally { if(!finished.get()) abort() }
+    }
+    try { read() } finally { finished.set(true); watch.cancel() }
 }
 
 /**
@@ -121,7 +145,8 @@ internal fun rangeHeader(from:Long,last:Long):String? = when {
 private fun rangeCall(client:OkHttpClient,url:String,from:Long,last:Long):Call =
     client.newCall(Request.Builder().url(url).apply { rangeHeader(from,last)?.let { header("Range",it) } }.build())
 
-private fun openRange(client:OkHttpClient,url:String,from:Long,last:Long)=rangeBody(rangeCall(client,url,from,last).execute())
+private fun openRange(client:OkHttpClient,url:String,from:Long,last:Long)=
+    rangeCall(client,url,from,last).let { rangeBody(it,it.execute()) }
 
 /** Cancelling the caller cancels the call, which also ends a connect or a wait for headers. */
 private suspend fun requestRange(client:OkHttpClient,url:String,from:Long,last:Long):RangeBody {
@@ -136,13 +161,13 @@ private suspend fun requestRange(client:OkHttpClient,url:String,from:Long,last:L
             }
         })
     }
-    return rangeBody(response)
+    return rangeBody(call,response)
 }
 
-private fun rangeBody(response:Response):RangeBody {
+private fun rangeBody(call:Call,response:Response):RangeBody {
     val body=response.body
     if(body==null) { response.close(); throw ModelFailure("Empty response") }
-    return RangeBody(response.code,response.header("Content-Range"),body.byteStream()) { response.close() }
+    return RangeBody(response.code,response.header("Content-Range"),body.byteStream(),{ call.cancel() }) { response.close() }
 }
 
 /**
@@ -212,11 +237,8 @@ class ModelStore(val dir:File,private val fetch:RangeFetch=HttpRangeFetch,privat
         }
     }
 
-    /** Copies [body] onto [part]; closing the body from the cancel watcher ends a blocked read. */
-    private suspend fun copy(body:RangeBody,part:File,append:Boolean,limit:Long,progress:(Long)->Unit)=coroutineScope {
-        val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
-            try { awaitCancellation() } finally { body.close() }
-        }
+    /** Copies [body] onto [part]; cancelling the caller aborts the request, which ends a blocked read. */
+    private suspend fun copy(body:RangeBody,part:File,append:Boolean,limit:Long,progress:(Long)->Unit)=body.guarded {
         try {
             FileOutputStream(part,append).use { out ->
                 var written=if(append) part.length() else 0L
@@ -236,7 +258,7 @@ class ModelStore(val dir:File,private val fetch:RangeFetch=HttpRangeFetch,privat
             // A read cut by cancellation surfaces as a socket error; report the cancellation instead.
             currentCoroutineContext().ensureActive()
             throw e
-        } finally { watch.cancel() }
+        }
     }
 
     private suspend fun sha256(file:File):String {

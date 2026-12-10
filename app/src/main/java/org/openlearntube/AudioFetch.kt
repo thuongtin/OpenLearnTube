@@ -1,13 +1,8 @@
 package org.openlearntube
 
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -60,6 +55,11 @@ internal object AudioChunks {
         return ByteSpan(first,last,total)
     }
 
+    private val UNSATISFIED=Regex("""bytes \*/(\d+)""")
+
+    /** The file length stated in the Content-Range of a 416 answer; null when there is none. */
+    fun length(contentRange:String?)=contentRange?.trim()?.let { UNSATISFIED.matchEntire(it) }?.groupValues?.get(1)?.toLongOrNull()
+
     /** Wait before attempt [failures] after a failed one: 1, 2, 4 seconds. */
     fun backoff(failures:Int)=1_000L shl (failures-1).coerceIn(0,4)
 }
@@ -96,10 +96,11 @@ internal suspend fun downloadAudio(
             when {
                 got.whole -> total=out.length()
                 got.span!=null -> {
-                    if(total==null) total=got.span.total ?: if(got.span.last<last) got.span.last+1 else null
+                    // A short range with `*` does not mark the end; only a stated length or a 416 does.
+                    if(total==null) total=got.span.total
                     else if(got.span.total!=null && got.span.total!=total) throw AudioFetchFailure(AudioFetchFailure.Kind.REFUSED,"The stream changed size")
                 }
-                else -> total=have // 416 past the end of a file of unknown size
+                else -> total=have // 416 stating the length already on disk
             }
             null
         } catch(e:AudioFetchFailure) { throw e }
@@ -124,7 +125,7 @@ internal suspend fun downloadAudio(
     progress(1f)
 }
 
-/** What one request gave: a ranged [span], the [whole] file from a server without ranges, or neither for 416. */
+/** What one request gave: a ranged [span], the [whole] file from a server without ranges, or neither for the end. */
 private class Got(val span:ByteSpan?,val whole:Boolean=false)
 
 /**
@@ -149,7 +150,8 @@ private suspend fun fetchRange(fetch:RangeFetch,url:String,out:File,have:Long,la
                 copyInto(body,out,Long.MAX_VALUE,room,deadline=0,report)
                 Got(null,whole=true)
             }
-            416 -> if(total==null && have>0) Got(null)
+            // Past the end of a file of unknown size: the end only when the stated length is what is on disk.
+            416 -> if(total==null && have>0 && AudioChunks.length(body.contentRange)==have) Got(null)
                 else throw AudioFetchFailure(AudioFetchFailure.Kind.REFUSED,"Range not satisfiable")
             403,404,410 -> throw AudioFetchFailure(AudioFetchFailure.Kind.EXPIRED,"Audio link refused: HTTP ${body.code}")
             408,429,in 500..599 -> throw IOException("Audio download failed: HTTP ${body.code}")
@@ -158,26 +160,21 @@ private suspend fun fetchRange(fetch:RangeFetch,url:String,out:File,have:Long,la
     }
 
 /**
- * Appends at most [limit] bytes of [body] to [out]. Cancelling the caller closes the body, which ends
- * a blocked read; so does a [deadline] above zero that passes first.
+ * Appends at most [limit] bytes of [body] to [out]. Cancelling the caller aborts the request, which
+ * ends a blocked read; so does a [deadline] above zero that passes first.
  */
-private suspend fun copyInto(body:RangeBody,out:File,limit:Long,room:()->Boolean,deadline:Long,report:()->Unit)=coroutineScope {
-    val watch=launch(Dispatchers.Default,start=CoroutineStart.UNDISPATCHED) {
-        try { if(deadline>0) delay(deadline) else awaitCancellation() } finally { body.close() }
-    }
-    try {
-        FileOutputStream(out,true).use { o ->
-            val buf=ByteArray(64*1024); var count=0L
-            while(count<limit) {
-                currentCoroutineContext().ensureActive()
-                val n=body.stream.read(buf,0,minOf(buf.size.toLong(),limit-count).toInt())
-                if(n<0) break
-                o.write(buf,0,n); count+=n
-                if(count%(1L shl 20)<n) {
-                    if(!room()) throw NoRoom()
-                    report()
-                }
+private suspend fun copyInto(body:RangeBody,out:File,limit:Long,room:()->Boolean,deadline:Long,report:()->Unit)=body.guarded(deadline) {
+    FileOutputStream(out,true).use { o ->
+        val buf=ByteArray(64*1024); var count=0L
+        while(count<limit) {
+            currentCoroutineContext().ensureActive()
+            val n=body.stream.read(buf,0,minOf(buf.size.toLong(),limit-count).toInt())
+            if(n<0) break
+            o.write(buf,0,n); count+=n
+            if(count%(1L shl 20)<n) {
+                if(!room()) throw NoRoom()
+                report()
             }
         }
-    } finally { watch.cancel() }
+    }
 }

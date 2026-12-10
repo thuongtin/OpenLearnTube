@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -40,16 +41,18 @@ class AudioDownloadTest {
 
     /**
      * Serves [data] like the stream server: 206 with Content-Range for a Range, 200 with the whole
-     * file without one. [faults] apply to the requests in order; [star] hides the total size.
+     * file without one. [faults] apply to the requests in order; [star] hides the total size and
+     * [cap] sends at most that many bytes per answer, as a server may.
      */
-    private class Server(val data:ByteArray,val faults:List<Fault> = emptyList(),val star:Boolean=false):RangeFetch {
+    private class Server(val data:ByteArray,val faults:List<Fault> = emptyList(),val star:Boolean=false,val cap:Int=Int.MAX_VALUE,
+        val beyond:String?="bytes */${data.size}"):RangeFetch {
         val asked=CopyOnWriteArrayList<Pair<Long,Long>>()
         override fun open(url:String,from:Long,last:Long):RangeBody {
             val fault=faults.getOrNull(asked.size)
             asked+=from to last
             fault?.code?.let { return RangeBody(it,null,ByteArrayInputStream(ByteArray(0))) {} }
-            if(from>=data.size) return RangeBody(416,"bytes */${data.size}",ByteArrayInputStream(ByteArray(0))) {}
-            val end=(if(last<0) data.size-1L else minOf(last,data.size-1L)).toInt()
+            if(from>=data.size) return RangeBody(416,beyond,ByteArrayInputStream(ByteArray(0))) {}
+            val end=minOf(if(last<0) data.size-1L else minOf(last,data.size-1L),from+cap-1).toInt()
             val sent=minOf(end-from.toInt()+1,fault?.cut ?: Int.MAX_VALUE)
             val stream=ByteArrayInputStream(data,from.toInt(),sent)
             return if(last<0 && from==0L) RangeBody(200,null,stream) {}
@@ -175,15 +178,26 @@ class AudioDownloadTest {
         assertEquals(AudioFetchFailure.Kind.REFUSED,e.kind)
     }
 
-    @Test fun aStreamOfUnknownSizeEndsAtTheShortRangeOrTheFirstUnsatisfiableOne() = runBlocking {
-        val short=mp4(12,12) // 28 bytes: the second range comes back short
+    @Test fun aStreamOfUnknownSizeEndsOnlyAtAnUnsatisfiableRangeThatStatesItsLength() = runBlocking {
+        val short=mp4(12,12) // 28 bytes: the second range comes back short, then 416
         val a=Server(short,star=true)
         assertArrayEquals(short,fetch(a,chunk=16))
-        assertEquals(2,a.asked.size)
-        val exact=mp4(16,16) // 32 bytes: two full ranges, then 416
-        val b=Server(exact,star=true)
-        assertArrayEquals(exact,fetch(b,chunk=16))
-        assertEquals(3,b.asked.size)
+        assertEquals(listOf(0L to 15L,16L to 31L,28L to 43L),a.asked)
+        // Short answers with `*` say nothing about the end: the download keeps asking.
+        val data=mp4(60,60)
+        val b=Server(data,star=true,cap=8)
+        assertArrayEquals(data,fetch(b,chunk=32))
+        assertEquals(data.size/8+2,b.asked.size)
+        assertTrue(b.asked.zipWithNext().all { (x,y) -> y.first==minOf(x.first+8,data.size.toLong()) })
+    }
+
+    @Test fun anUnsatisfiableRangeWithoutTheMatchingLengthIsRefused() {
+        for(beyond in listOf(null,"bytes */99","bytes 0-1/2")) {
+            val e=assertThrows(AudioFetchFailure::class.java) { runBlocking { fetch(Server(mp4(16,16),star=true,beyond=beyond),chunk=16) } }
+            assertEquals(AudioFetchFailure.Kind.REFUSED,e.kind)
+        }
+        assertEquals(32L,AudioChunks.length("bytes */32"))
+        assertNull(AudioChunks.length("bytes 0-1/32"))
     }
 
     @Test fun aRangeThatDoesNotStartWhereAskedIsRefused() {
@@ -244,43 +258,66 @@ class AudioDownloadTest {
         assertEquals("bytes=10-19",rangeHeader(10,19))
     }
 
+    /**
+     * A local HTTP/1.1 server for [data] on its own threads. It records each Range header; the
+     * answer to request number [stallAt] sends [stallAfter] bytes of its body and then waits. It
+     * listens on loopback only: a wildcard listener shares its port with any process bound to
+     * 127.0.0.1 there, which then takes the connections.
+     */
+    private class Origin(val data:ByteArray,val stallAt:Int=-1,val stallAfter:Int=0):AutoCloseable {
+        val socket=ServerSocket(0,50,InetAddress.getLoopbackAddress())
+        val ranges=CopyOnWriteArrayList<String?>()
+        /** Failures on the server side, so a failing download says why. */
+        val errors=CopyOnWriteArrayList<Throwable>()
+        private val release=CountDownLatch(1)
+        val url get()="http://127.0.0.1:${socket.localPort}/videoplayback"
+        init { thread(isDaemon=true) { while(!socket.isClosed) {
+            val client=try { socket.accept() } catch(e:IOException) { break }
+            thread(isDaemon=true) { runCatching { client.use { serve(it) } }.onFailure { errors+=it } }
+        } } }
+        private fun serve(c:java.net.Socket) {
+            val reader=c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            reader.readLine()
+            var range:String?=null
+            while(true) {
+                val line=reader.readLine() ?: break
+                if(line.isEmpty()) break
+                if(line.startsWith("Range:",true)) range=line.substringAfter(':').trim()
+            }
+            val index=ranges.size; ranges+=range
+            val m=Regex("bytes=(\\d+)-(\\d+)").matchEntire(range.orEmpty())
+            val o=c.getOutputStream()
+            val from=m?.groupValues?.get(1)?.toInt() ?: 0
+            val last=m?.groupValues?.get(2)?.toInt()?.let { minOf(it,data.size-1) } ?: (data.size-1)
+            val head=if(m==null) "HTTP/1.1 200 OK\r\n" else "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-$last/${data.size}\r\n"
+            o.write((head+"Content-Length: ${last-from+1}\r\nConnection: close\r\n\r\n").toByteArray())
+            if(index==stallAt) { o.write(data,from,stallAfter); o.flush(); release.await(); return }
+            o.write(data,from,last-from+1); o.flush()
+        }
+        override fun close() { release.countDown(); socket.close() }
+    }
+
     /** Through OkHttp against a local server: every request carries a bounded Range header. */
     @Test fun theHttpFetchSendsBoundedRangeHeaders() = runBlocking {
         val data=mp4(5_000,5_000)
-        val headers=CopyOnWriteArrayList<String?>()
-        ServerSocket(0).use { socket ->
-            val server=thread(isDaemon=true) {
-                while(!socket.isClosed) {
-                    val client=try { socket.accept() } catch(e:IOException) { break }
-                    client.use { c ->
-                        val reader=c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                        reader.readLine()
-                        var range:String?=null
-                        while(true) {
-                            val line=reader.readLine() ?: break
-                            if(line.isEmpty()) break
-                            if(line.startsWith("Range:",true)) range=line.substringAfter(':').trim()
-                        }
-                        headers+=range
-                        val m=Regex("bytes=(\\d+)-(\\d+)").matchEntire(range.orEmpty())
-                        val o=c.getOutputStream()
-                        if(m==null) {
-                            o.write("HTTP/1.1 200 OK\r\nContent-Length: ${data.size}\r\nConnection: close\r\n\r\n".toByteArray()); o.write(data)
-                        } else {
-                            val from=m.groupValues[1].toInt(); val last=minOf(m.groupValues[2].toInt(),data.size-1)
-                            o.write(("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-$last/${data.size}\r\n" +
-                                "Content-Length: ${last-from+1}\r\nConnection: close\r\n\r\n").toByteArray())
-                            o.write(data,from,last-from+1)
-                        }
-                        o.flush()
-                    }
-                }
-            }
+        Origin(data).use { origin ->
             val out=folder.newFile()
-            downloadAudio(HttpRangeFetch,"http://127.0.0.1:${socket.localPort}/videoplayback",out,{ true },{},chunk=2_048)
+            runCatching { downloadAudio(HttpRangeFetch,origin.url,out,{ true },{},chunk=2_048) }
+                .onFailure { throw AssertionError("server errors: ${origin.errors}",it) }
             assertArrayEquals(data,out.readBytes())
-            socket.close(); server.join(5_000)
+            assertEquals(listOf("bytes=0-2047","bytes=2048-4095","bytes=4096-5015"),origin.ranges)
         }
-        assertEquals(listOf("bytes=0-2047","bytes=2048-4095","bytes=4096-5015"),headers)
+    }
+
+    /** An HTTP/1.1 body that stalls mid-range is aborted at the deadline and asked for from the byte on disk. */
+    @Test fun aStalledHttpRangeIsAbortedAndResumedFromTheByteOnDisk() = runBlocking {
+        val data=mp4(5_000,5_000)
+        Origin(data,stallAt=1,stallAfter=700).use { origin ->
+            val out=folder.newFile()
+            runCatching { downloadAudio(HttpRangeFetch,origin.url,out,{ true },{},chunk=2_048,deadline=1_000,pause={}) }
+                .onFailure { throw AssertionError("server errors: ${origin.errors}",it) }
+            assertArrayEquals(data,out.readBytes())
+            assertEquals(listOf("bytes=0-2047","bytes=2048-4095","bytes=2748-4795","bytes=4796-5015"),origin.ranges)
+        }
     }
 }
