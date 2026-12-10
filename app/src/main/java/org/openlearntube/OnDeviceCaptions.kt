@@ -4,6 +4,9 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.LinearProgressIndicator
@@ -21,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.openlearntube.ui.AppIcons
@@ -29,6 +33,12 @@ import java.io.File
 
 /** Why a model download did not start or did not finish. */
 internal enum class ModelProblem { OFFLINE, METERED, SPACE, FAILED }
+
+/**
+ * A download held to one network: [fetch] opens its connections there (null: the store's own
+ * fetch), and [release] lets the network go once the download ends.
+ */
+internal class NetworkHold(val fetch:RangeFetch?,val release:()->Unit)
 
 /**
  * Opt-in English captions made on the device. Nothing is downloaded until the learner asks, the
@@ -41,6 +51,8 @@ internal class OnDeviceCaptions(
     val store:ModelStore=ModelStore(File(app.filesDir,"models")),
     val runner:CrispAsr=CrispAsr(File(app.applicationInfo.nativeLibraryDir)),
     private val network:()->NetworkKind={ networkKind(app) },
+    /** Holds a download to the current unmetered network; the callback hears that it went away or became metered. */
+    private val hold:(leave:(NetworkKind)->Unit)->NetworkHold?={ holdUnmetered(app,it) },
     private val totalRam:()->Long={ totalRam(app) },
 ) {
     private val prefs=app.getSharedPreferences("olt-asr",Context.MODE_PRIVATE)
@@ -55,7 +67,9 @@ internal class OnDeviceCaptions(
     var problem by mutableStateOf<ModelProblem?>(null); private set
     /** True once the files on disk have been read, so the page does not flash "not downloaded". */
     var loaded by mutableStateOf(false); private set
+    /** The running download, or the deletion: only one at a time. */
     private var job:Job?=null
+    private var deletion:Job?=null
 
     /** The model this device downloads: the installed one, else the one its memory suits. */
     val model get()=installed ?: AsrModel.forDevice(totalRam())
@@ -64,14 +78,14 @@ internal class OnDeviceCaptions(
 
     init { refresh() }
 
-    fun refresh() {
-        scope.launch {
-            val (model,bytes)=withContext(Dispatchers.IO) { store.installed() to store.bytesOnDisk() }
-            installed=model
-            diskBytes=bytes
-            resumable=if(model==null) withContext(Dispatchers.IO) { store.partial(this@OnDeviceCaptions.model) } else 0L
-            loaded=true
-        }
+    fun refresh() { scope.launch { reload() } }
+
+    private suspend fun reload() {
+        val (model,bytes)=withContext(Dispatchers.IO) { store.installed() to store.bytesOnDisk() }
+        installed=model
+        diskBytes=bytes
+        resumable=if(model==null) withContext(Dispatchers.IO) { store.partial(this@OnDeviceCaptions.model) } else 0L
+        loaded=true
     }
 
     fun turn(on:Boolean) {
@@ -79,20 +93,31 @@ internal class OnDeviceCaptions(
         prefs.edit().putBoolean(ENABLED,on).apply()
     }
 
-    /** Starts or continues the download; mobile data only when [allowMetered] says so. */
+    /**
+     * Starts or continues the download; mobile data only when [allowMetered] says so. Without that
+     * consent the whole transfer stays on the unmetered network that passed the check, and stops,
+     * keeping what it has, if that network goes away or becomes metered.
+     */
     fun download(allowMetered:Boolean=false) {
+        // A running deletion counts too: the download waits until the files are gone and re-read.
         if(job?.isActive==true) return
         when(network()) {
             NetworkKind.NONE -> { problem=ModelProblem.OFFLINE;return }
             NetworkKind.METERED -> if(!allowMetered) { problem=ModelProblem.METERED;return }
             NetworkKind.UNMETERED -> {}
         }
+        var running:Job?=null
+        var left:NetworkKind?=null
+        val held=if(allowMetered) null else hold { kind ->
+            scope.launch { if(left==null && running?.isActive==true) { left=kind;running?.cancel() } }
+        }
+        if(!allowMetered && held==null) { problem=network().problem();return }
         val model=model
         problem=null
         transfer=Transfer(resumable,model.bytes)
-        job=scope.launch {
+        running=scope.launch {
             try {
-                store.download(model) { bytes -> transfer=Transfer(bytes,model.bytes,finalizing=bytes>=model.bytes) }
+                store.download(model,held?.fetch) { bytes -> transfer=Transfer(bytes,model.bytes,finalizing=bytes>=model.bytes) }
             } catch(e:CancellationException) {
                 throw e
             } catch(e:ModelFailure) {
@@ -100,25 +125,29 @@ internal class OnDeviceCaptions(
             } catch(e:Exception) {
                 problem=ModelProblem.FAILED
             } finally {
+                held?.release?.invoke()
+                left?.let { problem=it.problem() }
                 transfer=null
                 refresh()
             }
         }
+        job=running
     }
 
-    fun cancel() { job?.cancel() }
+    /** Stops the download, keeping its part file; a deletion always runs to the end. */
+    fun cancel() { job?.takeIf { it!==deletion }?.cancel() }
 
-    /** Removes the model and any unfinished download. */
+    /** Removes the model and any unfinished download; no download starts until this is done. */
     fun delete() {
         val running=job
-        job=null
-        scope.launch {
-            running?.cancel()
-            running?.join()
+        val next=scope.launch {
+            running?.cancelAndJoin()
             withContext(Dispatchers.IO) { store.delete() }
             problem=null
-            refresh()
+            reload()
         }
+        job=next
+        deletion=next
     }
 
     companion object {
@@ -126,7 +155,9 @@ internal class OnDeviceCaptions(
     }
 }
 
-internal enum class NetworkKind { NONE, METERED, UNMETERED }
+internal enum class NetworkKind { NONE, METERED, UNMETERED;
+    fun problem()=if(this==NONE) ModelProblem.OFFLINE else ModelProblem.METERED
+}
 
 private fun networkKind(ctx:Context):NetworkKind {
     val cm=ctx.getSystemService(ConnectivityManager::class.java)
@@ -134,6 +165,31 @@ private fun networkKind(ctx:Context):NetworkKind {
         cm.activeNetwork==null -> NetworkKind.NONE
         cm.isActiveNetworkMetered -> NetworkKind.METERED
         else -> NetworkKind.UNMETERED
+    }
+}
+
+/**
+ * Holds a download to the active network while it is unmetered: its connections and name lookups
+ * go only there, and [leave] hears when that network is lost or turns metered. Null when the
+ * active network is missing or metered.
+ */
+private fun holdUnmetered(ctx:Context,leave:(NetworkKind)->Unit):NetworkHold? {
+    val cm=ctx.getSystemService(ConnectivityManager::class.java)
+    val network=cm.activeNetwork ?: return null
+    val caps=cm.getNetworkCapabilities(network) ?: return null
+    if(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) return null
+    val callback=object:ConnectivityManager.NetworkCallback() {
+        override fun onLost(lost:Network) { if(lost==network) leave(NetworkKind.NONE) }
+        override fun onCapabilitiesChanged(changed:Network,now:NetworkCapabilities) {
+            if(changed==network && !now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) leave(NetworkKind.METERED)
+        }
+    }
+    // The default request leaves out VPNs; the active network may be one.
+    cm.registerNetworkCallback(NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),callback)
+    val fetch=NetworkRangeFetch(network)
+    return NetworkHold(fetch) {
+        runCatching { cm.unregisterNetworkCallback(callback) }
+        fetch.close()
     }
 }
 

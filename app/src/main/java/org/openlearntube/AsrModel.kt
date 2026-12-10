@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.net.Network
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -8,6 +9,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.Closeable
@@ -55,16 +58,34 @@ class RangeBody(val code:Int,val contentRange:String?,val stream:InputStream,pri
 fun interface RangeFetch { fun open(url:String,from:Long):RangeBody }
 
 object HttpRangeFetch:RangeFetch {
-    private val client=OkHttpClient.Builder().retryOnConnectionFailure(false)
+    internal val client=OkHttpClient.Builder().retryOnConnectionFailure(false)
         .connectTimeout(15,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).build()
 
-    override fun open(url:String,from:Long):RangeBody {
-        val request=Request.Builder().url(url).apply { if(from>0) header("Range","bytes=$from-") }.build()
-        val response=client.newCall(request).execute()
-        val body=response.body
-        if(body==null) { response.close(); throw ModelFailure("Empty response") }
-        return RangeBody(response.code,response.header("Content-Range"),body.byteStream()) { response.close() }
-    }
+    override fun open(url:String,from:Long)=openRange(client,url,from)
+}
+
+/**
+ * Opens every connection of a fetch on [network] and resolves host names there too, redirects to
+ * the CDN included, so a download held to an unmetered network cannot move to another one when
+ * the default network changes. It keeps its own connection pool for the same reason.
+ */
+class NetworkRangeFetch(network:Network):RangeFetch,Closeable {
+    private val client=HttpRangeFetch.client.newBuilder()
+        .connectionPool(ConnectionPool())
+        .socketFactory(network.socketFactory)
+        .dns(object:Dns { override fun lookup(hostname:String)=network.getAllByName(hostname).toList() })
+        .build()
+
+    override fun open(url:String,from:Long)=openRange(client,url,from)
+    override fun close()=client.connectionPool.evictAll()
+}
+
+private fun openRange(client:OkHttpClient,url:String,from:Long):RangeBody {
+    val request=Request.Builder().url(url).apply { if(from>0) header("Range","bytes=$from-") }.build()
+    val response=client.newCall(request).execute()
+    val body=response.body
+    if(body==null) { response.close(); throw ModelFailure("Empty response") }
+    return RangeBody(response.code,response.header("Content-Range"),body.byteStream()) { response.close() }
 }
 
 /**
@@ -93,10 +114,11 @@ class ModelStore(val dir:File,private val fetch:RangeFetch=HttpRangeFetch,privat
     fun delete() { dir.listFiles().orEmpty().forEach { it.delete() } }
 
     /**
-     * Downloads [model], continuing a previous attempt. [progress] gets the bytes on disk.
-     * Cancelling keeps the part file, so the next call resumes it.
+     * Downloads [model], continuing a previous attempt, through [via] when given (else the store's
+     * own fetch). [progress] gets the bytes on disk. Cancelling keeps the part file, so the next
+     * call resumes it.
      */
-    suspend fun download(model:AsrModel,progress:(Long)->Unit={}) = withContext(Dispatchers.IO) {
+    suspend fun download(model:AsrModel,via:RangeFetch?=null,progress:(Long)->Unit={}) = withContext(Dispatchers.IO) {
         if(ready(model)) return@withContext
         dir.mkdirs()
         val part=part(model)
@@ -104,7 +126,7 @@ class ModelStore(val dir:File,private val fetch:RangeFetch=HttpRangeFetch,privat
         var have=part.length()
         if(freeBytes(dir)<model.bytes-have+SPACE_MARGIN) throw ModelFailure("Not enough free space",noSpace=true)
         if(have<model.bytes) {
-            fetch.open(model.url,have).use { body ->
+            (via ?: fetch).open(model.url,have).use { body ->
                 val append=when {
                     have>0 && body.code==206 && body.contentRange==contentRange(have,model.bytes) -> true
                     body.code==200 -> false

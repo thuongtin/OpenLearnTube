@@ -15,7 +15,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import android.app.Application
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.io.RandomAccessFile
+import java.util.concurrent.CountDownLatch
 
 /**
  * The on-device captions page with a model already in place: it shows the model and its size,
@@ -68,7 +71,10 @@ class CaptionSettingsUiTest {
         val scratch=File(context.cacheDir,"asr-gate").apply { deleteRecursively();mkdirs() }
         var network=NetworkKind.NONE
         val store=ModelStore(scratch,fetch={ url,_ -> urls+=url;throw ModelFailure("offline fixture") })
-        val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ network },totalRam={ 8L shl 30 })
+        var held=0
+        var released=0
+        val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ network },totalRam={ 8L shl 30 },
+            hold={ held++;NetworkHold(null) { released++ } })
         try {
             c.download()
             assertEquals(ModelProblem.OFFLINE,c.problem)
@@ -85,7 +91,87 @@ class CaptionSettingsUiTest {
             c.download()
             withTimeout(5_000) { while(c.problem==null || c.transfer!=null) delay(20) }
             assertEquals(listOf(AsrModel.Q8.url),urls)
-            Log.i("OLT-AsrSettings","offlineBlocked=true meteredAsks=true meteredAllowedOnce=true unmeteredDownloads=true")
+            // Only the download without mobile-data consent is held to the network, and let go after.
+            assertEquals(1,held)
+            assertEquals(1,released)
+            Log.i("OLT-AsrSettings","offlineBlocked=true meteredAsks=true meteredAllowedOnce=true unmeteredDownloads=true held=1")
+        } finally {
+            scratch.deleteRecursively()
+        }
+    }
+
+    /** Serves [prefix] bytes of the Q8 model from wherever it is asked, then blocks until the body is closed. */
+    private class Stalling(val prefix:Int):RangeFetch {
+        val asked=java.util.concurrent.CopyOnWriteArrayList<Long>()
+        override fun open(url:String,from:Long):RangeBody {
+            asked+=from
+            val closed=CountDownLatch(1)
+            var sent=0
+            val stream=object:InputStream() {
+                override fun read()=throw UnsupportedOperationException()
+                override fun read(b:ByteArray,off:Int,len:Int):Int {
+                    if(sent<prefix) { val n=minOf(len,prefix-sent);sent+=n;return n }
+                    closed.await()
+                    throw IOException("closed")
+                }
+            }
+            return if(from>0) RangeBody(206,ModelStore.contentRange(from,AsrModel.Q8.bytes),stream) { closed.countDown() }
+                else RangeBody(200,null,stream) { closed.countDown() }
+        }
+    }
+
+    private suspend fun settle(c:OnDeviceCaptions) = withTimeout(5_000) { while(c.transfer!=null) delay(20) }
+
+    @Test fun leavingTheUnmeteredNetworkStopsTheDownloadAndKeepsItsPart() = runBlocking<Unit> {
+        val scratch=File(context.cacheDir,"asr-leave").apply { deleteRecursively();mkdirs() }
+        val fetch=Stalling(200_000)
+        val store=ModelStore(scratch,fetch,freeBytes={ Long.MAX_VALUE })
+        var leave:((NetworkKind)->Unit)?=null
+        var released=0
+        val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ NetworkKind.UNMETERED },
+            totalRam={ 8L shl 30 },hold={ leave=it;NetworkHold(null) { released++ } })
+        try {
+            for((round,kind) in listOf(NetworkKind.METERED,NetworkKind.NONE).withIndex()) {
+                c.download()
+                // Leave only once this round's request is out and its bytes are on disk.
+                withTimeout(5_000) { while(fetch.asked.size<=round || store.partial(AsrModel.Q8)<fetch.prefix.toLong()*(round+1)) delay(20) }
+                leave!!(kind)
+                settle(c)
+                assertEquals(kind.problem(),c.problem)
+                withTimeout(5_000) { while(c.resumable!=store.partial(AsrModel.Q8)) delay(20) }
+            }
+            // The second attempt continued the part the first one kept, and both let the network go.
+            assertEquals(listOf(0L,200_000L),fetch.asked)
+            assertEquals(400_000L,store.partial(AsrModel.Q8))
+            assertEquals(2,released)
+            Log.i("OLT-AsrSettings","meteredStops=true lostStops=true partKept=true resumed=true")
+        } finally {
+            c.cancel()
+            settle(c)
+            scratch.deleteRecursively()
+        }
+    }
+
+    @Test fun aDownloadWaitsForTheDeletionToFinish() = runBlocking<Unit> {
+        val scratch=File(context.cacheDir,"asr-delete").apply { deleteRecursively();mkdirs() }
+        File(scratch,AsrModel.Q8.file+".part").writeBytes(ByteArray(1000))
+        val asked=mutableListOf<Long>()
+        val store=ModelStore(scratch,fetch={ _,from -> asked+=from;throw ModelFailure("offline fixture") },freeBytes={ Long.MAX_VALUE })
+        val c=OnDeviceCaptions(context.applicationContext as Application,this,store=store,network={ NetworkKind.UNMETERED },
+            totalRam={ 8L shl 30 },hold={ NetworkHold(null) {} })
+        try {
+            withTimeout(5_000) { while(c.resumable!=1000L) delay(20) }
+            // "Bỏ phần đã tải" and then "Tải tiếp" before the deletion ran: the second press does nothing.
+            c.delete()
+            c.download()
+            c.cancel()
+            withTimeout(5_000) { while(c.resumable!=0L) delay(20) }
+            assertEquals(emptyList<Long>(),asked)
+            assertEquals(0,scratch.listFiles().orEmpty().size)
+            c.download()
+            withTimeout(5_000) { while(c.problem==null || c.transfer!=null) delay(20) }
+            assertEquals(listOf(0L),asked)
+            Log.i("OLT-AsrSettings","downloadWaitsForDelete=true cancelKeepsDelete=true")
         } finally {
             scratch.deleteRecursively()
         }
