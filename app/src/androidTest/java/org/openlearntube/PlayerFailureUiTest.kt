@@ -295,6 +295,13 @@ class PlayerFailureUiTest {
             ui.onNode(hasText("Đóng") and hasClickAction()).performClick()
             assertFalse("Dismissing the explanation does not clear the failed-item guard",present(refresh))
             assertFalse(present(retry))
+            // Play on the footer or the strip would prepare the failed item again; the same guard holds.
+            if(ui.onAllNodes(hasText(PLAY_LABEL) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) click(PLAY_LABEL)
+            ui.runOnIdle{desk.togglePlay(player)}
+            ui.waitForIdle();Thread.sleep(1500)
+            assertEquals("Play must not request the expired URL after a denied refresh",gets,expired.requests.get())
+            assertNotNull(ui.runOnIdle{player.playerError})
+            assertEquals(Player.STATE_IDLE,ui.runOnIdle{player.playbackState})
             assertEquals(2,resolves.get())
             assertEquals(gets,expired.requests.get())
             assertSame(item,ui.runOnIdle{player.currentMediaItem})

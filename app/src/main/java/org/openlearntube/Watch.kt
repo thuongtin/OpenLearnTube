@@ -192,7 +192,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         setContinuous={ on -> if(on) { service?.continuous();pl.play() } else stopAt?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
         playing=offersPause,
-        togglePlay={ pl.togglePlay() },
+        togglePlay={ m.togglePlay(pl) },
     )
     // PRD F2: a caption tap seeks, then the learner picks once or loop. With touch exploration,
     // continuous play would move the cue and word chips on before a screen reader user reaches

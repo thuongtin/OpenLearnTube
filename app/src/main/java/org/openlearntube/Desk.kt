@@ -409,6 +409,22 @@ class Desk internal constructor(
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
     internal fun refreshDenied(item:MediaItem?)=item!=null && deniedRefresh===item
 
+    /**
+     * Starts or pauses [engine] from a play/pause control. Playing a failed player prepares its source
+     * again, so that only happens when the lesson's own "Thử phát lại" would: the failure can be retried,
+     * nothing is loading, and a refresh of this item was not denied. Otherwise the tap leaves it alone.
+     */
+    internal fun togglePlay(engine:Player) {
+        val error=engine.playerError
+        if(error!=null) {
+            val service=player
+            val source=service?.source
+            if(busy || service?.engine!==engine || source==null || refreshDenied(engine.currentMediaItem) ||
+                !playerProblem(app,source,error).canRetry) return
+        }
+        engine.togglePlay()
+    }
+
     internal fun refreshFailedLink(expected:Video,error:PlaybackException) {
         val service=player ?: return
         val engine=service.engine

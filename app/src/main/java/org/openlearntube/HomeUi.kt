@@ -262,7 +262,7 @@ import org.openlearntube.ui.rememberKeptScrollState
             }
             CompositionLocalProvider(LocalContentColor provides scheme.inversePrimary) {
                 if(engine!=null) StripIcon(if(pause) PAUSE_LABEL else PLAY_LABEL,if(pause) AppIcons.Pause else Icons.Filled.PlayArrow) {
-                    engine.togglePlay()
+                    m.togglePlay(engine)
                 }
                 InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.navigate("watch") }
             }
