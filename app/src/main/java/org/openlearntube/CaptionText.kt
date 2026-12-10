@@ -337,3 +337,15 @@ object TimedLines {
         }
     }
 }
+
+/** The index of the word of [line] being said at [time], or -1 between words or without word timing. */
+internal fun spokenWord(line:Line?,time:Long):Int {
+    if(line==null || line.words.isEmpty() || time<line.start || time>=line.end) return -1
+    val w=line.words
+    var lo=0; var hi=w.size-1; var found=-1
+    while(lo<=hi) {
+        val mid=(lo+hi) ushr 1
+        if(w[mid].start<=time) { found=mid; lo=mid+1 } else hi=mid-1
+    }
+    return if(found>=0 && time<w[found].end) found else -1
+}

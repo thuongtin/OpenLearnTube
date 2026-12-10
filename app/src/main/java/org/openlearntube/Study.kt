@@ -11,6 +11,14 @@ import kotlin.math.roundToLong
 
 /** A caption cue; [words] holds one time per [tokens] match of [text], or nothing when no word timing is known. */
 data class Line(val start: Long, val end: Long, val text: String, val words: List<WordTime> = emptyList())
+
+/** The cue of these lines that [line] is, ignoring word timing, which can arrive after the cue was chosen. */
+internal fun List<Line>.sameCue(line:Line?):Line? =
+    line?.let { l -> firstOrNull { it.start==l.start && it.end==l.end && it.text==l.text } }
+
+/** True when both lists hold the same cues, whatever their word timing. */
+internal fun sameCues(a:List<Line>,b:List<Line>)=
+    a.size==b.size && a.indices.all { a[it].start==b[it].start && a[it].end==b[it].end && a[it].text==b[it].text }
 object Transcript {
     fun millis(s: String?): Long? {
         if (s == null) return null

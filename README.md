@@ -11,6 +11,7 @@
 - **Tra và lưu:** từ điển Anh-Việt đóng gói trong APK, tra ngay cả khi không có mạng; lưu từ hoặc cụm cùng câu, nguồn và mốc phát.
 - **Sổ từ và ôn:** lịch SM-2 (Quên/Khó/Nhớ), nút **Nghe nguồn** trở về đúng câu gốc; quiz điền từ không làm đổi lịch ôn.
 - **Gói bài offline:** tải chỉ âm thanh hoặc video có tiếng kèm lời EN (và VI nếu có), kiểm đủ thành phần trước khi báo sẵn sàng; học được sau khi khởi động lại ở chế độ máy bay.
+- **Phụ đề trên máy (tùy chọn):** bật ở trang **Phụ đề trên máy** và tải model Cohere Transcribe 2.0 Nano một lần (505 MB, hoặc 284 MB trên máy ít RAM). Bài không có lời EN được model nghe và viết lời EN, gắn nhãn **tạo trên máy**, chính tả kiểu Mỹ. Bài có lời EN được thêm thời gian từng từ, nên từ đang nói sáng lên trong câu và transcript khi phát. Chạy hoàn toàn trên máy, mỗi lúc một việc, có thông báo tiến độ và nút Hủy.
 - **Khôi phục dữ liệu học cục bộ:** nhập bản sao qua trình chọn tệp Android, xem [LOCAL-RESTORE](docs/LOCAL-RESTORE.md).
 
 ## Cài đặt
@@ -108,7 +109,7 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 ## Giới hạn đã biết
 
 - **Nguồn YouTube không ổn định theo thời gian:** NewPipeExtractor ghim `v0.27.1`. YouTube có thể đổi cách trả dữ liệu; khi đó tìm kiếm, phát hoặc lấy phụ đề có thể lỗi đến khi nâng Extractor. App báo lỗi nguồn và cho thử lại, không tự đổi danh tính.
-- **Phụ đề phụ thuộc video:** không phải video nào cũng có lời EN; thiếu EN thì vẫn xem được nhưng không học theo câu. App không tự dịch hay chạy nhận dạng giọng nói.
+- **Phụ đề phụ thuộc video:** không phải video nào cũng có lời EN; thiếu EN thì vẫn xem được nhưng không học theo câu, trừ khi bạn bật và tự bấm tạo phụ đề trên máy. App không tự dịch và không tự chạy nhận dạng giọng nói. Lời do model viết có thể sai; tốc độ phụ thuộc CPU, và job tạm nghỉ khi máy nóng.
 - **Chưa nghiệm thu trọn PRD:** các gate G1, G2, G4, G5 còn phép đo trên máy thật và G6 còn nghiên cứu người học; xem [ma trận nghiệm thu](docs/ACCEPTANCE.md). Độ trễ tra từ và biên âm thanh chưa được đo trên thiết bị tham chiếu.
 - **Không ghi âm, không đồng bộ đám mây, không thông báo nhắc ôn.** Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
 - **Chỉ từ điển Anh-Việt**, chạy hoàn toàn trong máy; không có VI→EN.
@@ -116,8 +117,8 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 ## Quyền riêng tư
 
 - Không tài khoản, không telemetry, không quảng cáo do app chèn, không Google Play Services hay YouTube Official API.
-- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và `WAKE_LOCK`. Không xin micro, vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
-- Kết nối mạng chỉ xảy ra khi bạn tìm, phát hoặc tải bài trực tuyến, và đi tới nhà cung cấp nội dung (YouTube) qua HTTPS; không cho phép cleartext. Tra từ, lưu, ôn và quiz không gửi từ, câu hay âm thanh lên mạng.
+- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và xử lý phụ đề, `WAKE_LOCK`, và `POST_NOTIFICATIONS` (Android 13 trở lên, chỉ hỏi khi bạn bấm tạo phụ đề trên máy, để hiện tiến độ; từ chối thì job vẫn chạy). Không xin micro, vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
+- Kết nối mạng chỉ xảy ra khi bạn tìm, phát hoặc tải bài trực tuyến, và đi tới nhà cung cấp nội dung (YouTube) qua HTTPS; không cho phép cleartext. Tra từ, lưu, ôn và quiz không gửi từ, câu hay âm thanh lên mạng. Phụ đề trên máy chỉ dùng mạng để tải model (mặc định chỉ qua mạng không tính phí) và lấy âm thanh của video như khi phát; nhận dạng chạy offline, âm thanh không rời khỏi máy và file tạm bị xóa sau mỗi job.
 - Thẻ, lịch ôn và lịch sử lưu trong bộ nhớ riêng của app. Android Auto Backup bị tắt. Gỡ app sẽ xóa toàn bộ dữ liệu này.
 - Màn **Quyền riêng tư và giấy phép** trong app đọc giấy phép từ APK, không cần mạng.
 

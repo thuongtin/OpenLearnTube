@@ -1,5 +1,7 @@
 package org.openlearntube
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -105,9 +109,9 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
 }
 
 /** The badge that names the caption track, for example "EN · thủ công". */
-@Composable internal fun TrackBadge(auto:Boolean,modifier:Modifier=Modifier) {
+@Composable internal fun TrackBadge(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false) {
     Surface(modifier,shape=MaterialTheme.shapes.extraSmall,color=MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Text(if(auto)"EN · tự sinh" else "EN · thủ công",Modifier.padding(horizontal=8.dp,vertical=2.dp),
+        Text(when { device->"EN · tạo trên máy"; auto->"EN · tự sinh"; else->"EN · thủ công" },Modifier.padding(horizontal=8.dp,vertical=2.dp),
             style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -127,11 +131,15 @@ internal const val SAVED_WORD_STATE="đã lưu"
     large:Boolean,
     modifier:Modifier=Modifier,
     saved:Boolean=false,
+    /** The word is being said now. Only colours change, so the sentence never reflows. */
+    spoken:Boolean=false,
     onClick:()->Unit,
 ) {
     val scheme=MaterialTheme.colorScheme
     val shape=MaterialTheme.shapes.small
     val style=if(large) StudyType.sentenceLarge else StudyType.sentence
+    val fill by animateColorAsState(when { chosen->scheme.primaryContainer; spoken->scheme.tertiaryContainer; else->scheme.surfaceContainerHigh },
+        tween(SPOKEN_FADE_MS),label="word fill")
     Column(
         modifier.semantics {
             if(chosen) selected=true
@@ -141,7 +149,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         }.buttonSemantics(word,true,remember { ButtonFocus() },onClick=onClick)
             .heightIn(min=if(showIpa) 56.dp else Dimens.touch).widthIn(min=Dimens.touch)
             .clip(shape)
-            .background(if(chosen) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .background(fill)
             .then(if(saved) Modifier.border(2.dp,scheme.primary,shape) else Modifier)
             .clickable(onClick=onClick)
             .padding(horizontal=6.dp,vertical=4.dp),
@@ -149,7 +157,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         verticalArrangement=Arrangement.Center,
     ) {
         Text(word,style=if(saved) style.copy(fontWeight=FontWeight.SemiBold) else style,
-            color=when { chosen->scheme.onPrimaryContainer; saved->scheme.primary; else->scheme.onSurface })
+            color=when { chosen->scheme.onPrimaryContainer; spoken->scheme.onTertiaryContainer; saved->scheme.primary; else->scheme.onSurface })
         // Keep the slot while a dictionary read is pending so the row does not jump.
         if(showIpa) Text(ipa?.let(::ipaLine) ?: " ",
             style=if(large) StudyType.ipaWordLarge else StudyType.ipaWord,color=scheme.onSurfaceVariant)
@@ -168,6 +176,8 @@ internal const val SAVED_WORD_STATE="đã lưu"
     returnTo:Selection?,
     returning:(Boolean)->Modifier,
     modifier:Modifier=Modifier,
+    /** The word of [cue] being said now, or -1. Read in the word row only, which alone recomposes. */
+    spoken:()->Int={ -1 },
 ) {
     val scheme=MaterialTheme.colorScheme
     val words=remember(cue) { cue?.let { tokens.findAll(it.text).toList() }.orEmpty() }
@@ -188,7 +198,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
                     if(cue!=null) Text("${clock(cue.start)} - ${clock(cue.end)}",style=MaterialTheme.typography.labelMedium,
                         color=scheme.onSurfaceVariant)
                 }
-                if(showBadge) TrackBadge(v.en?.auto==true,center)
+                if(showBadge) TrackBadge(v.en?.auto==true,center,device=v.en?.model!=null)
                 Spacer(Modifier.weight(1f))
                 Row(center,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(!m.hidden) TextToggle("IPA",m.showIpa,if(m.showIpa)"Ẩn IPA" else "Hiện IPA") { m.showIpa=!m.showIpa }
@@ -217,7 +227,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
                                 val chosen=s!=null && s.cue==cue && i in s.first..s.last
                                 val target=returnTo!=null && returnTo.cue==cue && returnTo.first==i
                                 WordChip(word.value,m.wordIpa[m.ipaKey(word.value)],m.showIpa,chosen,large,center.then(returning(target)),
-                                    saved=i in saved) { m.pick(cue,i) }
+                                    saved=i in saved,spoken=spoken()==i) { m.pick(cue,i) }
                                 val end=words.getOrNull(i+1)?.range?.first ?: cue.text.length
                                 val tail=cue.text.substring(word.range.last+1,end).trim()
                                 if(tail.isNotEmpty()) Punctuation(tail,large,center)
@@ -267,13 +277,20 @@ internal const val SAVED_WORD_STATE="đã lưu"
 }
 
 /** The transcript heading with the caption track badge. */
-@Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier) {
-    Row(modifier.fillMaxWidth().padding(top=4.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("Lời theo thời gian",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
-        TrackBadge(auto)
+@Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false) {
+    Column(modifier.fillMaxWidth().padding(top=4.dp,bottom=2.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Lời theo thời gian",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
+            TrackBadge(auto,device=device)
+        }
+        if(device) Text(DEVICE_TRACK_NOTE,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Under captions the model made: they can be wrong, and the model writes American spelling. */
+internal const val DEVICE_TRACK_NOTE="Lời do model trên máy nghe và viết lại, có thể sai. Chính tả theo kiểu Mỹ."
+/** How long a word takes to fade in and out of its spoken colour. */
+internal const val SPOKEN_FADE_MS=120
 
 /**
  * One caption line: its start time and its text on one row. Tapping it plays from that line, or
@@ -283,6 +300,8 @@ internal const val SAVED_WORD_STATE="đã lưu"
     line:Line,
     active:Boolean,
     action:String,
+    /** The word being said now, or -1; read only while this is the playing line. */
+    spoken:()->Int={ -1 },
     onClick:()->Unit,
 ) {
     val scheme=MaterialTheme.colorScheme
@@ -309,7 +328,16 @@ internal const val SAVED_WORD_STATE="đã lưu"
             Text(time,style=MaterialTheme.typography.labelMedium,color=if(active) scheme.primary else scheme.onSurfaceVariant)
         }
         val body=@Composable { mod:Modifier ->
-            Text(line.text,mod,style=if(active) StudyType.lyricActive else StudyType.lyric,
+            val word=if(active) spoken() else -1
+            val ranges=remember(line.text) { tokens.findAll(line.text).map { it.range }.toList() }
+            // A colour span changes no glyph metrics, so the highlighted word never moves the line.
+            val text=ranges.getOrNull(word)?.let { r ->
+                buildAnnotatedString {
+                    append(line.text)
+                    addStyle(SpanStyle(color=scheme.onTertiaryContainer,background=scheme.tertiaryContainer),r.first,r.last+1)
+                }
+            } ?: AnnotatedString(line.text)
+            Text(text,mod,style=if(active) StudyType.lyricActive else StudyType.lyric,
                 color=if(active) scheme.onPrimaryContainer else scheme.onSurface)
         }
         if(stacked) Column(Modifier.weight(1f).padding(horizontal=12.dp,vertical=6.dp)) {

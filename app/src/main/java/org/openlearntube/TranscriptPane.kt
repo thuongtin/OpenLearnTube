@@ -59,6 +59,8 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
     screenReader:Boolean,
     onChoose:(Line)->Unit,
     modifier:Modifier=Modifier,
+    /** The word of the playing line being said now, or -1. */
+    spoken:()->Int={ -1 },
     header:@Composable ()->Unit,
 ) {
     val hold=remember { FollowHold() }
@@ -90,7 +92,7 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         LazyColumn(Modifier.fillMaxSize().testTag("lesson-list"),state=state,contentPadding=PaddingValues(bottom=12.dp)) {
             item { header() }
             if(showLines) itemsIndexed(lines) { _,line ->
-                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này") {
+                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này",spoken) {
                     // Choosing a line is asking for it: the list follows from there.
                     hold.resume(); onChoose(line)
                 }

@@ -269,7 +269,15 @@ class Desk internal constructor(
             CaptionJobs.outcomes.collect { o -> applyHeard(o,announce=o!==seen);seen=null }
         }
         viewModelScope.launch { Playback.activeSource.collect { active->
-            if(video!=active) { closeLookup(false);video=active }
+            if(video==active) return@collect
+            val before=video
+            // Word timing arriving for the open lesson keeps the lookup: the cues are the same.
+            if(before!=null && active!=null && before.id==active.id && before.en!=null && active.en!=null &&
+                sameCues(before.en.lines,active.en.lines)) {
+                selection=selection?.let { s -> active.en.lines.sameCue(s.cue)?.let { s.copy(cue=it) } ?: s }
+                player?.retime(active.en.lines)
+            } else closeLookup(false)
+            video=active
         } }
         // A card's sentence plays in place, but when it cannot play, the player opens to explain why
         // and to offer a fresh link, as it does for a lesson.
@@ -559,11 +567,14 @@ class Desk internal constructor(
      */
     internal fun hearCaptions():Boolean {
         val v=video ?: return false
-        if(!captions.ready || v.id==Sample.id) return false
+        if(!captions.ready || !hearable(v)) return false
         val audio=v.audio ?: v.video ?: return false
         val own=v.en?.takeIf { it.model==null }?.lines?.map { it.copy(words=emptyList()) }
         return CaptionJobs.start(app,CaptionRequest(v.id,v.title,audio,own))
     }
+    /** A lesson whose audio the on-device model can listen to; the sample sentence is not one. */
+    internal fun hearable(v:Video)=v.id!=Sample.id && (v.audio ?: v.video)!=null
+    internal fun stopHearing()=CaptionJobs.cancel(app)
     /** Shows what a finished caption job heard on the video that is still open. */
     private suspend fun applyHeard(o:CaptionOutcome,announce:Boolean=true) {
         val current=Playback.activeSource.value?.takeIf { it.id==o.source } ?: return
