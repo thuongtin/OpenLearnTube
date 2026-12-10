@@ -128,6 +128,13 @@ class Desk internal constructor(
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
+    /**
+     * The strip's way back to the open lesson. A channel the player opened is popped, as Back does, so the
+     * player keeps its own Back destination instead of stacking a second player above the channel.
+     */
+    internal fun returnToPlayer() {
+        if(page=="channel" && channelReturn=="watch") back() else navigate("watch")
+    }
     /** A card's sentence plays in place on its page, so it must not play on behind the next one. */
     private fun stopCardSample() {
         player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
@@ -442,6 +449,27 @@ class Desk internal constructor(
     // An explicit denial belongs to this expired item, not to subsequent independent opens.
     private var deniedRefresh:MediaItem? by mutableStateOf(null,referentialEqualityPolicy())
     internal fun refreshDenied(item:MediaItem?)=item!=null && deniedRefresh===item
+
+    /**
+     * Starts or pauses [engine] from a play/pause control. Playing a failed player prepares its source
+     * again, so that only happens when the lesson's own "Thử phát lại" would: the failure can be retried,
+     * nothing is loading, and a refresh of this item was not denied. Otherwise the tap leaves it alone.
+     */
+    internal fun togglePlay(engine:Player) {
+        if(canTogglePlay(engine)) engine.togglePlay()
+    }
+
+    /**
+     * Whether [togglePlay] acts on [engine] while it shows [error] for [item]. Play and pause controls read
+     * it for their enabled state, so a control the tap would leave alone is not offered.
+     */
+    internal fun canTogglePlay(engine:Player,error:PlaybackException?=engine.playerError,item:MediaItem?=engine.currentMediaItem):Boolean {
+        val service=player
+        val source=service?.source
+        return playTapAllowed(error!=null,busy,service?.engine===engine && source!=null,refreshDenied(item)) {
+            playerProblem(app,requireNotNull(source),requireNotNull(error)).canRetry
+        }
+    }
 
     internal fun refreshFailedLink(expected:Video,error:PlaybackException) {
         val service=player ?: return

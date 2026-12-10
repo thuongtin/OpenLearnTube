@@ -504,8 +504,13 @@ class PartialTransferUiTest {
             assertEquals(sha(s.media),sha(audio.readBytes()));unchanged()
             assertEquals(1,s.requests.get())
             nav("Thư viện")
-            ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(hasText("Gói đã tải (",substring=true))
-            until{ui.onAllNodesWithText("Sẵn sàng học offline").fetchSemanticsNodes().size==2}
+            // The open lesson strip under the page leaves room for one pack at a time on a short
+            // window, so reach each pack before checking it: "Học gói" turns on once it is ready.
+            for(kind in listOf("audio","video")) {
+                val ready=hasTestTag("offline-pack-open-$kind-${Sample.id}")
+                ui.onNodeWithTag(LIBRARY_LIST).performScrollToNode(ready)
+                until{ui.onAllNodes(ready and isEnabled()).fetchSemanticsNodes().size==1}
+            }
             log("coldRetry bodyBytes=${audio.length()} free=${root.usableSpace} shaMatch=true ready=audio,video stage=0 snapshotEqual=true")
         }
     }

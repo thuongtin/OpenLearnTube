@@ -187,6 +187,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     // Continuous play stops at the end of the sentence playing or, in a gap, the next one. The closing
     // sentence kept on the card past its end is for lookup only: stopping there would pause the outro.
     val stopAt=service?.studied ?: current ?: around.second
+    val offersPause=rememberOffersPause(pl)
+    val canPlay=rememberCanTogglePlay(m,pl)
     val actions=StudyActions(
         cue=cue,
         previous=previous,
@@ -208,6 +210,9 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         // PlaybackModes disables the switch when no sentence is left to finish.
         setContinuous={ on -> if(on) { service?.continuous();pl.play() } else stopAt?.let { service?.stopAfter(it) } },
         setSpeed={ pl.setPlaybackSpeed(it) },
+        playing=offersPause,
+        togglePlay={ m.togglePlay(pl) },
+        canPlay=canPlay,
     )
     // PRD F2: a caption tap seeks, then the learner picks once or loop. With touch exploration,
     // continuous play would move the cue and word chips on before a screen reader user reaches

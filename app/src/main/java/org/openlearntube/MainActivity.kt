@@ -226,12 +226,25 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     else -> null
 }
 
+/**
+ * Pages that start over each time they are opened. A review card or quiz answer left revealed
+ * must not greet the learner already turned over, so their saved state goes when they are left;
+ * turning the screen keeps the page, and with it the state.
+ */
+internal val freshPages=setOf("review","quiz")
+
 /** Shared status rows and the current page, with a back button and title on pushed pages. */
 @Composable private fun PageArea(
     m:Desk,modifier:Modifier,width:WidthClass,topLevel:Boolean,goBack:()->Unit,
     history:List<Lesson>,cards:List<Card>?,packs:List<OfflinePack>,due:List<Due>?,reviewed:Int,day:Long,sitting:ReviewSitting,
     pages:androidx.compose.runtime.saveable.SaveableStateHolder,finishSearchInput:()->Unit,openTab:(String)->Unit,
 ) {
+    var left by remember { mutableStateOf(m.page) }
+    // Runs after the left page's content has gone and saved its state, so this drops that state.
+    LaunchedEffect(m.page) {
+        if(left!=m.page && left in freshPages) pages.removeState(left)
+        left=m.page
+    }
     Column(modifier.fillMaxSize()) {
         // The lesson's own bar also carries its title, study switch, bookmark and pack offer.
         if(m.page=="watch") WatchTopBar(m,goBack)
@@ -267,6 +280,7 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
             // After the page, so it draws on top; a newer message replaces it and restarts its timer.
             if(floating) FloatingNotice(m.message,m.messageSerial,{ serial -> if(m.messageSerial==serial) m.message="" })
         }
+        if(m.page!="watch") MiniPlayer(m)
     }
 }
 
@@ -285,5 +299,5 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     "restore" -> RestorePage(m)
     "captions" -> CaptionSettings(m.captions)
     "search" -> SearchPage(m,finishSearchInput,openTab)
-    else -> TodayPage(m,history,cards,due,reviewed,day,openTab,sitting)
+    else -> TodayPage(m,history,cards,due,reviewed,day,openTab,sitting,packs)
 }

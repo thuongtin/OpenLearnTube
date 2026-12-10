@@ -11,7 +11,20 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 
 /** Where the lesson in the player is now, read from the running playback service. */
-internal data class LiveStop(val id:String,val position:Long,val playing:Boolean)
+internal data class LiveStop(val id:String,val position:Long,val playing:Boolean,val ended:Boolean=false,val failed:Boolean=false)
+
+/**
+ * Whether Today's resume card for lesson [id] only repeats the "Đang mở" strip: the strip shows
+ * that lesson ([open]) and continuing it would pick up the live place, which the strip already
+ * returns to. A lesson heard to the end keeps its card, since continuing it starts over, and so does a
+ * lesson whose player failed (an expired link, say): the strip can only retry that item, while
+ * continuing opens the lesson again and can find a fresh link or an offline copy. So does a streamed
+ * lesson with a saved pack ([packWaiting]), downloaded while it played: continuing opens the pack at the
+ * live place, while the strip only returns to the stream. So does a lesson with a sentence [cue] (a loop,
+ * say): the strip's Play resumes that sentence, while continuing plays the lesson on from the live place.
+ */
+internal fun resumeRepeatsStrip(id:String,open:String?,live:LiveStop?,packWaiting:Boolean=false,cue:Boolean=false)=
+    open==id && live?.id==id && !live.ended && !live.failed && !packWaiting && !cue
 
 /**
  * The resume line for a lesson. The stored stop is saved at checkpoints, so for the lesson that
@@ -22,6 +35,16 @@ internal fun resumeLine(id:String,stored:Long,live:LiveStop?):String=when {
     live==null || live.id!=id -> "Dừng ở ${clock(stored)}"
     live.playing -> "Đang phát · ${clock(live.position)}"
     else -> "Dừng ở ${clock(live.position)}"
+}
+
+/**
+ * The status line of the strip under every page: whether the open lesson plays and where it is,
+ * in the words of [resumeLine], or only that a lesson is open while its place is unknown.
+ */
+internal fun stripLine(position:Long,playing:Boolean):String=when {
+    position<0 -> "Đang mở"
+    playing -> "Đang phát · ${clock(position)}"
+    else -> "Dừng ở ${clock(position)}"
 }
 
 /**
@@ -49,19 +72,25 @@ internal fun restartsCompleted(loaded:String?,id:String,ended:Boolean,sample:Boo
 /** The live stop of the lesson in the player, refreshed every second while shown. */
 @Composable internal fun rememberLiveStop():LiveStop? {
     val service by Playback.running.collectAsState()
-    var live by remember { mutableStateOf<LiveStop?>(null) }
+    // Read once while composing too, so the first frame already knows the live lesson.
+    var live by remember(service) { mutableStateOf(service.liveStop()) }
     LaunchedEffect(service) {
-        val running=service
         while(true) {
-            // A card's sentence heard in place is not the lesson's live place.
-            live=running?.takeUnless { it.sample }?.source?.let { source ->
-                runCatching {
-                    val engine=running.engine
-                    LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason))
-                }.getOrNull()
-            }
+            live=service.liveStop()
             delay(1000)
         }
     }
     return live
+}
+
+private fun Playback?.liveStop():LiveStop? {
+    val running=this ?: return null
+    // A card's sentence heard in place is not the lesson's live place.
+    if(running.sample) return null
+    val source=running.source ?: return null
+    return runCatching {
+        val engine=running.engine
+        LiveStop(source.id,engine.currentPosition,playingNow(engine.playWhenReady,engine.playbackState,engine.playbackSuppressionReason),
+            engine.playbackState==Player.STATE_ENDED,engine.playerError!=null)
+    }.getOrNull()
 }

@@ -132,14 +132,24 @@ import org.openlearntube.ui.rememberKeptScrollState
  */
 @Composable internal fun TodayPage(
     m:Desk,history:List<Lesson>,cards:List<Card>?,due:List<Due>?,reviewed:Int,day:Long,openTab:(String)->Unit,
-    sitting:ReviewSitting,
+    sitting:ReviewSitting,packs:List<OfflinePack>,
 ) {
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     Column(Modifier.fillMaxSize()) {
         PageColumn(Modifier.weight(1f)) {
             PageTitle("Hôm nay")
             val review=@Composable { ReviewCard(m,cards,due,reviewed,day,sitting) }
-            val resume=@Composable { history.firstOrNull()?.let { ResumeCard(m,it) } }
+            val live=rememberLiveStop()
+            // The "Đang mở" strip under every page already returns to the lesson it shows.
+            val service by Playback.running.collectAsState()
+            val strip=m.video?.takeUnless { service?.sample==true }
+            // A pack saved for the streamed lesson is what Continue would open, so the card stays.
+            val packWaiting=strip?.takeUnless { it.inPack() }?.let { v -> packs.any { it.source==v.id } }==true
+            // Continue opens the lesson without its sentence cue, so a paused loop keeps the card too.
+            val cue=service?.cuePlayback!=null
+            val resume=@Composable {
+                history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip?.id,live,packWaiting,cue) }?.let { ResumeCard(m,it,live) }
+            }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
             val links=@Composable {
                 Column {
@@ -153,9 +163,6 @@ import org.openlearntube.ui.rememberKeptScrollState
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { shortcuts();links() }
             } else { review();resume();shortcuts();links() }
         }
-        // A card's sentence heard in place leaves no lesson open to return to.
-        val service by Playback.running.collectAsState()
-        m.video?.takeUnless { service?.sample==true }?.let { MiniPlayer(m,it) }
     }
 }
 
@@ -196,13 +203,22 @@ import org.openlearntube.ui.rememberKeptScrollState
     }
 }
 
-@Composable private fun ResumeCard(m:Desk,lesson:Lesson) = SectionCard {
+@Composable private fun ResumeCard(m:Desk,lesson:Lesson,live:LiveStop?) = SectionCard {
     SectionTitle("Tiếp tục bài gần nhất")
-    Text(lesson.title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),maxLines=2,overflow=TextOverflow.Ellipsis)
-    // Lessons store the stop position only; the length is known once the source opens. The lesson
-    // in the player reports where it is now, and whether it is still playing.
-    Text(resumeLine(lesson.id,lesson.position,rememberLiveStop()),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    StudyButton("Tiếp tục",Icons.Filled.PlayArrow,Emphasis.Tonal,semantic="Tiếp tục: ${lesson.title}") { m.open(lesson.id) }
+    val about=@Composable { mod:Modifier ->
+        Column(mod) {
+            Text(lesson.title,style=MaterialTheme.typography.bodyLarge.copy(fontWeight=FontWeight.SemiBold),maxLines=2,overflow=TextOverflow.Ellipsis)
+            // Lessons store the stop position only; the length is known once the source opens. The lesson
+            // in the player reports where it is now, and whether it is still playing.
+            Text(resumeLine(lesson.id,lesson.position,live),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val resume=@Composable { StudyButton("Tiếp tục",Icons.Filled.PlayArrow,Emphasis.Tonal,semantic="Tiếp tục: ${lesson.title}") { m.open(lesson.id) } }
+    // The button sits beside the lesson instead of on a row of its own; large text needs the width for the title.
+    if(LocalDensity.current.fontScale<LARGE_TEXT_SCALE) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        about(Modifier.weight(1f))
+        resume()
+    } else { about(Modifier); resume() }
 }
 
 @Composable private fun Shortcuts(m:Desk,cards:List<Card>?,openTab:(String)->Unit) =
@@ -216,31 +232,58 @@ import org.openlearntube.ui.rememberKeptScrollState
         }
     }
 
-/** The open lesson, kept one tap away from Today. */
-@Composable private fun MiniPlayer(m:Desk,video:Video) {
+/**
+ * The open lesson under every page but the player, so leaving the player while it plays keeps a
+ * way to pause it and to go back. A card's sentence heard in place leaves no lesson to show.
+ */
+@Composable internal fun MiniPlayer(m:Desk) {
+    val service by Playback.running.collectAsState()
+    val video=m.video ?: return
+    if(service?.sample==true) return
+    // Typing on Search needs the room above the keyboard more than the strip does.
+    val density=LocalDensity.current
+    if(WindowInsets.ime.getBottom(density)>WindowInsets.navigationBars.getBottom(density)) return
     val scheme=MaterialTheme.colorScheme
-    var position by remember(video.id) { mutableLongStateOf(-1L) }
-    LaunchedEffect(video.id) {
+    // The player loads a lesson after Desk opens it, so follow the loaded source rather than read it once.
+    val loaded by Playback.activeSource.collectAsState()
+    val engine=service?.takeIf { loaded?.id==video.id }?.engine
+    val pause=rememberOffersPause(engine)
+    val canPlay=rememberCanTogglePlay(m,engine)
+    var position by remember(video.id,engine) { mutableLongStateOf(engine?.let { runCatching { it.currentPosition }.getOrNull() } ?: -1L) }
+    LaunchedEffect(video.id,engine) {
         while(true) {
-            position=Playback.running.value?.takeIf { it.source?.id==video.id }
-                ?.let { runCatching { it.engine.currentPosition }.getOrNull() } ?: -1L
+            position=engine?.let { runCatching { it.currentPosition }.getOrNull() } ?: -1L
             delay(1000)
         }
     }
     Surface(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),shape=MaterialTheme.shapes.large,
         color=scheme.inverseSurface,contentColor=scheme.inverseOnSurface) {
         Row(Modifier.padding(start=16.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Đang mở",style=MaterialTheme.typography.labelSmall)
-                Text(if(position>=0) "${video.title} · ${clock(position)}" else video.title,
+                // The state and place go on the short label line, so a long title cannot push them out of view.
+                Text(stripLine(position,engine!=null && pause),style=MaterialTheme.typography.labelSmall)
+                Text(video.title,
                     style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             CompositionLocalProvider(LocalContentColor provides scheme.inversePrimary) {
-                InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.navigate("watch") }
+                if(engine!=null) StripIcon(if(pause) PAUSE_LABEL else PLAY_LABEL,if(pause) AppIcons.Pause else Icons.Filled.PlayArrow,pause || canPlay) {
+                    m.togglePlay(engine)
+                }
+                InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.returnToPlayer() }
             }
         }
     }
+}
+
+/** A 48dp icon button in the surrounding content colour, for the dark strip. */
+@Composable private fun StripIcon(label:String,icon:ImageVector,enabled:Boolean,onClick:()->Unit) {
+    val color=LocalContentColor.current
+    Box(
+        Modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
+            .size(Dimens.touch).clip(CircleShape).clickable(enabled=enabled,onClick=onClick),
+        contentAlignment=Alignment.Center,
+    ) { TextIcon(icon,24.dp,tint=if(enabled) color else color.copy(alpha=.38f)) }
 }
 
 /** A text button drawn in the surrounding content colour, for banners and the dark strip. */

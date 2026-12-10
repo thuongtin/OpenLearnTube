@@ -36,6 +36,42 @@ class StudyPolishTest {
         }
     } }
 
+    /** The strip says what Today's resume line would say for the open lesson, and only "open" before it knows the place. */
+    @Test fun stripSaysWhetherTheOpenLessonPlays() { runBlocking {
+        checkAll(Arb.long(0L..10_000_000L),Arb.boolean()) { now,playing ->
+            assertEquals(resumeLine("a",0,LiveStop("a",now,playing)),stripLine(now,playing))
+        }
+        checkAll(Arb.long(Long.MIN_VALUE..-1L),Arb.boolean()) { unknown,playing ->
+            assertEquals("Đang mở",stripLine(unknown,playing))
+        }
+    } }
+
+    /**
+     * U9: Today drops the resume card only when the strip shows the same lesson, continuing it would not
+     * start over, its player has not failed (continuing is what finds a fresh link), and no pack saved
+     * meanwhile waits for it (continuing is what opens the pack).
+     */
+    @Test fun resumeCardRepeatsTheStripOnlyForTheLiveUnfinishedLesson() { runBlocking {
+        val ids=listOf("a","b")
+        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
+            lesson,open,loaded,ended,failed,playing,pack,cue,now ->
+            val live=LiveStop(loaded,now,playing,ended,failed)
+            assertEquals(open==lesson && loaded==lesson && !ended && !failed && !pack && !cue,resumeRepeatsStrip(lesson,open,live,pack,cue))
+            assertFalse(resumeRepeatsStrip(lesson,open,null,pack,cue))
+        }
+    } }
+
+    /** A play tap acts without a failure, and after one only when the lesson's own retry would. */
+    @Test fun aPlayTapAfterAFailureFollowsTheRetryPolicy() { runBlocking {
+        checkAll(Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean()) { failed,busy,owns,denied,retry ->
+            var asked=false
+            val allowed=playTapAllowed(failed,busy,owns,denied) { asked=true;retry }
+            assertEquals(!failed || (!busy && owns && !denied && retry),allowed)
+            // The retry policy reads the failed source, so it is only asked once the player still holds one.
+            if(!failed || busy || !owns || denied) assertFalse(asked)
+        }
+    } }
+
     @Test fun playingMeansPlayRequestedAndNotEndedOrSuppressed() { runBlocking {
         val states=listOf(Player.STATE_IDLE,Player.STATE_BUFFERING,Player.STATE_READY,Player.STATE_ENDED)
         val reasons=listOf(Player.PLAYBACK_SUPPRESSION_REASON_NONE,Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,

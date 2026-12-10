@@ -1,11 +1,14 @@
 package org.openlearntube
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,6 +23,9 @@ class CaptionSelectionUiTest {
     @After fun clean() {
         owned?.let { id -> runBlocking { dao.delete(id) } }
     }
+
+    private fun awaitOrFail(step: String, state: () -> String, done: () -> Boolean) =
+        try { ui.waitUntil(5_000, done) } catch (e: ComposeTimeoutException) { fail("$step: ${state()}") }
 
     private fun click(label: String) =
         ui.onNode(hasText(label) and hasClickAction()).scrollIntoView().performClick()
@@ -66,8 +72,13 @@ class CaptionSelectionUiTest {
                 ui.onAllNodesWithText("A […] is a […].").fetchSemanticsNodes().size == 1
         }
         ui.onNode(answer).performScrollTo().performTextReplacement("café")
+        // Grade only once the field holds the answer, and say what the field and the result held if it fails.
+        fun state() = "field=${ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().map {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text }} " +
+            "wrong=${ui.onAllNodesWithText("Chưa đúng. Hãy thử lại.").fetchSemanticsNodes().size}"
+        awaitOrFail("answer typed", ::state) { ui.onAllNodes(answer and hasText("café")).fetchSemanticsNodes().size == 1 }
         click("Kiểm tra")
-        ui.onNodeWithText("Đúng!").assertExists()
+        awaitOrFail("answer graded", ::state) { ui.onAllNodesWithText("Đúng!").fetchSemanticsNodes().size == 1 }
         assertEquals(before, runBlocking { dao.schedule(card.id) })
     }
 }

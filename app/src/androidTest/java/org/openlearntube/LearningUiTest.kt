@@ -6,6 +6,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -57,7 +59,8 @@ class LearningUiTest {
         fun value(read:()->Any)=runCatching{read().toString()}.getOrDefault("unavailable")
         val state="step=$step elapsedMs=${SystemClock.elapsedRealtime()-started} route=${value{route()}} " +
             "dbCards=${value{runBlocking{db.cards().first().size}}} homeQuiz=${value{count(homeQuiz)}} " +
-            "quizHeading=${value{count(quiz)}} emptyHint=${value{count(empty)}} editable=${value{count(input)}}"
+            "quizHeading=${value{count(quiz)}} emptyHint=${value{count(empty)}} editable=${value{count(input)}} " +
+            "field=${value{answerField()}}"
         val visible=value{expectedCard?.let{count(hasText(it.cloze()))} ?: -1}
         throw AssertionError("Quiz observation: $state fixtureCloze=$visible milestones=${milestones.joinToString()}",cause)
     }
@@ -72,6 +75,20 @@ class LearningUiTest {
         }
         ui.onNode(input).performScrollTo().assertIsDisplayed().assertIsEnabled()
         mark("fixture-editable")
+    }
+    /** The quiz field's text: only the fixture answers this test types, never a learner's data. */
+    private fun answerField()=ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().map {
+        it.config.getOrNull(SemanticsProperties.EditableText)?.text
+    }
+    /**
+     * Sets the answer through the field's own SetText action and grades it only once the field holds it.
+     * Typing at the cursor needs the field's input session, which the API 35 emulator has been seen to
+     * drop between focus and the typed text, leaving an empty answer that grades as nothing at all.
+     */
+    private fun answer(text:String){
+        ui.onNode(input).performScrollTo().performTextReplacement(text)
+        ui.waitUntil(5000){count(input and hasText(text))==1}
+        ui.onNodeWithText("Kiểm tra").performScrollTo().performClick()
     }
     private fun eventCount(id:Long)=room.openHelper.readableDatabase
         .query("SELECT COUNT(*) FROM ReviewEvent WHERE card=?",arrayOf<Any>(id)).use{it.moveToFirst();it.getInt(0)}
@@ -106,12 +123,10 @@ class LearningUiTest {
         val before=checkNotNull(runBlocking{db.schedule(saved.id)})
         mark("grade-committed");ui.openTab("Hôm nay")
         openQuiz();ready(saved)
-        ui.onNode(input).performTextInput("wrong")
-        ui.onNodeWithText("Kiểm tra").performScrollTo().performClick()
-        ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
-        mark("wrong-confirmed");ui.onNode(input).performTextReplacement("pick up")
-        ui.onNodeWithText("Kiểm tra").performScrollTo().performClick()
-        ui.onNodeWithText("Đúng!").assertExists()
+        mark("answering-wrong");answer("wrong")
+        await(hasText("Chưa đúng. Hãy thử lại."))
+        mark("wrong-confirmed");answer("pick up")
+        await(hasText("Đúng!"))
         assertEquals(before,runBlocking{db.schedule(saved.id)});assertEquals(1,eventCount(saved.id))
         mark("correct-schedule-preserved")
     }
