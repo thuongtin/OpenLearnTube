@@ -242,7 +242,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Library(m:Desk,packs:List<OfflinePack>,history:List<Lesson>) {
-    val marks by remember(m) {m.dao.bookmarks()}.collectAsState(emptyList())
+    val marks by remember(m) {m.dao.bookmarks()}.collectOnMain(emptyList())
     var confirm by remember {mutableStateOf<Confirm?>(null)}
     val list=rememberLazyListState()
     val validationScope=rememberCoroutineScope()

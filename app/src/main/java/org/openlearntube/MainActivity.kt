@@ -103,14 +103,14 @@ private fun contentMax(page:String)=when(page) {
         focus.clearFocus(force = true)
         keyboard?.hide()
     }
-    val history by remember(m){m.dao.history()}.collectAsState(emptyList())
+    val history by remember(m){m.dao.history()}.collectOnMain(emptyList())
     // Null until the database answers, so Today can tell an empty notebook from a loading one.
-    val cardsOrNull by remember(m){m.dao.cards()}.collectAsState(null)
-    val packs by remember(m){m.dao.packs()}.collectAsState(emptyList())
+    val cardsOrNull by remember(m){m.dao.cards()}.collectOnMain(null)
+    val packs by remember(m){m.dao.packs()}.collectOnMain(emptyList())
     var day by remember { mutableLongStateOf(today()) }
     LaunchedEffect(Unit) { while(true) {day=today();delay(1000)} }
-    val dueOrNull by remember(day){m.dao.due(day)}.collectAsState(null)
-    val reviewed by remember(day){m.dao.reviewed(day)}.collectAsState(0)
+    val dueOrNull by remember(day){m.dao.due(day)}.collectOnMain(null)
+    val reviewed by remember(day){m.dao.reviewed(day)}.collectOnMain(0)
     // Above the pages, so leaving review keeps its forgotten cards and Today can offer them.
     val sitting=rememberSaveable(saver=ReviewSitting.saver) { ReviewSitting(ReviewSession(day)) }
     // A sitting ends once nothing is left, on any page: a forgotten card deleted from Sổ từ must not carry its turns
