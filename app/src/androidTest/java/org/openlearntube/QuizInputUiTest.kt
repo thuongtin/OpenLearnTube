@@ -56,7 +56,7 @@ class QuizInputUiTest {
         save("train", "Take the train.")
         val ticket = save("ticket", "Keep your ticket safe.")
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
         ui.onNode(input).performClick()
         val info = editorInfo()
@@ -91,7 +91,7 @@ class QuizInputUiTest {
             g to ui.onNode(hasText(g) and hasClickAction()).fetchSemanticsNode().boundsInRoot.top
         }.sortedBy { it.second }.map { it.first }
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
         ui.waitUntil(15000) { showing("Chọn nghĩa") == 1 }
         click("Chọn nghĩa")

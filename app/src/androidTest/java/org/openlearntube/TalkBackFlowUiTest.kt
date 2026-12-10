@@ -182,7 +182,7 @@ class TalkBackFlowUiTest {
         owned+=runBlocking { dao.save(Card(source=Sample.id,title="Local quiz sample",start=3000,end=6000,
             sentence=text,lo=10,hi=16,gloss="Vé",createdDay=today())) }
         val card=runBlocking { checkNotNull(dao.card(owned.single())) }
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         await(hasText(card.cloze()))
         val input=hasText("Điền từ hoặc cụm") and hasSetTextAction()
         val wrong="Chưa đúng. Hãy thử lại."

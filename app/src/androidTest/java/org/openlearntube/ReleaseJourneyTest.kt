@@ -148,7 +148,7 @@ class ReleaseJourneyTest {
             nav("Hôm nay"); waitFor { present("Ôn thẻ đến hạn") }; click("Ôn thẻ đến hạn"); click("Lật thẻ"); click("Nhớ")
             waitFor {runBlocking {db.reviewed(today()).first()==1}}
         }
-        nav("Hôm nay"); click("Quiz từ câu đã lưu")
+        nav("Hôm nay"); click("Quiz từ sổ từ")
         val id=runBlocking {db.cards().first().single().id}
         val before=runBlocking {db.schedule(id)}
         ui.onNodeWithText("Điền từ hoặc cụm").performTextInput("wrong")
@@ -193,7 +193,7 @@ class ReleaseJourneyTest {
         waitFor { runBlocking {db.forId(Sample.id).map{it.kind}==listOf("video")} }
         assertEquals(card,runBlocking {db.card(card.id)})
         assertEquals(schedule,runBlocking {db.schedule(card.id)})
-        nav("Hôm nay");click("Quiz từ câu đã lưu");click("Hiện đáp án")
+        nav("Hôm nay");click("Quiz từ sổ từ");click("Hiện đáp án")
         ui.onNodeWithText(card.sentence).assertExists()
     }
 

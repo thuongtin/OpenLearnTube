@@ -58,7 +58,7 @@ class RepeatedClozeUiTest {
     @Test fun quizConcealsBothOccurrencesAndDoesNotGradeTheCard() {
         val card = seed()
         val before = runBlocking { dao.schedule(card.id) }
-        press("Quiz từ câu đã lưu")
+        press("Quiz từ sổ từ")
         assertConcealed()
         val answer = ui.onNode(hasText("Điền từ hoặc cụm") and hasSetTextAction())
         answer.performTextReplacement("ticket")

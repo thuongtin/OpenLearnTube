@@ -101,7 +101,7 @@ class StudyPromptViewportTest {
     @Test fun advancingQuizStartsNextPromptAtTopAndLeavesScheduleUnchanged() {
         val (next, old) = seed() // newest card appears first in the quiz
         val schedules = runBlocking { listOf(dao.schedule(old.id), dao.schedule(next.id)) }
-        press("Quiz từ câu đã lưu")
+        press("Quiz từ sổ từ")
         waitForCard(old)
         press("Hiện đáp án")
         button("Câu tiếp").performScrollTo().assertIsDisplayed()

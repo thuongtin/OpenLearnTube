@@ -52,7 +52,7 @@ class QuizExerciseUiTest {
         assertTrue(runBlocking { dao.grade(ticket.id, 0, 5) })
         val schedule = runBlocking { checkNotNull(dao.schedule(ticket.id)) }
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
         waitFor("Chọn nghĩa")
         click("Chọn nghĩa")
@@ -77,7 +77,7 @@ class QuizExerciseUiTest {
         assertTrue(runBlocking { dao.grade(ticket.id, 0, 5) })
         val schedule = runBlocking { checkNotNull(dao.schedule(ticket.id)) }
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
         ui.onNode(input).assertExists()
         val prompt = "Chọn nghĩa của ticket"
@@ -120,7 +120,7 @@ class QuizExerciseUiTest {
         val ticket = save("ticket", bundled("ticket"), "Keep your ticket safe.")
         val schedules = listOf(water, train, ticket).associate { it.id to runBlocking { dao.schedule(it.id) } }
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(ticket.cloze()) == 1 }
         waitFor("Chọn nghĩa")
         click("Chọn nghĩa")
@@ -164,7 +164,7 @@ class QuizExerciseUiTest {
         val pickUp = save("pick up", "đón (ai đó)", "I'll pick up my sister at the station at six.")
         val schedules = listOf(apple, train, ticket, pickUp).associate { it.id to runBlocking { dao.schedule(it.id) } }
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(pickUp.cloze()) == 1 }
         waitFor("Chọn nghĩa")
         click("Chọn nghĩa")
@@ -188,7 +188,7 @@ class QuizExerciseUiTest {
         save("automobile", "ô tô", "The automobile is old.")
         val car = save("car", "xe hơi", "Park the car here.")
 
-        click("Quiz từ câu đã lưu")
+        click("Quiz từ sổ từ")
         ui.waitUntil(15000) { showing(car.cloze()) == 1 }
         ui.onNode(input).assertExists()
         val dictionary = Dictionary(ui.activity.applicationContext)
