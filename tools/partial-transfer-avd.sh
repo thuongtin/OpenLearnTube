@@ -97,7 +97,7 @@ if [[ "$mode" == split-streams ]]; then
   ffmpeg -nostdin -v error -i "$tmp/src/app/src/main/assets/sample/video.mp4" \
     -map 0:v:0 -an -c:v copy -movflags +faststart "$debug/assets/sample/split-video.mp4"
 fi
-(cd "$tmp/src"; ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest)
+(cd "$tmp/src"; ./gradlew -Polt.crispasr=off :app:assembleDebug :app:assembleDebugAndroidTest)
 guard
 a install --user 0 "$tmp/src/app/build/outputs/apk/debug/app-debug.apk"; installed=1
 a install --user 0 "$tmp/src/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
