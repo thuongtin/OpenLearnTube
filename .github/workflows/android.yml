@@ -11,6 +11,16 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - run: python3 tools/test-study-restore.py
+      # The on-device caption runner is built from pinned CrispASR sources; reuse the output when the recipe is unchanged.
+      - name: Provide the NDK and build tools for the caption runner
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358' >/dev/null
+          command -v ninja >/dev/null || { sudo apt-get update; sudo apt-get install --yes --no-install-recommends ninja-build; }
+          cmake --version | sed -n '1p'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/olt-crispasr/dist
+          key: crispasr-${{ runner.os }}-${{ hashFiles('tools/build-crispasr.sh') }}
       - run: ./gradlew assembleDebug assembleDebugAndroidTest testDebugUnitTest
       - run: ./gradlew :app:lintDebug
       - run: cd app/build/outputs/apk/debug && sha256sum app-debug.apk > SHA256SUMS

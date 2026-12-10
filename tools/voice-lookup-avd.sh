@@ -37,7 +37,7 @@ trap cleanup EXIT
 git archive HEAD | tar -xf - -C "$tmp"
 cp -R "$tmp/tools/voice-fixture" "$tmp/voice-fixture"
 printf '\ninclude(":voice-fixture")\n' >>"$tmp/settings.gradle.kts"
-(cd "$tmp"; ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :voice-fixture:assembleDebug)
+(cd "$tmp"; ./gradlew -Polt.crispasr=off :app:assembleDebug :app:assembleDebugAndroidTest :voice-fixture:assembleDebug)
 guard
 a install --user 0 "$tmp/app/build/outputs/apk/debug/app-debug.apk"
 a install --user 0 "$tmp/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"

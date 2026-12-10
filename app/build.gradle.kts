@@ -4,8 +4,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+// On-device captions run the CrispASR command line runner in its own process. It is built from a
+// pinned source tree by tools/build-crispasr.sh; pass -Polt.crispasr=off to build without it (the
+// app then hides on-device captions). Every build carries the arm64 runner; debug builds add
+// x86_64 so the emulators in CI run the real runner. A release on an x86_64 device still installs
+// (lib/x86_64 holds androidx's own library) and simply does not offer on-device captions.
+val crispasrEnabled = providers.gradleProperty("olt.crispasr").orNull != "off"
+val crispasrRunners = mapOf("main" to "arm64-v8a", "debug" to "x86_64")
+fun crispasrJniLibs(abi: String) = layout.buildDirectory.dir("crispasr/$abi")
+
 android {
     namespace = "org.openlearntube"; compileSdk = 36
+    ndkVersion = "28.2.13676358"
     defaultConfig {
         applicationId = "org.openlearntube.android"; minSdk = 24; targetSdk = 35
         versionCode = 1; versionName = "0.1.0-alpha"
@@ -18,11 +28,35 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging { resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST") }
+    packaging {
+        resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST")
+        // The runner is executed from nativeLibraryDir, so the installer must extract it.
+        jniLibs.useLegacyPackaging = true
+    }
+    if (crispasrEnabled) crispasrRunners.forEach { (set, abi) -> sourceSets.getByName(set).jniLibs.srcDir(crispasrJniLibs(abi)) }
     // The app pins its own language (AppLanguage.kt), so a bundle must keep every language with it.
     bundle { language { enableSplit = false } }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+val crispasrTasks = crispasrRunners.mapValues { (_, abi) ->
+    tasks.register<Exec>("buildCrispasr-$abi") {
+        description = "Builds the pinned CrispASR runner for $abi."
+        val script = rootProject.file("tools/build-crispasr.sh")
+        val ndk = androidComponents.sdkComponents.ndkDirectory
+        val out = crispasrJniLibs(abi)
+        inputs.file(script)
+        outputs.dir(out)
+        executable = script.path
+        argumentProviders.add(CommandLineArgumentProvider {
+            listOf("--ndk", ndk.get().asFile.path, "--out", out.get().asFile.path, "--abi", abi)
+        })
+    }
+}
+if (crispasrEnabled) {
+    tasks.named("preBuild") { dependsOn(crispasrTasks.getValue("main")) }
+    tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(crispasrTasks.getValue("debug")) }
+}
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("androidx.activity:activity-compose:1.9.3")

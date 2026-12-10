@@ -71,6 +71,7 @@ class NoticesUiTest {
             "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
             "Phông Be Vietnam Pro" to "BEVIETNAMPRO-OFL.txt",
             "Phông Literata" to "LITERATA-OFL.txt",
+            "CrispASR và ggml" to "CRISPASR-NOTICES.txt",
         )
         val filter=IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") }
         val monitor=Instrumentation.ActivityMonitor(filter,Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true)

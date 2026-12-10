@@ -689,6 +689,7 @@ private val dependencyNotices=listOf(
     "Android desugaring: ngoại lệ Classpath" to "DESUGAR-ADDITIONAL.txt",
     "Phông Be Vietnam Pro" to "BEVIETNAMPRO-OFL.txt",
     "Phông Literata" to "LITERATA-OFL.txt",
+    "CrispASR và ggml" to "CRISPASR-NOTICES.txt",
 )
 
 
@@ -722,7 +723,7 @@ private val dependencyNotices=listOf(
         SectionCard {
             SectionTitle("Giấy phép")
             BodyText("OpenLearnTube: GPL-3.0. NewPipeExtractor: GPL-3.0-or-later. Bài mẫu tự tạo với Flite 2.2.")
-            BodyText("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath. Phông Be Vietnam Pro và Literata: SIL OFL 1.1.")
+            BodyText("AndroidX, Media3, OkHttp và nanojson: Apache-2.0. Rhino: MPL-2.0. Protobuf: BSD-3-Clause. Android desugaring: GPL-2.0 với ngoại lệ Classpath. Phông Be Vietnam Pro và Literata: SIL OFL 1.1. Bộ chạy phụ đề trên máy CrispASR và ggml: MIT.")
             StudyButton(if(showDependencies) "Ẩn giấy phép thư viện" else "Đọc giấy phép thư viện offline",
                 if(showDependencies) AppIcons.VisibilityOff else AppIcons.Visibility,Emphasis.Tonal) {
                 showDependencies=!showDependencies
