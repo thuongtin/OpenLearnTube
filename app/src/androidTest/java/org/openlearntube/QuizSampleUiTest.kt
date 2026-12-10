@@ -3,6 +3,7 @@ package org.openlearntube
 import android.util.Log
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import kotlinx.coroutines.runBlocking
@@ -16,12 +17,8 @@ class QuizSampleUiTest {
     private fun click(label: String) =
         ui.onNode(hasText(label) and hasClickAction()).scrollIntoView().performClick()
 
-    @Test fun hearsOnlyTheSavedCueAndReturnsToTheSameQuestion() = hearSavedCue(toggleLearning = false)
-
-    @Test fun togglingStudyModeDoesNotTurnTheQuizSampleIntoContinuousPlay() =
-        hearSavedCue(toggleLearning = true)
-
-    private fun hearSavedCue(toggleLearning: Boolean) {
+    /** The saved sentence plays in place: the question, the wrong answer and its feedback stay. */
+    @Test fun hearsOnlyTheSavedCueOnTheSameQuestion() {
         val room = StudyDb.get(ui.activity)
         val dao = room.dao()
         val cueStart = 3000L
@@ -51,16 +48,7 @@ class QuizSampleUiTest {
                         engine.currentTracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
                 } == true
             } }
-            if (toggleLearning) {
-                click("Bật chế độ Học")
-                click("Tắt chế độ Học")
-                val positionAtToggle = ui.runOnIdle {
-                    requireNotNull(Playback.running.value).engine.currentPosition
-                }
-                assertTrue("The UI toggle must happen before the saved cue ends",
-                    positionAtToggle in cueStart until cueEnd)
-                Log.i("OLT-QuizSample", "studyModeOnThenOff=true beforeCueEndMs=$positionAtToggle")
-            }
+            ui.runOnIdle { assertEquals("quiz", ViewModelProvider(ui.activity)[Desk::class.java].page) }
             ui.waitUntil(15_000) { ui.runOnIdle {
                 Playback.running.value?.engine?.let { !it.isPlaying && it.currentPosition >= cueEnd } == true
             } }
@@ -73,7 +61,6 @@ class QuizSampleUiTest {
                 position in cueEnd..(cueEnd + 500))
             assertEquals(Player.STATE_READY, state)
             assertFalse(wantsPlay)
-            ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
             ui.onNode(hasText("train") and input).assertExists()
             ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
             ui.onNode(input).performTextReplacement("ticket")

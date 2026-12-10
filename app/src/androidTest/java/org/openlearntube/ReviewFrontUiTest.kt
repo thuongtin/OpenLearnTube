@@ -67,9 +67,8 @@ class ReviewFrontUiTest {
         assertTrue("The sample must stop at its sentence end, not run on (stopped at $stopped ms)",
             stopped in cueEnd..(cueEnd + 500))
 
-        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        // The sentence played on the card itself, which hearing it neither flips nor grades.
         waitFor(saved.cloze())
-        // Hearing the sentence neither flips nor grades the card.
         ui.onNodeWithText("Đáp án").assertDoesNotExist()
         assertEquals(schedule, runBlocking { dao.schedule(saved.id) })
         press("Lật thẻ")
