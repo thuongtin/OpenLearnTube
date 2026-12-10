@@ -25,7 +25,7 @@ ANDROID_PLATFORM=android-24
 # The CPU variant every device of an ABI can run; the build fails if it is missing.
 baseline() { case "$1" in arm64-v8a) echo android_armv8.0_1 ;; x86_64) echo x64 ;; *) echo unknown ;; esac; }
 # Bump when the flags below change so cached outputs are rebuilt.
-RECIPE=1
+RECIPE=2
 # Commit time of CRISPASR_COMMIT: the CLI embeds a build date, and CMake's
 # string(TIMESTAMP) honours SOURCE_DATE_EPOCH, so rebuilds stay byte-identical.
 export SOURCE_DATE_EPOCH=1796854581
@@ -83,11 +83,16 @@ build_abi() {
     # otherwise hand macOS or glibc libraries to the Android link.
     local generator=Ninja
     command -v ninja >/dev/null || generator="Unix Makefiles"
+    # No CrispASR source uses C++ modules. CMake 4.5 otherwise scans the C++20
+    # targets and, on Ubuntu, builds an `import std` module from the host's
+    # libstdc++ (cmake-cxxmodules(7), Ubuntu issue 2141579), which the NDK
+    # sysroot cannot compile.
     PKG_CONFIG_LIBDIR=/nonexistent PKG_CONFIG_PATH="" cmake -S "$SRC" -B "$dir" -G "$generator" \
         -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI="$abi" -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
         -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
         -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
         -DBUILD_SHARED_LIBS=ON \
         -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF \
         -DGGML_OPENMP=OFF -DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=ON \
