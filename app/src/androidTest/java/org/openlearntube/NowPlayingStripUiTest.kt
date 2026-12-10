@@ -3,6 +3,7 @@ package org.openlearntube
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.common.MediaItem
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -79,5 +80,38 @@ class NowPlayingStripUiTest {
         strip("Về trình phát").performClick()
         ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "watch" } }
         ui.onAllNodes(hasText("Về trình phát") and hasClickAction()).assertCountEquals(0)
+    }
+
+    /**
+     * A lesson whose player failed (an expired link, say) keeps Today's resume card: the strip can only
+     * retry the failed item, while Continue opens the lesson again and loads a healthy source.
+     */
+    @Test fun aFailedLessonKeepsTheResumeCardThatOpensItAgain() {
+        press("Học thử bài mẫu cục bộ")
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
+        } }
+        // Stand in for an expired stream: the loaded lesson's item now points at a source that cannot be read.
+        ui.runOnIdle {
+            engine().run {
+                pause()
+                setMediaItem(MediaItem.Builder().setMediaId(Sample.id)
+                    .setUri("file:///data/local/tmp/openlearntube-missing-source.mp4").build())
+                prepare()
+            }
+        }
+        ui.waitUntil(15_000) { ui.runOnIdle { engine().playerError != null } }
+        back()
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
+
+        strip("Về trình phát").assertIsDisplayed()
+        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(resume).performScrollTo().performClick()
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            engine().let { it.playerError == null && it.currentMediaItem?.mediaId == Sample.id &&
+                it.currentMediaItem?.localConfiguration?.uri?.toString()?.contains("openlearntube-missing-source") == false }
+        } }
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "watch" } }
     }
 }
