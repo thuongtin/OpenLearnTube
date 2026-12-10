@@ -264,7 +264,7 @@ import org.openlearntube.ui.rememberKeptScrollState
                 if(engine!=null) StripIcon(if(pause) PAUSE_LABEL else PLAY_LABEL,if(pause) AppIcons.Pause else Icons.Filled.PlayArrow) {
                     m.togglePlay(engine)
                 }
-                InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.navigate("watch") }
+                InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.returnToPlayer() }
             }
         }
     }

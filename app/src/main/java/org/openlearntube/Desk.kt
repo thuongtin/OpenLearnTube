@@ -124,6 +124,13 @@ class Desk internal constructor(
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
+    /**
+     * The strip's way back to the open lesson. A channel the player opened is popped, as Back does, so the
+     * player keeps its own Back destination instead of stacking a second player above the channel.
+     */
+    internal fun returnToPlayer() {
+        if(page=="channel" && channelReturn=="watch") back() else navigate("watch")
+    }
     /** A card's sentence plays in place on its page, so it must not play on behind the next one. */
     private fun stopCardSample() {
         player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }

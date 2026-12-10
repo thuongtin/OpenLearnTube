@@ -262,6 +262,33 @@ class ChannelsUiTest {
         }
     }
 
+    /**
+     * The strip under a channel page returns to the player that opened the channel the way Back does, so
+     * Back from the player still goes straight to where the lesson was opened; from any other channel it
+     * opens the player above the channel.
+     */
+    @Test fun stripReturnsToThePlayerThatOpenedTheChannelWithoutStackingIt() {
+        show()
+        ui.runOnIdle {
+            desk.navigate("search")
+            desk.watch()
+            desk.openChannel(a)
+            desk.returnToPlayer()
+            assertEquals("watch",desk.page)
+            desk.back()
+            assertEquals("search",desk.page)
+
+            desk.navigate("channels")
+            desk.openChannel(a)
+            desk.returnToPlayer()
+            assertEquals("watch",desk.page)
+            desk.back()
+            assertEquals("channel",desk.page)
+            desk.back()
+            assertEquals("channels",desk.page)
+        }
+    }
+
     @Test fun channelReopenedFromItsOwnUploadKeepsTheFeedAsBack() {
         show()
         ui.runOnIdle {
