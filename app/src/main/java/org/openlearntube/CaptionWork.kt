@@ -365,7 +365,11 @@ class CaptionService:Service() {
             Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             else -> 0
         }
-        ServiceCompat.startForeground(this,NOTIFICATION,notification(title,null),type)
+        val shown=notification(title,null)
+        // Not ServiceCompat.startForeground: through androidx.core 1.19 it keeps only the types
+        // API 34 knew, so mediaProcessing became "none" and Android 15 killed the app on start.
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q) startForeground(NOTIFICATION,shown,type)
+        else startForeground(NOTIFICATION,shown)
     }
 
     private fun notify(p:CaptionProgress) {
