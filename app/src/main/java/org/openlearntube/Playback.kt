@@ -215,6 +215,11 @@ class Playback:MediaSessionService() {
     }
     fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
     fun continuous() { cuePlayback=null;studied=null }
+    /** Points the sentence being studied at [lines], the same cues with new word timing. */
+    fun retime(lines:List<Line>) {
+        cuePlayback?.let { c -> lines.sameCue(c.line)?.let { cuePlayback=c.copy(line=it) } }
+        studied?.let { s -> lines.sameCue(s)?.let { studied=it } }
+    }
     // Turning the loop off lets the current sentence finish once instead of jumping away.
     internal fun stopLoop() {
         val active=cuePlayback ?:return

@@ -142,4 +142,26 @@ class CaptionTextTest {
             assertEquals(said.joinToString(" "),lines.joinToString(" ") { it.text })
         }
     } }
+
+    @Test fun theSpokenWordFollowsTheClockWithinItsCue() {
+        val line=Line(1_000,3_000,"so we waited",listOf(WordTime(1_000,1_400),WordTime(1_400,2_000),WordTime(2_200,2_900)))
+        assertEquals(-1,spokenWord(line,999))
+        assertEquals(0,spokenWord(line,1_000))
+        assertEquals(1,spokenWord(line,1_400))
+        assertEquals(-1,spokenWord(line,2_100))
+        assertEquals(2,spokenWord(line,2_899))
+        assertEquals(-1,spokenWord(line,2_950))
+        assertEquals(-1,spokenWord(line,3_000))
+        assertEquals(-1,spokenWord(line.copy(words=emptyList()),1_500))
+        assertEquals(-1,spokenWord(null,1_500))
+    }
+
+    @Test fun cuesMatchWhateverTheirWordTiming() {
+        val plain=listOf(Line(0,1_000,"a b"),Line(1_000,2_000,"c"))
+        val timed=listOf(plain[0].copy(words=listOf(WordTime(0,500),WordTime(500,1_000))),plain[1])
+        assertTrue(sameCues(plain,timed))
+        assertEquals(timed[0],timed.sameCue(plain[0]))
+        assertEquals(null,timed.sameCue(Line(0,1_000,"a c")))
+        assertTrue(!sameCues(plain,timed.take(1)))
+    }
 }

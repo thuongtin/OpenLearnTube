@@ -72,6 +72,9 @@ private fun Player.bufferingMediaId():String? =
             playerError==null
     }
 
+/** How often the spoken word is sampled: fast enough for short words, slow enough to stay cheap. */
+private const val SPOKEN_SAMPLE_MS=40L
+
 internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line?>,val shown:Line?)
 
 // Read the service-owned player on the Android main looper, not the composition's effect dispatcher.
@@ -130,6 +133,20 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             delay(100)
         }
     }
+    // The word being said in the sentence the learner hears: the one chosen for a replay or a loop,
+    // which can outlast the start of the next one, or else the one under the playhead. It changes
+    // several times a second, so only the chip and the transcript row that show it read it, through
+    // lambdas, and nothing else recomposes. spokenWord stays quiet outside the sentence's own time.
+    val heard=Transcript.marked(service?.studied,current)
+    var spoken by remember(heard) { mutableIntStateOf(-1) }
+    LaunchedEffect(pl,heard) {
+        val line=heard
+        if(line==null || line.words.isEmpty())return@LaunchedEffect
+        while(true) {
+            spoken=withContext(Dispatchers.Main.immediate) { spokenWord(line,pl.currentPosition) }
+            delay(SPOKEN_SAMPLE_MS)
+        }
+    }
     val s=m.selection
     val view=LocalView.current
     val screenReader=touchExplorationEnabled()
@@ -143,7 +160,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         if(s!=null) { if(openLookup==null) openLookup=s; return@LaunchedEffect }
         val closed=openLookup ?: return@LaunchedEffect
         openLookup=null
-        returnTo=closed
+        // Word timing may have arrived while the lookup was open; the chip belongs to the new cue.
+        returnTo=closed.copy(cue=lines.sameCue(closed.cue) ?: closed.cue)
         withFrameNanos {}
         // The chip is gone when playback has already moved to another cue.
         try { returnFocus.requestFocus() } catch(_:IllegalStateException) {}
@@ -206,7 +224,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         val compact=compactStudyControls(height,expanded)
         val waiting=waitingMediaId==v.id
         val card=@Composable {
-            StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning)
+            StudyCard(m,v,cue,lines,showBadge=m.hidden,large=expanded,returnTo=returnTo,returning=returning,
+                spoken={ if(cue!=null && cue==heard) spoken else -1 })
             if(compact) PlaybackModes(actions,inline=true)
         }
         val notices=@Composable {
@@ -238,6 +257,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                     enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.",
                     AppIcons.WarningAmber,
                 )
+                if(v.pendingCaptions.isEmpty()) HeardCaptions(m,v,lines)
             } else {
                 // The app bar names the channel; following it is a watching action, kept out of study.
                 VideoChannel(m,v)
@@ -255,11 +275,13 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             Column(Modifier.padding(horizontal=SIDE,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 notices()
                 if(withCard) card()
-                if(showTranscript) TranscriptHeader(v.en?.auto==true)
+                if(showTranscript) TranscriptHeader(v.en?.auto==true,device=v.en?.model!=null)
             }
         }
         val transcript=@Composable { modifier:Modifier,withCard:Boolean,follow:Boolean ->
-            TranscriptList(listState,lines,Transcript.marked(service?.studied,current),showTranscript,follow,screenReader,choose,modifier) {
+            val marked=Transcript.marked(service?.studied,current)
+            TranscriptList(listState,lines,marked,showTranscript,follow,screenReader,choose,modifier,
+                spoken={ if(marked!=null && marked==heard) spoken else -1 }) {
                 header(withCard)
             }
         }
