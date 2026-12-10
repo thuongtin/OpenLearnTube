@@ -145,8 +145,10 @@ import org.openlearntube.ui.rememberKeptScrollState
             val strip=m.video?.takeUnless { service?.sample==true }
             // A pack saved for the streamed lesson is what Continue would open, so the card stays.
             val packWaiting=strip?.takeUnless { it.inPack() }?.let { v -> packs.any { it.source==v.id } }==true
+            // Continue opens the lesson without its sentence cue, so a paused loop keeps the card too.
+            val cue=service?.cuePlayback!=null
             val resume=@Composable {
-                history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip?.id,live,packWaiting) }?.let { ResumeCard(m,it,live) }
+                history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip?.id,live,packWaiting,cue) }?.let { ResumeCard(m,it,live) }
             }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
             val links=@Composable {
@@ -245,6 +247,7 @@ import org.openlearntube.ui.rememberKeptScrollState
     val loaded by Playback.activeSource.collectAsState()
     val engine=service?.takeIf { loaded?.id==video.id }?.engine
     val pause=rememberOffersPause(engine)
+    val canPlay=rememberCanTogglePlay(m,engine)
     var position by remember(video.id,engine) { mutableLongStateOf(engine?.let { runCatching { it.currentPosition }.getOrNull() } ?: -1L) }
     LaunchedEffect(video.id,engine) {
         while(true) {
@@ -263,7 +266,7 @@ import org.openlearntube.ui.rememberKeptScrollState
                     style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             CompositionLocalProvider(LocalContentColor provides scheme.inversePrimary) {
-                if(engine!=null) StripIcon(if(pause) PAUSE_LABEL else PLAY_LABEL,if(pause) AppIcons.Pause else Icons.Filled.PlayArrow) {
+                if(engine!=null) StripIcon(if(pause) PAUSE_LABEL else PLAY_LABEL,if(pause) AppIcons.Pause else Icons.Filled.PlayArrow,pause || canPlay) {
                     m.togglePlay(engine)
                 }
                 InlineAction("Về trình phát",Icons.AutoMirrored.Outlined.ArrowForward) { m.returnToPlayer() }
@@ -273,12 +276,13 @@ import org.openlearntube.ui.rememberKeptScrollState
 }
 
 /** A 48dp icon button in the surrounding content colour, for the dark strip. */
-@Composable private fun StripIcon(label:String,icon:ImageVector,onClick:()->Unit) {
+@Composable private fun StripIcon(label:String,icon:ImageVector,enabled:Boolean,onClick:()->Unit) {
+    val color=LocalContentColor.current
     Box(
-        Modifier.buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick)
-            .size(Dimens.touch).clip(CircleShape).clickable(onClick=onClick),
+        Modifier.buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=onClick)
+            .size(Dimens.touch).clip(CircleShape).clickable(enabled=enabled,onClick=onClick),
         contentAlignment=Alignment.Center,
-    ) { TextIcon(icon,24.dp,tint=LocalContentColor.current) }
+    ) { TextIcon(icon,24.dp,tint=if(enabled) color else color.copy(alpha=.38f)) }
 }
 
 /** A text button drawn in the surrounding content colour, for banners and the dark strip. */

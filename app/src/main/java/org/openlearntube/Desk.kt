@@ -422,14 +422,19 @@ class Desk internal constructor(
      * nothing is loading, and a refresh of this item was not denied. Otherwise the tap leaves it alone.
      */
     internal fun togglePlay(engine:Player) {
-        val error=engine.playerError
-        if(error!=null) {
-            val service=player
-            val source=service?.source
-            if(busy || service?.engine!==engine || source==null || refreshDenied(engine.currentMediaItem) ||
-                !playerProblem(app,source,error).canRetry) return
+        if(canTogglePlay(engine)) engine.togglePlay()
+    }
+
+    /**
+     * Whether [togglePlay] acts on [engine] while it shows [error] for [item]. Play and pause controls read
+     * it for their enabled state, so a control the tap would leave alone is not offered.
+     */
+    internal fun canTogglePlay(engine:Player,error:PlaybackException?=engine.playerError,item:MediaItem?=engine.currentMediaItem):Boolean {
+        val service=player
+        val source=service?.source
+        return playTapAllowed(error!=null,busy,service?.engine===engine && source!=null,refreshDenied(item)) {
+            playerProblem(app,requireNotNull(source),requireNotNull(error)).canRetry
         }
-        engine.togglePlay()
     }
 
     internal fun refreshFailedLink(expected:Video,error:PlaybackException) {

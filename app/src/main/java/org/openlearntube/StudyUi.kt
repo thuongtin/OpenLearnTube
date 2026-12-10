@@ -401,7 +401,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
     val label=if(a.playing) PAUSE_LABEL else PLAY_LABEL
     val icon=if(a.playing) AppIcons.Pause else Icons.Filled.PlayArrow
     val caption=if(a.playing) footerCaption(PAUSE_LABEL,"Dừng") else PLAY_LABEL
-    StudyIconAction(label,icon,true,modifier,caption,a.togglePlay)
+    StudyIconAction(label,icon,a.playing || a.canPlay,modifier,caption,a.togglePlay)
 }
 
 /** What the study controls act on. Every call goes to the running player service. */
@@ -423,6 +423,8 @@ internal class StudyActions(
     val playing:Boolean=false,
     /** Pauses, or resumes in the current mode; after the end it starts over. */
     val togglePlay:()->Unit={},
+    /** False while [togglePlay] would refuse to play, as after a failure that cannot be retried. */
+    val canPlay:Boolean=true,
 ) {
     /** Continuous play can only stop at the end of a sentence, so some sentence must remain. */
     val canStopContinuous get()=stopAt!=null

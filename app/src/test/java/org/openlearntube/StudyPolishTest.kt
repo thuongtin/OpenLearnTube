@@ -53,11 +53,22 @@ class StudyPolishTest {
      */
     @Test fun resumeCardRepeatsTheStripOnlyForTheLiveUnfinishedLesson() { runBlocking {
         val ids=listOf("a","b")
-        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
-            lesson,open,loaded,ended,failed,playing,pack,now ->
+        checkAll(Arb.element(ids),Arb.element(ids+listOf<String?>(null)),Arb.element(ids),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.long(0L..10_000_000L)) {
+            lesson,open,loaded,ended,failed,playing,pack,cue,now ->
             val live=LiveStop(loaded,now,playing,ended,failed)
-            assertEquals(open==lesson && loaded==lesson && !ended && !failed && !pack,resumeRepeatsStrip(lesson,open,live,pack))
-            assertFalse(resumeRepeatsStrip(lesson,open,null,pack))
+            assertEquals(open==lesson && loaded==lesson && !ended && !failed && !pack && !cue,resumeRepeatsStrip(lesson,open,live,pack,cue))
+            assertFalse(resumeRepeatsStrip(lesson,open,null,pack,cue))
+        }
+    } }
+
+    /** A play tap acts without a failure, and after one only when the lesson's own retry would. */
+    @Test fun aPlayTapAfterAFailureFollowsTheRetryPolicy() { runBlocking {
+        checkAll(Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean(),Arb.boolean()) { failed,busy,owns,denied,retry ->
+            var asked=false
+            val allowed=playTapAllowed(failed,busy,owns,denied) { asked=true;retry }
+            assertEquals(!failed || (!busy && owns && !denied && retry),allowed)
+            // The retry policy reads the failed source, so it is only asked once the player still holds one.
+            if(!failed || busy || !owns || denied) assertFalse(asked)
         }
     } }
 

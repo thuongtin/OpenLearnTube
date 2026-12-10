@@ -20,10 +20,11 @@ internal data class LiveStop(val id:String,val position:Long,val playing:Boolean
  * lesson whose player failed (an expired link, say): the strip can only retry that item, while
  * continuing opens the lesson again and can find a fresh link or an offline copy. So does a streamed
  * lesson with a saved pack ([packWaiting]), downloaded while it played: continuing opens the pack at the
- * live place, while the strip only returns to the stream.
+ * live place, while the strip only returns to the stream. So does a lesson with a sentence [cue] (a loop,
+ * say): the strip's Play resumes that sentence, while continuing plays the lesson on from the live place.
  */
-internal fun resumeRepeatsStrip(id:String,open:String?,live:LiveStop?,packWaiting:Boolean=false)=
-    open==id && live?.id==id && !live.ended && !live.failed && !packWaiting
+internal fun resumeRepeatsStrip(id:String,open:String?,live:LiveStop?,packWaiting:Boolean=false,cue:Boolean=false)=
+    open==id && live?.id==id && !live.ended && !live.failed && !packWaiting && !cue
 
 /**
  * The resume line for a lesson. The stored stop is saved at checkpoints, so for the lesson that

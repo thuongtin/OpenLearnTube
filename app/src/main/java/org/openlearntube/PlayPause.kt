@@ -5,8 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -41,4 +44,29 @@ internal fun Player.togglePlay() { Util.handlePlayPauseButtonAction(this) }
         onDispose { p.removeListener(listener) }
     }
     return pause
+}
+
+/**
+ * Whether a play tap may act: always without a failure, and after one only when the lesson's own retry would:
+ * nothing is loading ([busy]), the failed player still holds the lesson ([ownsSource]), a refresh of the item
+ * was not [denied], and the failure itself [canRetry].
+ */
+internal inline fun playTapAllowed(failed:Boolean,busy:Boolean,ownsSource:Boolean,denied:Boolean,canRetry:()->Boolean)=
+    !failed || (!busy && ownsSource && !denied && canRetry())
+
+/** [Desk.canTogglePlay] for [player], following its error and item through the player's events. False with no player. */
+@Composable internal fun rememberCanTogglePlay(m:Desk,player:Player?):Boolean {
+    // The refresh denial is kept per item instance, so the item is compared by reference.
+    var error by remember(player) { mutableStateOf<PlaybackException?>(player?.playerError,referentialEqualityPolicy()) }
+    var item by remember(player) { mutableStateOf<MediaItem?>(player?.currentMediaItem,referentialEqualityPolicy()) }
+    DisposableEffect(player) {
+        val p=player ?: return@DisposableEffect onDispose {}
+        val listener=object:Player.Listener {
+            override fun onEvents(player:Player,events:Player.Events) { error=player.playerError;item=player.currentMediaItem }
+        }
+        p.addListener(listener)
+        error=p.playerError;item=p.currentMediaItem
+        onDispose { p.removeListener(listener) }
+    }
+    return player!=null && m.canTogglePlay(player,error,item)
 }

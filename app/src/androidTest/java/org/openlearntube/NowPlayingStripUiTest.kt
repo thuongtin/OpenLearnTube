@@ -141,4 +141,69 @@ class NowPlayingStripUiTest {
             runBlocking { dao.forget(pack.source, pack.kind, pack.directory) }
         }
     }
+
+    /**
+     * A paused sentence loop keeps Today's resume card: the strip's Play resumes that sentence, while
+     * Continue plays the lesson on from the live place without the loop.
+     */
+    @Test fun aPausedSentenceLoopKeepsTheResumeCardThatPlaysOn() {
+        press("Học thử bài mẫu cục bộ")
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
+        } }
+        ui.runOnIdle {
+            val service = requireNotNull(Playback.running.value)
+            service.listen(checkNotNull(service.source?.en).lines.first(), true)
+        }
+        ui.waitUntil(10_000) { ui.runOnIdle { engine().isPlaying } }
+        ui.runOnIdle { engine().pause() }
+        back()
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
+        strip("Về trình phát").assertIsDisplayed()
+        assertEquals(CueMode.LOOP, ui.runOnIdle { Playback.running.value?.cuePlayback?.mode })
+
+        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(resume).performScrollTo().performClick()
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "watch" } }
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            Playback.running.value?.let { it.cuePlayback == null && it.engine.isPlaying } == true
+        } }
+    }
+
+    /**
+     * The strip's Play follows the lesson's retry policy after a failure: it is offered while the failed item
+     * can be played again and not while that would do nothing, here while another open is loading.
+     */
+    @Test fun theStripOffersPlayAfterAFailureOnlyWhenATapWouldRetry() {
+        press("Học thử bài mẫu cục bộ")
+        ui.waitUntil(15_000) { ui.runOnIdle {
+            engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
+        } }
+        ui.runOnIdle {
+            engine().run {
+                pause()
+                setMediaItem(MediaItem.Builder().setMediaId(Sample.id)
+                    .setUri("file:///data/local/tmp/openlearntube-missing-source.mp4").build())
+                prepare()
+            }
+        }
+        ui.waitUntil(15_000) { ui.runOnIdle { engine().playerError != null } }
+        back()
+        ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
+
+        // A local file that could not be read may be tried again.
+        awaitLabel(PLAY_LABEL)
+        strip(PLAY_LABEL).assertIsDisplayed().assertIsEnabled()
+        try {
+            ui.runOnIdle { desk.busy = true }
+            ui.waitUntil(5_000) { ui.onAllNodes(hasText(PLAY_LABEL) and hasClickAction() and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            strip(PLAY_LABEL).assertIsNotEnabled().performClick()
+            ui.waitForIdle()
+            ui.runOnIdle { assertNotNull(engine().playerError) }
+        } finally {
+            ui.runOnIdle { desk.busy = false }
+        }
+        ui.waitUntil(5_000) { ui.onAllNodes(hasText(PLAY_LABEL) and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+    }
 }
