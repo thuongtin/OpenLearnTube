@@ -37,6 +37,46 @@ import org.junit.runner.RunWith
         assertTrue(communicate.takeLast(2).all { "thánh thể" in it.gloss })
     }
 
+    @Test fun aDirectObjectChoosesTheMeaningThatTakesOne() {
+        val clip="Grammar provides a system of rules".split(' ')
+        val provides=rankSenses(dictionary.lookup(clip[1]),expectedPos(clip,1),complementAt(clip,1))
+        assertEquals("Cung cấp, chu cấp; lo cái ăn, cái mặc cho.",provides.first().gloss)
+        // Without an object, as in "provide for", the lexicon's own order stays.
+        val providesFor="They provide for their family".split(' ')
+        assertEquals("Chuẩn bị đầy đủ, dự phòng.",
+            rankSenses(dictionary.lookup(providesFor[1]),expectedPos(providesFor,1),complementAt(providesFor,1)).first().gloss)
+    }
+
+    @Test fun optionalWordsPassivesAndTimePhrasesDoNotHideTheEverydayMeaning() {
+        fun first(sentence:String,i:Int):String {
+            val clip=sentence.split(' ')
+            return rankSenses(dictionary.lookup(clip[i]),expectedPos(clip,i),complementAt(clip,i)).first().gloss
+        }
+        // "to wring [out] water" wrings water; "to be beset with cares" is passive; "every afternoon" says when.
+        assertEquals("Vặn, vắt, bóp.",first("We wring the towel out",1))
+        assertEquals("Bao vây, vây quanh (nghĩa đen) & (nghĩa bóng).",first("They beset the city",1))
+        assertEquals("Nghỉ, nghỉ ngơi; ngủ.",first("I rest every afternoon",1))
+        assertEquals("Bơi.",first("They swim every day",1))
+        assertEquals("Cung cấp, chu cấp; lo cái ăn, cái mặc cho.",first("Grammar provides a system of rules",1))
+    }
+
+    @Test fun aMeaningIsOfferedOnceWhateverItsExamplesShow() {
+        for(word in listOf("number","close","provide","rest")) {
+            val repeats=dictionary.lookup(word).groupBy { it.copy(usage=emptySet()) }.filterValues { it.size>1 }
+            assertTrue("$word ${repeats.keys.map { it.gloss }}",repeats.isEmpty())
+        }
+        assertEquals(1,dictionary.lookup("number").count { it.pos=="noun" && it.gloss=="Số." })
+        assertEquals(1,dictionary.lookup("close").count { it.pos=="verb" && it.gloss=="Đóng, khép." })
+    }
+
+    @Test fun meaningsStartWithoutAStraySeparator() {
+        // Lines such as "; (tôn giáo) (+ to) Chỉ định..." under provide lost the meaning before them.
+        val provide=rankSenses(dictionary.lookup("provide"),null)
+        assertTrue(provide.any { it.gloss.startsWith("(tôn giáo) (+ to) Chỉ định") })
+        for(word in listOf("provide","absorbent","acceptor","affright","allowance","amphoteric"))
+            assertTrue(word,dictionary.lookup(word).none { it.gloss.first() in " ;,:" })
+    }
+
     @Test fun homographsAliasesAndSentenceIpaStayWithTheirOwnWord() {
         // "lain" is only the reclining "lie"; "Nói dối" belongs to the verb whose participle is "lied".
         val lain=rankSenses(dictionary.lookup("lain"),null)

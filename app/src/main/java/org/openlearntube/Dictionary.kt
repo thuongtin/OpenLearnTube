@@ -28,6 +28,8 @@ data class Entry(
      * so cards saved with it, and the spelling's own pronunciation, still match; it is never offered.
      */
     val pointer:Boolean=false,
+    /** What a verb meaning takes after it in the lexicon's examples; empty when they say too little. */
+    val usage:Set<Complement> = emptySet(),
 )
 class Dictionary(private val ctx:Context) {
     private val db by lazy {

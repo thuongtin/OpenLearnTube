@@ -560,13 +560,16 @@ class Desk internal constructor(
         val s=selection ?:return
         val term=s.term
         // One word reads its neighbours for a likely part of speech; a phrase keeps stored order.
-        val expected=if(s.first==s.last) sentenceAround(s.cue.text,s.spans.map { it.range },s.first).let { (words,i) -> expectedPos(words,i) } else null
+        val around=if(s.first==s.last) sentenceAround(s.cue.text,s.spans.map { it.range },s.first) else null
+        val expected=around?.let { (words,i) -> expectedPos(words,i) }
+        // "Grammar provides a system": a direct object puts meanings that never take one later.
+        val next=around?.let { (words,i) -> complementAt(words,i) }
         val generation=++lookupGeneration
         lookupJob?.cancel()
         gloss=""; glossEdited=false; selectedEntry=null; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
-                val found=rankSenses(lookupSource(dictionary,term),expected)
+                val found=rankSenses(lookupSource(dictionary,term),expected,next)
                 if(generation==lookupGeneration) {
                     entries=found
                     if(!glossEdited) {
