@@ -47,18 +47,22 @@ private fun inflections(headword:String):Set<String> {
 // Particles a phrasal verb may put before its object: "to heap up stones", "give back the book".
 private val separable=setOf("up","out","off","down","away","back","over","in","on","about","around","along")
 
+// What an example shows when it may have an object without saying so: "to sniff up fresh air".
+// The lexicon's words never read "?", so this is never a complement of its own.
+private val maybeObject=Complement("?")
+
 /**
  * The complement the verb at [at] shows in an example. A particle followed by a word that opens no
  * phrase of its own may be part of the verb with its object after it ("to heap up stones"), or an
- * adverb before one ("come back home"), so it says nothing; one with a determiner or object pronoun
- * after it shows an object.
+ * adverb before one ("come back home"), so it may show an object; one with a determiner or object
+ * pronoun after it shows an object.
  */
 private fun exampleComplement(words:List<String>,at:Int):Complement? {
     val next=complementOf(words.getOrNull(at+1))
     val word=next?.word ?: return next
     val after=words.getOrNull(at+2) ?: return next
     if(word !in separable || after in particles || after in unrelated) return next
-    return if(after in objectStarts && words.getOrNull(at+3) !in timeWords) Complement.OBJECT else null
+    return if(after in objectStarts && !adjunct({ words.getOrNull(it) },at+2)) Complement.OBJECT else maybeObject
 }
 
 /** Fewer examples than this say too little about a meaning to move it. */
@@ -77,7 +81,8 @@ internal fun usageOf(headword:String,examples:List<String>):Set<Complement> {
         val at=words.indexOfFirst { it in spellings }
         if(at<0 || passive(words,at)) null else exampleComplement(words,at)
     }
-    return if(found.size<USAGE_EXAMPLES) emptySet() else found.toSet()
+    // One example that may take an object is enough to keep the meaning from looking like it never does.
+    return if(found.size<USAGE_EXAMPLES || maybeObject in found) emptySet() else found.toSet()
 }
 
 /**
@@ -102,12 +107,8 @@ internal fun complementAt(words:List<String>,index:Int):Complement? {
     fun word(at:Int)=words.getOrNull(at)?.lowercase(Locale.ROOT)?.replace('’','\'')?.trim { !it.isLetter() && it!='\'' }
     val next=word(index+1) ?: return null
     if(next=="that" || next !in objectStarts) return null
-    // "every afternoon", "this morning", "the next day" say when, not what: "I rest every afternoon".
-    if(word(index+2) in timeWords || word(index+3) in timeWords) return null
-    // "swim a lot", "rest a little" say how much, not what; "drink a lot of water" still has an object.
-    if(next=="a") degreePhrases.firstOrNull { p -> p.indices.all { word(index+2+it)==p[it] } }?.let { p ->
-        if(word(index+2+p.size)!="of") return null
-    }
+    // "I rest every afternoon", "They jump this way", "They swim a lot" say when, how or how much.
+    if(adjunct(::word,index+1)) return null
     // "We agree the proposal is reasonable": the phrase is the subject of a clause, not an object.
     for(at in index+2..index+4) {
         val w=word(at) ?: break
@@ -117,9 +118,19 @@ internal fun complementAt(words:List<String>,index:Int):Complement? {
     return Complement.OBJECT
 }
 
-// Words after "a" that make a degree adjunct: "a lot", "a little bit", "a great deal".
-private val degreePhrases=listOf(listOf("little","bit"),listOf("whole","lot"),listOf("great","deal"),listOf("good","deal"),
-    listOf("lot"),listOf("lots"),listOf("little"),listOf("bit"),listOf("tad"))
+// Nouns that make a phrase opened by a determiner say how, how much or how far rather than what:
+// "this way", "the same way", "a lot", "a little bit", "a great deal", "a long distance".
+internal val mannerWords=setOf("way","ways","manner","fashion","lot","lots","bit","deal","little","tad","distance","mile","miles")
+
+/**
+ * True when the phrase opened by the determiner at [start] is an adjunct, not an object: a time
+ * ("the next day"), a manner ("the same way") or an amount ("a lot"). An amount of something is
+ * still an object: "drink a lot of water", "eat a little bit of bread".
+ */
+private fun adjunct(word:(Int)->String?,start:Int)=(start+1..start+2).any { at ->
+    val w=word(at)
+    w in timeWords || (w in mannerWords && word(at+1)!="of" && !(word(at+1) in mannerWords && word(at+2)=="of"))
+}
 
 // Verbs that make the phrase before them a clause's subject: "the proposal is", "the plan will", "the plan isn't".
 private val clauseVerbs=setOf("is","are","was","were","am","will","would","can","could","shall","should","may","might",

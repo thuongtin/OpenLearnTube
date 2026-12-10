@@ -95,6 +95,38 @@ class SenseUsageTest {
         assertEquals(Complement.OBJECT,complementAt(words("They swim a race"),1))
     }
 
+    @Test fun aMannerPhraseIsNotAnObject() {
+        assertNull(complementAt(words("They jump this way"),1))
+        assertNull(complementAt(words("They jump the same way."),1))
+        assertNull(complementAt(words("We walked a long distance"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("They learn the way of the sea"),1))
+        assertEquals(Complement.OBJECT,complementAt(words("We eat a little bit of bread"),1))
+    }
+
+    @Test fun anExampleThatMayHaveAnObjectKeepsTheMeaningOpen() {
+        // "sniff up fresh air" may take air as its object, so two "at" examples do not make the
+        // smelling meaning one without an object.
+        assertEquals(emptySet<Complement>(),
+            usageOf("sniff",listOf("to sniff at a flower","to sniff up fresh air","to sniff at someone's calves")))
+        assertEquals(setOf(Complement("at")),usageOf("sniff",listOf("to sniff at a flower","to sniff at someone's calves")))
+        // A particle before a determiner shows the object outright: "give back the book".
+        assertEquals(setOf(Complement("for"),Complement.OBJECT),usageOf("give",listOf("to give for charity","to give back the book")))
+        // Unless the phrase says when: "come back the next day" shows nothing about an object.
+        assertEquals(emptySet<Complement>(),usageOf("come",listOf("to come back the next day","to come in")))
+    }
+
+    @Test fun anAdjunctAfterADeterminerNeverReadsAsAnObject(): Unit = runBlocking {
+        val determiners=listOf("a","the","this","that","every","some","another")
+        val between=listOf("","same ","long ","whole ","great ","good ")
+        checkAll(500,PropTestConfig(seed=20261210),Arb.element(determiners),Arb.element(between),Arb.element(mannerWords.toList()),
+            Arb.element(listOf("","more","today",".","and then"))) { d,b,m,a ->
+            val sentence="they jump $d $b$m $a".replace("  "," ").replace(" .",".").trim()
+            if(d!="that") assertNull(sentence,complementAt(words(sentence),1))
+            // With "of" after it, an amount of something is what the verb takes.
+            if(d!="that" && m!="little") assertEquals(Complement.OBJECT,complementAt(words("they eat $d $b$m of bread"),1))
+        }
+    }
+
     @Test fun aDegreePhraseNeverReadsAsAnObject(): Unit = runBlocking {
         val phrases=listOf("a lot","a little","a bit","a little bit","a great deal","a good deal","a whole lot","a tad")
         val after=listOf("",".","more","today","and then","harder")
