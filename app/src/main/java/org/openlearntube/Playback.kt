@@ -136,7 +136,14 @@ class Playback:MediaSessionService() {
     // A reopen saves its new position before replacing the engine's previous media.
     // Wait for earlier writes and skip periodic writes until that transition is complete.
     internal suspend fun <T> withCheckpointBarrier(block:suspend ()->T):T =
-        checkpointGate.withLock { block() }
+        checkpointGate.withLock {
+            opens++
+            opening=true
+            try { block() } finally { opening=false }
+        }
+    // Lesson opens (and reopens) that ran or run under the barrier; each records its own visit or rolls it back.
+    private var opens=0L
+    private var opening=false
 
     private suspend fun checkpoint() {
         if(!checkpointGate.tryLock())return
@@ -161,11 +168,14 @@ class Playback:MediaSessionService() {
     private fun leaveSample() {
         if(!sample) return
         sample=false
+        // A lesson open under way records the visit itself, or rejects it with the open.
+        if(opening) return
         val video=source ?: return
         val item=engine.currentMediaItem
+        val seen=opens
         scope.launch {
             checkpointGate.withLock {
-                if(sample || source?.id!=video.id || engine.currentMediaItem!==item) return@withLock
+                if(sample || opens!=seen || source?.id!=video.id || engine.currentMediaItem!==item) return@withLock
                 try { dao.visit(Lesson(video.id,video.title,engine.currentPosition.coerceAtLeast(0),System.currentTimeMillis())) }
                 catch(e:SQLiteException) { android.util.Log.w("OLT-Player","lesson visit rejected: ${e.javaClass.simpleName}") }
             }

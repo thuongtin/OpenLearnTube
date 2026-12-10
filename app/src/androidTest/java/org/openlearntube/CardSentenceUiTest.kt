@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,19 @@ class CardSentenceUiTest {
         MediaController(ui.activity, ui.runOnIdle { requireNotNull(Playback.running.value).platformToken }).transportControls
 
     private fun sample() = ui.runOnIdle { requireNotNull(Playback.running.value).sample }
+
+    /**
+     * Starts with no lesson in the player: one left paused by an earlier test (CaptionSelectionUiTest leaves
+     * the sample at 3.3 s) keeps saving its place, which would overwrite the stop a test writes.
+     */
+    @Before fun noLessonLoaded() {
+        ui.runOnIdle {
+            Playback.running.value?.let { it.engine.pause(); it.continuous(); it.engine.clearMediaItems() }
+            Playback.activeSource.value = null
+        }
+        // A checkpoint already reading the old place finishes before the test writes its own.
+        runBlocking { Playback.running.value?.withCheckpointBarrier {} }
+    }
 
     @After fun clean() {
         ui.runOnIdle {
