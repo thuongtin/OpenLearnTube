@@ -275,7 +275,7 @@ class WordHighlightUiTest {
             ui.waitUntil(5_000) { exists(hasTestTag("heard-progress")) }
             ui.onNodeWithText("Model trên máy đang nghe…").performScrollTo().assertIsDisplayed()
             button("Hủy tạo phụ đề").assertIsDisplayed()
-            progress.value=progress.value!!.copy(cooling=true)
+            progress.value=progress.value!!.copy(cooling=Cooling.HOT)
             ui.waitUntil(5_000) { exists(hasText("Máy đang nóng",substring=true)) }
             Log.i("OLT-WordHighlight","offerHiddenUntilOptIn=true offerShown=true busyDisabled=true progressShown=true")
         } finally {
