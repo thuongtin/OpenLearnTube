@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.dp
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.float
 import io.kotest.property.arbitrary.int
-import io.kotest.property.arbitrary.long
+import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,24 +44,38 @@ class PlayerLayoutTest {
         assertEquals(375.75f,h.value,.01f)
     }
 
-    @Test fun followPausesWhileDraggingAndForAMomentAfter() {
-        val clock=FollowClock(pauseMs=4000)
-        assertFalse(clock.paused(0))
-        clock.dragStarted()
-        assertTrue(clock.paused(100_000))
-        clock.dragEnded(10_000)
-        assertTrue(clock.paused(13_999))
-        assertFalse(clock.paused(14_000))
-        clock.dragStarted();clock.dragEnded(20_000)
-        clock.resume()
-        assertFalse(clock.paused(20_001))
+    @Test fun aHandScrollHoldsTheListUntilTheLearnerGivesItBack() {
+        val hold=FollowHold()
+        assertFalse(hold.held)
+        hold.dragStarted();hold.scrollChanged(true,false)
+        assertTrue(hold.held)
+        // Resting away from the playing line keeps the hold, however long the lesson waits.
+        hold.scrollChanged(false,playingOnScreen=false)
+        assertTrue(hold.held)
+        // Playback reaching a line the resting list shows is not the learner giving it back.
+        hold.scrollChanged(false,playingOnScreen=true)
+        assertTrue(hold.held)
+        // A scroll that ends with the playing line in view is.
+        hold.dragStarted();hold.scrollChanged(true,false);hold.scrollChanged(false,playingOnScreen=true)
+        assertFalse(hold.held)
+        hold.dragStarted();hold.resume()
+        assertFalse(hold.held)
     }
 
-    @Test fun followPauseNeverOutlastsItsWindow() { runBlocking {
-        checkAll(Arb.long(0L..1_000_000L),Arb.long(0L..20_000L)) { released,after ->
-            val clock=FollowClock(pauseMs=4000)
-            clock.dragStarted();clock.dragEnded(released)
-            assertEquals(after<4000,clock.paused(released+after))
+    @Test fun onlyTheLearnerReleasesAHold() { runBlocking {
+        // 0 drag, 1 a scroll ends away from the playing line, 2 the list reports rest with the line in view,
+        // 3 the chip or a chosen line.
+        checkAll(Arb.list(Arb.int(0..3),0..20)) { events ->
+            val hold=FollowHold()
+            var moving=false
+            var released=-1
+            events.forEachIndexed { i,e -> when(e) {
+                0 -> { hold.dragStarted(); hold.scrollChanged(true,false); moving=true }
+                1 -> { hold.scrollChanged(false,false); moving=false }
+                2 -> { if(moving) released=i; hold.scrollChanged(false,true); moving=false }
+                else -> { hold.resume(); released=i }
+            } }
+            assertEquals(events.lastIndexOf(0)>released,hold.held)
         } }
     }
 

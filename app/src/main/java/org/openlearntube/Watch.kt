@@ -159,7 +159,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     }
     val studying=m.learning && v.pendingCaptions.isEmpty() && lines.isNotEmpty()
     val showTranscript=m.learning && !m.hidden && lines.isNotEmpty()
-    val cue=service?.studied ?: shown
+    val cue=Transcript.card(service?.studied,shown)
     val index=cue?.let(lines::indexOf) ?: -1
     // Between captions or after the last one, step relative to the playhead instead of the first line.
     val previous=if(index>=0) lines.getOrNull(index-1) else around.first
@@ -259,7 +259,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             }
         }
         val transcript=@Composable { modifier:Modifier,withCard:Boolean,follow:Boolean ->
-            TranscriptList(listState,lines,current ?: service?.studied,showTranscript,follow,screenReader,choose,modifier) {
+            TranscriptList(listState,lines,Transcript.marked(service?.studied,current),showTranscript,follow,screenReader,choose,modifier) {
                 header(withCard)
             }
         }

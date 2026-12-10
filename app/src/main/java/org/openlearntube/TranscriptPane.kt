@@ -10,25 +10,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.openlearntube.ui.AppIcons
 
-/** How long the transcript stays where the learner scrolled it before it follows playback again. */
-internal const val FOLLOW_PAUSE_MS=4000L
-
 /**
- * When the transcript follows playback. A drag by the learner pauses following until the finger is
- * lifted and [pauseMs] have passed, so a fling and a moment of reading are not taken away.
+ * Whether the learner holds the transcript where they scrolled it. A drag takes the list from playback,
+ * and only the learner gives it back: by asking for the playing line, by choosing a line, or by ending a
+ * scroll with the playing line in view. No timer returns it, so a paused lesson stays where it was read,
+ * and playback reaching a line the learner left on screen does not take the list back either.
  */
-internal class FollowClock(val pauseMs:Long=FOLLOW_PAUSE_MS) {
-    private var dragging=false
-    private var releasedAt:Long?=null
-    fun dragStarted() { dragging=true }
-    fun dragEnded(now:Long) { dragging=false; releasedAt=now }
-    fun resume() { dragging=false; releasedAt=null }
-    fun paused(now:Long):Boolean = dragging || releasedAt?.let { now-it<pauseMs }==true
+internal class FollowHold {
+    var held by mutableStateOf(false)
+        private set
+    private var scrolling=false
+    fun dragStarted() { held=true }
+    /** The list started or stopped moving; only the end of a scroll can give the list back. */
+    fun scrollChanged(inProgress:Boolean,playingOnScreen:Boolean) {
+        if(scrolling && !inProgress && playingOnScreen) held=false
+        scrolling=inProgress
+    }
+    fun resume() { held=false }
 }
 
 /**
@@ -48,7 +48,7 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
 
 /**
  * The lesson list: [header] as its first item, then the caption lines. When [follow] is on, the list
- * keeps the line in [playing] in view, except while the learner scrolls it by hand.
+ * keeps the line in [playing] in view, except after the learner scrolls it away by hand.
  */
 @Composable internal fun TranscriptList(
     state:LazyListState,
@@ -61,34 +61,22 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
     modifier:Modifier=Modifier,
     header:@Composable ()->Unit,
 ) {
-    val clock=remember { FollowClock() }
-    var movedByHand by remember { mutableStateOf(false) }
-    // Counts the pauses that ran out, so following resumes even while the same line keeps playing.
-    var expired by remember { mutableIntStateOf(0) }
-    val wake=remember { mutableStateOf<Job?>(null) }
+    val hold=remember { FollowHold() }
     LaunchedEffect(state) {
-        state.interactionSource.interactions.collect {
-            when(it) {
-                is DragInteraction.Start -> { wake.value?.cancel(); clock.dragStarted(); movedByHand=true }
-                is DragInteraction.Stop, is DragInteraction.Cancel -> {
-                    clock.dragEnded(System.currentTimeMillis())
-                    wake.value?.cancel()
-                    wake.value=launch {
-                        delay(clock.pauseMs)
-                        // The pause is measured on the wall clock; wait out any difference in timers.
-                        while(clock.paused(System.currentTimeMillis())) delay(100)
-                        expired++
-                    }
-                }
-            }
-        }
+        state.interactionSource.interactions.collect { if(it is DragInteraction.Start) hold.dragStarted() }
     }
     val row=if(showLines) playing?.let(lines::indexOf) ?: -1 else -1
+    val playingRow by rememberUpdatedState(row)
+    // Scrolling back to the playing line hands the list back to playback; a new playing line does not.
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }
+            .collect { moving -> hold.scrollChanged(moving,playingRow>=0 && wholeOnScreen(state,playingRow+1)) }
+    }
     // A screen reader keeps its place: moving the list under it would move its focus.
     val following=follow && !screenReader
     var resumed by remember { mutableIntStateOf(0) }
-    LaunchedEffect(row,following,resumed,expired) {
-        if(!following || row<0 || clock.paused(System.currentTimeMillis())) return@LaunchedEffect
+    LaunchedEffect(row,following,resumed) {
+        if(!following || row<0 || hold.held) return@LaunchedEffect
         val full=state.layoutInfo.let { info ->
             info.visibleItemsInfo.filter { it.offset>=info.viewportStartOffset && it.offset+it.size<=info.viewportEndOffset }
         }
@@ -97,22 +85,24 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
             // An earlier line taller than the list leaves no room: the playing line comes first.
             if(!wholeOnScreen(state,row+1)) state.animateScrollToItem(row+1)
         }
-        movedByHand=false
     }
     Box(modifier) {
         LazyColumn(Modifier.fillMaxSize().testTag("lesson-list"),state=state,contentPadding=PaddingValues(bottom=12.dp)) {
             item { header() }
             if(showLines) itemsIndexed(lines) { _,line ->
-                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này") { onChoose(line) }
+                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này") {
+                    // Choosing a line is asking for it: the list follows from there.
+                    hold.resume(); onChoose(line)
+                }
             }
         }
         val offScreen by remember(row) {
             derivedStateOf { row>=0 && state.layoutInfo.visibleItemsInfo.none { it.index==row+1 } }
         }
         // Resuming scrolls at once instead of waiting for the next line.
-        if(following && movedByHand && offScreen) StudyButton("Về câu đang phát",AppIcons.GraphicEq,Emphasis.Tonal,
+        if(following && hold.held && offScreen) StudyButton("Về câu đang phát",AppIcons.GraphicEq,Emphasis.Tonal,
             modifier=Modifier.align(Alignment.BottomCenter).padding(bottom=8.dp)) {
-            wake.value?.cancel(); clock.resume(); resumed++
+            hold.resume(); resumed++
         }
     }
 }
