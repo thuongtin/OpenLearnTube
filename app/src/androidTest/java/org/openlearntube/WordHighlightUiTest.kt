@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -97,7 +98,12 @@ class WordHighlightUiTest {
         ui.waitForIdle()
     }
 
+    // captureToImage copies the window with PixelCopy, which API 24 and 25 do not have. There the
+    // test still checks that nothing moves and that screen readers hear the sentence.
+    private val drawable=Build.VERSION.SDK_INT>=26
+
     private fun colours(n:SemanticsNodeInteraction):Map<Int,Int> {
+        if(!drawable) return emptyMap()
         val map=n.captureToImage().toPixelMap()
         val c=HashMap<Int,Int>()
         for(x in 0 until map.width) for(y in 0 until map.height) c.merge(map[x,y].hashCode(),1,Int::plus)
@@ -133,18 +139,18 @@ class WordHighlightUiTest {
         // The timing arrives while the playhead is on the word.
         publish(v)
         val chipLit=added(chipPlain,colours(chip()))
-        assertTrue("the spoken chip changes colour",chipLit.isNotEmpty())
+        assertTrue("the spoken chip changes colour",!drawable || chipLit.isNotEmpty())
         // Highlighting changes colours only: nothing grows or wraps.
         assertEquals(chipSize,chip().getUnclippedBoundsInRoot().let { it.width to it.height })
         val rowLit=added(rowPlain,colours(row()))
-        assertTrue("the spoken word changes colour in the transcript",rowLit.isNotEmpty())
+        assertTrue("the spoken word changes colour in the transcript",!drawable || rowLit.isNotEmpty())
         assertEquals(rowSize,row().getUnclippedBoundsInRoot().let { it.width to it.height })
         // Screen readers hear the same sentence.
         row().assert(hasText(first.text))
         // Another word of the cue takes the colour away from this chip.
         seek(first.words[other].start+1)
         assertTrue("the chip goes back",added(chipPlain,colours(chip())).isEmpty())
-        Log.i("OLT-WordHighlight","scale=$scale chipLit=${chipLit.size} rowLit=${rowLit.size} stable=true")
+        Log.i("OLT-WordHighlight","scale=$scale drawn=$drawable chipLit=${chipLit.size} rowLit=${rowLit.size} stable=true")
     }
 
     @Test fun theSpokenWordLightsUpWithoutMovingAnything() = highlightFollowsTheClock(1f)
