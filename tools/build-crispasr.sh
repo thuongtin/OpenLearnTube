@@ -25,7 +25,7 @@ ANDROID_PLATFORM=android-24
 # The CPU variant every device of an ABI can run; the build fails if it is missing.
 baseline() { case "$1" in arm64-v8a) echo android_armv8.0_1 ;; x86_64) echo x64 ;; *) echo unknown ;; esac; }
 # Bump when the flags below change so cached outputs are rebuilt.
-RECIPE=2
+RECIPE=3
 # Commit time of CRISPASR_COMMIT: the CLI embeds a build date, and CMake's
 # string(TIMESTAMP) honours SOURCE_DATE_EPOCH, so rebuilds stay byte-identical.
 export SOURCE_DATE_EPOCH=1796854581
@@ -83,12 +83,18 @@ build_abi() {
     # otherwise hand macOS or glibc libraries to the Android link.
     local generator=Ninja
     command -v ninja >/dev/null || generator="Unix Makefiles"
+    # ggml and CrispASR pass __FILE__ to their abort and log handlers, so the
+    # source, build and NDK paths end up as live strings that strip cannot
+    # remove. Map them to fixed names: the libraries then no longer depend on
+    # where (or under which user name) they were built.
+    local prefix_map="-ffile-prefix-map=$SRC=/crispasr -ffile-prefix-map=$dir=/build -ffile-prefix-map=$NDK=/ndk"
     # No CrispASR source uses C++ modules. CMake 4.5 otherwise scans the C++20
     # targets and, on Ubuntu, builds an `import std` module from the host's
     # libstdc++ (cmake-cxxmodules(7), Ubuntu issue 2141579), which the NDK
     # sysroot cannot compile.
     PKG_CONFIG_LIBDIR=/nonexistent PKG_CONFIG_PATH="" cmake -S "$SRC" -B "$dir" -G "$generator" \
         -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+        -DCMAKE_C_FLAGS="$prefix_map" -DCMAKE_CXX_FLAGS="$prefix_map" \
         -DANDROID_ABI="$abi" -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
         -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
         -DCMAKE_BUILD_TYPE=Release \
@@ -121,6 +127,10 @@ build_abi() {
     fi
     [[ -f "$dest/libggml-cpu-$(baseline "$abi").so" ]] || { echo "crispasr: baseline CPU variant missing for $abi" >&2; exit 1; }
     "$strip" --strip-unneeded "$dest"/*.so
+    # Fail rather than ship a library that still names a build machine path.
+    if grep -a -l -F -e "$SRC" -e "$dir" -e "$NDK" "$dest"/*.so; then
+        echo "crispasr: build path left in $abi libraries" >&2; exit 1
+    fi
     # The packaged runner must never depend on fdk-aac, espeak-ng, libomp or
     # opus: none of them are shipped.
     local readelf
