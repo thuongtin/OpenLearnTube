@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,13 +47,15 @@ import org.openlearntube.ui.rememberKeptScrollState
 /** Side padding of a top-level page: the design uses 24 on expanded windows and 16 elsewhere. */
 @Composable internal fun pagePadding():Dp = if(LocalWidthClass.current==WidthClass.Expanded) 24.dp else Dimens.gutter
 
-/** The top bar title of a destination. */
-@Composable internal fun PageTitle(text:String) {
+/** The top bar title of a destination, with the page's own [actions] at its end. */
+@Composable internal fun PageTitle(text:String,actions:@Composable RowScope.()->Unit={}) {
     val expanded=LocalWidthClass.current==WidthClass.Expanded
-    Box(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar),contentAlignment=Alignment.CenterStart) {
-        Text(text,Modifier.semantics { heading() },
+    Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(text,Modifier.weight(1f).semantics { heading() },
             style=if(expanded) MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold)
             else MaterialTheme.typography.titleLarge)
+        actions()
     }
 }
 
@@ -264,17 +267,27 @@ import org.openlearntube.ui.rememberKeptScrollState
     Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,shadowElevation=elevation,
         color=if(error) scheme.errorContainer else scheme.secondaryContainer,
         contentColor=if(error) scheme.onErrorContainer else scheme.onSecondaryContainer) {
-        Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {
+        val icon=@Composable { TextIcon(when { offline -> AppIcons.WifiOff; error -> AppIcons.ErrorOutline; else -> Icons.Outlined.Info },20.dp) }
+        val actions=@Composable {
+            if(retry!=null) CompositionLocalProvider(LocalContentColor provides if(error) scheme.error else scheme.primary) {
+                InlineAction("Thử lại",onClick=retry)
+            }
+            InlineAction("Đóng",onClick=dismiss)
+        }
+        // Wider windows keep the actions on the message's own line; a phone gives the words the width.
+        if(LocalWidthClass.current!=WidthClass.Compact && LocalDensity.current.fontScale<LARGE_TEXT_SCALE)
+            Row(Modifier.padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                icon()
+                Text(text,Modifier.weight(1f).padding(vertical=10.dp),style=MaterialTheme.typography.bodyMedium)
+                Row { actions() }
+            }
+        else Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {
             Row(Modifier.padding(end=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                TextIcon(when { offline -> AppIcons.WifiOff; error -> AppIcons.ErrorOutline; else -> Icons.Outlined.Info },20.dp)
+                icon()
                 Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
             }
-            Row(Modifier.align(Alignment.End)) {
-                if(retry!=null) CompositionLocalProvider(LocalContentColor provides if(error) scheme.error else scheme.primary) {
-                    InlineAction("Thử lại",onClick=retry)
-                }
-                InlineAction("Đóng",onClick=dismiss)
-            }
+            Row(Modifier.align(Alignment.End)) { actions() }
         }
     }
 }

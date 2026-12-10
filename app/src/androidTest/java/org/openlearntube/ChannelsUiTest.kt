@@ -292,4 +292,66 @@ class ChannelsUiTest {
         ui.waitUntil(15_000) { ui.runOnIdle { desk.page=="channel" && !desk.channels.busy } }
         waitFor(hasText("Fixture English") and isHeading())
     }
+
+    private val intro="Video mới từ các kênh bạn theo dõi"
+
+    /** True when [inner]'s vertical centre lies within [outer]'s top and bottom, so they share a row. */
+    private fun sameRow(outer:androidx.compose.ui.unit.DpRect,inner:androidx.compose.ui.unit.DpRect)=
+        (inner.top+inner.bottom)/2 in outer.top..outer.bottom
+
+    @Test fun headerActionsShareTheTitleRowAndTheIntroLeavesOnceFollowing() {
+        show()
+        waitFor(hasText("Chưa theo dõi kênh nào"))
+        val title=ui.onNode(hasText("Kênh của tôi") and isHeading()).getUnclippedBoundsInRoot()
+        for(label in listOf("Làm mới","Thêm kênh","Nhập danh sách kênh từ tệp"))
+            assertTrue("$label sits on the title row",sameRow(title,button(label).getUnclippedBoundsInRoot()))
+        ui.onNodeWithText(intro,substring=true).assertExists()
+        followFixture()
+        ui.runOnIdle { desk.back() }
+        waitFor(hasText("Phrasal verbs at work") and hasClickAction())
+        ui.onAllNodesWithText(intro,substring=true).assertCountEquals(0)
+    }
+
+    @Test fun captionFilterShowsOnlyWithTheUploads() {
+        show()
+        followFixture()
+        ui.runOnIdle { desk.back() }
+        waitFor(hasText("Chỉ video có phụ đề tiếng Anh") and switch)
+        val channelsTab=hasText("Kênh (1)") and hasClickAction()
+        scrollTo(channelsTab)
+        ui.onNode(channelsTab).tap()
+        waitFor(hasText("Fixture English") and hasClickAction())
+        ui.onAllNodes(hasText("Chỉ video có phụ đề tiếng Anh") and switch).assertCountEquals(0)
+    }
+
+    @Test fun channelPageKeepsNameAndActionsInItsBar() {
+        show()
+        followFixture()
+        waitFor(hasText("Fixture English") and isHeading())
+        val back=button("Quay lại").getUnclippedBoundsInRoot()
+        val name=ui.onNode(hasText("Fixture English") and isHeading()).getUnclippedBoundsInRoot()
+        assertTrue("the name sits on the back button's row",sameRow(back,name))
+        assertTrue("the handle line shares the bar",
+            sameRow(back,ui.onNodeWithText("@fixtureenglish",substring=true).getUnclippedBoundsInRoot()))
+        for(label in listOf("Làm mới kênh này","Bỏ theo dõi Fixture English"))
+            assertTrue("$label sits on the bar",sameRow(back,button(label).getUnclippedBoundsInRoot()))
+    }
+
+    private fun closeBesideText():Boolean {
+        waitFor(hasText("Đã theo dõi Fixture English."))
+        val text=ui.onNodeWithText("Đã theo dõi Fixture English.").getUnclippedBoundsInRoot()
+        return sameRow(text,button("Đóng").getUnclippedBoundsInRoot())
+    }
+
+    @Test fun wideBannerKeepsItsActionsOnTheMessageLine() {
+        show(width=700.dp,height=800.dp)
+        followFixture()
+        assertTrue("a wide banner keeps Đóng on the message line",closeBesideText())
+    }
+
+    @Test fun phoneBannerGivesItsActionsTheirOwnLine() {
+        show()
+        followFixture()
+        assertTrue("a phone banner gives Đóng its own line",!closeBesideText())
+    }
 }

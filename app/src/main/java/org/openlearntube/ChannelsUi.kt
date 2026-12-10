@@ -13,10 +13,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -113,7 +115,7 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
         if(uri!=null && uri.scheme=="content") board.import { resolver.openInputStream(uri) }
     }
     val pickFile={ picker.launch(arrayOf("text/csv","text/comma-separated-values","text/plain","application/json","application/octet-stream")) }
-    val now=remember(feed) { System.currentTimeMillis() }
+    val now=rememberMinuteClock()
     val shown=feed.orEmpty().let { rows ->
         if(board.captionsOnly) rows.filter { CaptionState.of(it.video.captions).hasEnglish } else rows
     }
@@ -154,15 +156,16 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
     }
 
     PullToRefreshBox(board.refreshing,{ board.refresh() },Modifier.fillMaxSize()) {
-        val header:@Composable ()->Unit={
-            ChannelsHeader(m,channels?.size ?: 0,unknown.take(PROBE_BATCH).map { it.video.id },
+        // The caption filter belongs to the uploads, so it goes when only the channel list shows.
+        val header:@Composable (Boolean)->Unit={ feedShown ->
+            ChannelsHeader(m,channels?.size ?: 0,channels?.isEmpty()==true,feedShown,unknown.take(PROBE_BATCH).map { it.video.id },
                 onAdd={ adding=true },onImport=pickFile)
         }
         // The two lists sit under a fixed header, so they need height left over; short windows scroll everything.
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val twoColumns=expanded && maxHeight>=TWO_COLUMN_MIN_HEIGHT*LocalDensity.current.fontScale.coerceAtLeast(1f)
             if(twoColumns) Column(Modifier.fillMaxSize().padding(horizontal=pad)) {
-                header()
+                header(true)
                 Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
                     LazyColumn(Modifier.weight(.36f).fillMaxHeight(),contentPadding=PaddingValues(bottom=pad)) {
                         item(key="channels-title") { ColumnTitle("Kênh đang theo dõi (${channels?.size ?: 0})") }
@@ -174,7 +177,7 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
                     }
                 }
             } else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=pad,end=pad,bottom=pad)) {
-                item(key="header") { header() }
+                item(key="header") { header(tab==0) }
                 item(key="tabs") {
                     SegmentedButtons("Xem danh sách",listOf("Video mới","Kênh (${channels?.size ?: 0})"),tab,
                         Modifier.padding(vertical=8.dp)) { tab=it }
@@ -194,25 +197,30 @@ private val TWO_COLUMN_MIN_HEIGHT=560.dp
 @Composable private fun ColumnTitle(text:String) =
     Box(Modifier.fillMaxWidth().heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) { SectionTitle(text) }
 
-/** Title, the three actions, the shared status and the caption filter. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable private fun ChannelsHeader(m:Desk,count:Int,unknown:List<String>,onAdd:()->Unit,onImport:()->Unit) {
+/**
+ * The title with its three actions on the same row, the shared status and the caption filter. The
+ * explanation shows only before any channel is followed; after that the list speaks for itself.
+ */
+@Composable private fun ChannelsHeader(m:Desk,count:Int,none:Boolean,filter:Boolean,unknown:List<String>,onAdd:()->Unit,onImport:()->Unit) {
     val board=m.channels
     val scheme=MaterialTheme.colorScheme
     Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=8.dp)) {
-        PageTitle("Kênh của tôi")
-        Text("Video mới từ các kênh bạn theo dõi. Danh sách chỉ lưu trên máy này, không cần tài khoản. Ứng dụng kết nối nguồn khi bạn làm mới, khi tải ảnh video và khi kiểm tra phụ đề lúc bật lọc.",
-            style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            StudyButton("Làm mới",AppIcons.Autorenew,Emphasis.Filled,enabled=!board.busy && count>0) { board.refresh() }
-            StudyButton("Thêm kênh",Icons.Outlined.Add,Emphasis.Tonal,enabled=!board.busy,onClick=onAdd)
-            StudyButton("Nhập danh sách",AppIcons.Folder,Emphasis.Outlined,enabled=!board.busy,
-                semantic="Nhập danh sách kênh từ tệp",onClick=onImport)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Labels for all three on wide windows; Thêm kênh keeps its label as long as it fits.
+            val all=labelledHeaderActions(maxWidth,640.dp)
+            val add=all || labelledHeaderActions(maxWidth,400.dp)
+            PageTitle("Kênh của tôi") {
+                HeaderAction("Làm mới",AppIcons.Autorenew,all,enabled=!board.busy && count>0,emphasis=Emphasis.Tonal) { board.refresh() }
+                HeaderAction("Nhập danh sách",AppIcons.Folder,all,enabled=!board.busy,semantic="Nhập danh sách kênh từ tệp",onClick=onImport)
+                HeaderAction("Thêm kênh",Icons.Outlined.Add,add,enabled=!board.busy,emphasis=Emphasis.Filled,onClick=onAdd)
+            }
         }
+        if(none) Text("Video mới từ các kênh bạn theo dõi. Danh sách chỉ lưu trên máy này, không cần tài khoản. Ứng dụng kết nối nguồn khi bạn làm mới, khi tải ảnh video và khi kiểm tra phụ đề lúc bật lọc.",
+            style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         BoardProgress(board)
         board.status?.let { s -> StatusBanner(s.text,s.error,s.offline,s.retry,board::dismiss) }
-        CaptionFilter(board.captionsOnly) { board.captionsOnly=it }
-        if(board.captionsOnly && unknown.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically,
+        if(filter) CaptionFilter(board.captionsOnly) { board.captionsOnly=it }
+        if(filter && board.captionsOnly && unknown.isNotEmpty()) Row(verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("Một số video chưa rõ phụ đề.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
             StudyButton("Kiểm tra phụ đề",AppIcons.ClosedCaption,Emphasis.Outlined,enabled=!board.busy,
@@ -304,8 +312,45 @@ private fun channelDetail(c:Channel,now:Long)=when {
 @Composable private fun ChannelRow(c:Channel,now:Long,onClick:()->Unit) =
     ListRow(c.name,channelDetail(c,now),AppIcons.Subscriptions,onClick=onClick)
 
-/** The uploads of one followed channel, with refresh and unfollow. */
-@OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
+/**
+ * The bar of a channel page: back, the channel's name and handle, refresh and unfollow, on one row
+ * instead of a bar with only the back button above three more rows.
+ */
+@Composable internal fun ChannelTopBar(m:Desk,goBack:()->Unit) {
+    val board=m.channels
+    val channels by remember(board) { board.dao.channels() }.collectOnMain(null)
+    val channel=channels?.firstOrNull { it.id==m.channelId }
+    val now=rememberMinuteClock()
+    val large=LocalDensity.current.fontScale>=LARGE_TEXT_SCALE
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labelled=labelledHeaderActions(maxWidth,600.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar).padding(start=4.dp,end=8.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            IconButton(onClick=goBack,modifier=Modifier.buttonSemantics("Quay lại",true,remember { ButtonFocus() },onClick=goBack)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
+            }
+            if(channel==null) return@Row
+            Column(Modifier.weight(1f).padding(start=4.dp)) {
+                Text(channel.name,Modifier.semantics { heading() },style=MaterialTheme.typography.titleLarge,
+                    maxLines=if(large) 2 else 1,overflow=TextOverflow.Ellipsis)
+                Text(listOfNotNull(channel.handle?.let { "@$it" },channelDetail(channel,now)).joinToString(" · "),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines=if(large) 2 else 1,overflow=TextOverflow.Ellipsis)
+            }
+            HeaderAction("Làm mới kênh này",AppIcons.Autorenew,labelled,enabled=!board.busy,emphasis=Emphasis.Tonal) {
+                board.refresh(listOf(channel.id))
+            }
+            HeaderAction("Bỏ theo dõi",AppIcons.DeleteOutline,labelled,semantic="Bỏ theo dõi ${channel.name}",danger=true) { confirm=true }
+        }
+    }
+    if(confirm && channel!=null) ConfirmDialog("Bỏ theo dõi kênh?",
+        "Danh sách video đã lưu của ${channel.name} sẽ bị xóa khỏi máy này. Sổ từ, lịch sử học và gói đã tải không thay đổi.",
+        "Bỏ theo dõi",destructive=true,onConfirm={ confirm=false; board.unfollow(channel); m.back() },onDismiss={ confirm=false })
+}
+
+/** The uploads of one followed channel; its bar ([ChannelTopBar]) holds refresh and unfollow. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ChannelPage(m:Desk,history:List<Lesson>,cards:List<Card>) {
     val board=m.channels
     val id=m.channelId
@@ -315,8 +360,7 @@ private fun channelDetail(c:Channel,now:Long)=when {
     val channel=channels?.firstOrNull { it.id==id }
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     val pad=pagePadding()
-    val now=remember(uploads) { System.currentTimeMillis() }
-    var confirm by rememberSaveable { mutableStateOf(false) }
+    val now=rememberMinuteClock()
     if(channels==null) return
     if(channel==null) {
         PageColumn {
@@ -330,15 +374,6 @@ private fun channelDetail(c:Channel,now:Long)=when {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=pad,end=pad,bottom=pad)) {
             item(key="header") {
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp),modifier=Modifier.padding(bottom=8.dp)) {
-                    Text(channel.name,Modifier.semantics { heading() },
-                        style=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.SemiBold))
-                    Text(listOfNotNull(channel.handle?.let { "@$it" },channelDetail(channel,now)).joinToString(" · "),
-                        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        StudyButton("Làm mới kênh này",AppIcons.Autorenew,Emphasis.Tonal,enabled=!board.busy) { board.refresh(listOf(channel.id)) }
-                        StudyButton("Bỏ theo dõi",AppIcons.DeleteOutline,Emphasis.Outlined,danger=true,
-                            semantic="Bỏ theo dõi ${channel.name}") { confirm=true }
-                    }
                     BoardProgress(board)
                     board.status?.let { s -> StatusBanner(s.text,s.error,s.offline,s.retry,board::dismiss) }
                 }
@@ -361,9 +396,6 @@ private fun channelDetail(c:Channel,now:Long)=when {
             }
         }
     }
-    if(confirm) ConfirmDialog("Bỏ theo dõi kênh?",
-        "Danh sách video đã lưu của ${channel.name} sẽ bị xóa khỏi máy này. Sổ từ, lịch sử học và gói đã tải không thay đổi.",
-        "Bỏ theo dõi",destructive=true,onConfirm={ board.unfollow(channel); m.back() },onDismiss={ confirm=false })
 }
 
 /** Follows a channel from a pasted link, @handle or UC ID. */

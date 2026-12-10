@@ -234,6 +234,7 @@ private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     Column(modifier.fillMaxSize()) {
         // The lesson's own bar also carries its title, study switch, bookmark and pack offer.
         if(m.page=="watch") WatchTopBar(m,goBack)
+        else if(m.page=="channel") ChannelTopBar(m,goBack)
         else if(!topLevel) Row(Modifier.fillMaxWidth().heightIn(min=Dimens.topBar).padding(start=4.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=goBack,modifier=Modifier.buttonSemantics("Quay lại",true,remember { ButtonFocus() },onClick=goBack)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack,contentDescription=null)
