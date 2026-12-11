@@ -77,7 +77,7 @@ class StudyPromptViewportTest {
         assertEquals(1, runBlocking { checkNotNull(dao.schedule(old.id)).revision })
         assertEquals(0, runBlocking { checkNotNull(dao.schedule(next.id)).revision })
         assertEquals("A new review prompt must start from the top", 0f, after, 0f)
-        ui.onNodeWithText("Ôn theo ngữ cảnh").assertIsDisplayed()
+        ui.onNodeWithText("Ôn tập").assertIsDisplayed()
         button("Nhớ").assertDoesNotExist()
     }
 

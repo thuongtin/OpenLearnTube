@@ -92,7 +92,7 @@ class RowSpaceUiTest {
         if(roomy) assertTrue("a tablet at default text keeps the actions on the word's line",beside)
         // The meaning has the card's full width under the word line, whichever way the actions land.
         assertTrue("meaning $meaning under the word line $head",meaning.top>=head.bottom)
-        for(label in listOf("Nghe nguồn","Sửa","Xóa thẻ")) {
+        for(label in listOf("Nghe lại đoạn gốc","Sửa","Xóa thẻ")) {
             val action=bounds(hasText(label) and hasClickAction())
             if(beside) {
                 // On the word's line, after the word, and above the meaning.
@@ -122,7 +122,7 @@ class RowSpaceUiTest {
         press("ticket")
         val term=hasText("ticket") and isHeading()
         ui.waitUntil(10000) { ui.onAllNodes(term).fetchSemanticsNodes().isNotEmpty() }
-        val speak=(hasText("Đọc bằng giọng EN") or hasText("Thiếu giọng EN cục bộ") or hasText("Đang kiểm tra giọng EN cục bộ…")) and
+        val speak=(hasText("Nghe cách đọc") or hasText("Máy chưa có giọng đọc tiếng Anh") or hasText("Đang kiểm tra giọng đọc tiếng Anh…")) and
             hasClickAction()
         val word=bounds(term);val action=bounds(speak)
         val sameLine=action.left>=word.right && action.center.y in word.top..word.bottom

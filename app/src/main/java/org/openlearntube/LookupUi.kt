@@ -177,7 +177,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         // Give a newly opened dialog a non-editing input-focus target before the editor.
         // Do not request focus when the selection or dictionary results change.
         val selected=voice
-        val label=when { !checked->"Đang kiểm tra giọng EN cục bộ…"; selected==null->"Thiếu giọng EN cục bộ"; else->"Đọc bằng giọng EN" }
+        val label=when { !checked->"Đang kiểm tra giọng đọc tiếng Anh…"; selected==null->"Máy chưa có giọng đọc tiếng Anh"; else->"Nghe cách đọc" }
         // The speak button follows the word on its line and wraps below it only when the line is full.
         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(s.term,Modifier.align(Alignment.CenterVertically).semantics { heading() }.focusable(),style=StudyType.term)
@@ -207,8 +207,11 @@ import kotlin.coroutines.EmptyCoroutineContext
         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             StudyButton("Thêm từ trước",enabled=s.first>0){m.adjust(s.first-1,s.last)}
             StudyButton("Thêm từ sau",enabled=s.last<s.spans.lastIndex){m.adjust(s.first,s.last+1)}
-            StudyButton("Bỏ từ đầu",enabled=s.first<s.last){m.adjust(s.first+1,s.last)}
-            StudyButton("Bỏ từ cuối",enabled=s.first<s.last){m.adjust(s.first,s.last-1)}
+            // A single word has nothing to drop, so the drop buttons appear only once the phrase has grown.
+            if(s.first<s.last) {
+                StudyButton("Bỏ từ đầu"){m.adjust(s.first+1,s.last)}
+                StudyButton("Bỏ từ cuối"){m.adjust(s.first,s.last-1)}
+            }
         }
         if(m.entries.size>1) {
             Text("Nghĩa trong từ điển",Modifier.semantics { heading() },style=MaterialTheme.typography.titleSmall)
