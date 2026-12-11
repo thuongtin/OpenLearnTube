@@ -17,6 +17,8 @@ internal data class PlayerProblem(val message:String,val canRetry:Boolean=true,v
 
 /** Shown under the player while a denied link is being resolved again on its own. */
 internal const val REFRESHING_LINK="Liên kết phát đã hết hạn. Đang lấy liên kết mới…"
+/** Shown when a denied link could not be replaced; the learner can retry. */
+internal const val DENIED_SPENT="Nguồn media từ chối liên kết phát (HTTP 403). Chưa lấy được liên kết mới để phát tiếp."
 
 /** The lesson's media comes from an online source that can resolve a fresh link, not the bundled sample. */
 internal fun refreshableLink(video:Video)=video.id!=Sample.id && (video.video ?: video.audio)?.startsWith("https://")==true
@@ -31,7 +33,7 @@ internal fun playerProblem(ctx:Context,video:Video,error:PlaybackException):Play
         http==429 -> PlayerProblem("Nguồn media giới hạn lượt phát (HTTP 429). Hãy quay lại sau.",false)
         // An expired stream link is denied, not gone: the same URL stays denied, a fresh one plays.
         http==403 && refreshableLink(video) -> PlayerProblem(
-            "Nguồn media từ chối liên kết phát (HTTP 403). Đã thử lấy liên kết mới nhưng chưa phát được.",
+            DENIED_SPENT,
             canRetry=false,canRefreshLink=true,refreshesOnItsOwn=true)
         http==401 || http==403 -> PlayerProblem("Nguồn media từ chối truy cập (HTTP $http).",false)
         http==404 || http==410 -> PlayerProblem("Liên kết media không còn khả dụng (HTTP $http).",

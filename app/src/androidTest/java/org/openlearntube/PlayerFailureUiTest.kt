@@ -202,14 +202,14 @@ class PlayerFailureUiTest {
         }
     }
 
-    private fun deniedLesson(id:String,resolve:(Int)->String):Pair<Desk,AtomicInteger>{
+    private fun deniedLesson(id:String,policy:LinkRefreshPolicy=LinkRefreshPolicy(),resolve:(Int)->String):Pair<Desk,AtomicInteger>{
         val resolves=AtomicInteger()
         lateinit var desk:Desk
         ui.runOnUiThread {
             desk=Desk(ui.activity.application,resolveSource={ key ->
                 check(key==id)
                 Sample.read(ctx).copy(id=key,video=resolve(resolves.incrementAndGet()),audio=null)
-            }){ _,_->emptyList() }
+            },linkRefresh=policy){ _,_->emptyList() }
             ui.activity.setContent{App(desk)}
             desk.open(id,start)
         }
@@ -266,7 +266,7 @@ class PlayerFailureUiTest {
     /** A source that keeps denying is asked a limited number of times; then the learner sees why and can retry. */
     @Test fun deniedLinkStopsAfterItsAttemptsAndOffersRetry(){
         val id="fixture_dd7"
-        val spent="Nguồn media từ chối liên kết phát (HTTP 403). Đã thử lấy liên kết mới nhưng chưa phát được."
+        val spent=DENIED_SPENT
         PlayerFixtureOrigin(ctx).use { denied ->
             PlayerFixtureOrigin(ctx).use { healthy ->
                 denied.mode=403
@@ -291,6 +291,61 @@ class PlayerFailureUiTest {
                 assertFalse(present(spent))
                 assertEquals(1,runBlocking{dao.history().first().count{it.id==id}})
                 log("deniedSpent http=403 resolves=3 deniedGets=3 retryResolves=4 firstPlayingMs=$first")
+                denied.healthy();healthy.healthy()
+            }
+        }
+    }
+
+    /** Captions published while a denied link waits out its backoff replace the Video, not the failed item. */
+    @Test fun deniedLinkRefreshFollowsCaptionsPublishedMeanwhile(){
+        val id="fixture_dd8"
+        PlayerFixtureOrigin(ctx).use { denied ->
+            PlayerFixtureOrigin(ctx).use { healthy ->
+                denied.mode=403
+                val (_,resolves)=deniedLesson(id,LinkRefreshPolicy(listOf(3_000L,4_000L))){ n -> if(n==1) denied.url else healthy.url }
+                until{present(REFRESHING_LINK)}
+                val engine=ui.runOnIdle{Playback.running.value!!.engine}
+                val first=firstPlaying(engine,id,healthy.url) {
+                    ui.runOnIdle {
+                        // As prepareCaptions does: a new Video for the same lesson, the media item untouched.
+                        val current=checkNotNull(Playback.activeSource.value)
+                        assertEquals(1,resolves.get())
+                        Playback.activeSource.value=current.copy(title=current.title+" ")
+                    }
+                }
+                assertTrue("First playing position $first",first in start-100..start+500)
+                assertEquals(2,resolves.get())
+                assertEquals(1,denied.requests.get())
+                log("deniedCaptions resolves=2 deniedGets=1 firstPlayingMs=$first")
+                denied.healthy();healthy.healthy()
+            }
+        }
+    }
+
+    /** Leaving the player while a denied link waits out its backoff keeps the learner where they went. */
+    @Test fun leavingDuringDeniedLinkBackoffStopsTheRefresh(){
+        val id="fixture_dd9"
+        PlayerFixtureOrigin(ctx).use { denied ->
+            PlayerFixtureOrigin(ctx).use { healthy ->
+                denied.mode=403
+                val (desk,resolves)=deniedLesson(id,LinkRefreshPolicy(listOf(3_000L,4_000L))){ n -> if(n==1) denied.url else healthy.url }
+                until{present(REFRESHING_LINK)}
+                val left=ui.runOnIdle { desk.back(); desk.page }
+                assertTrue("Back leaves the player",left!="watch")
+                // Longer than the first backoff: a pending refresh would reopen the lesson by now.
+                Thread.sleep(5000)
+                val engine=ui.runOnIdle{Playback.running.value!!.engine}
+                assertEquals(left,ui.runOnIdle{desk.page})
+                assertEquals("No fresh link after leaving",1,resolves.get())
+                assertEquals(1,denied.requests.get())
+                assertFalse(ui.runOnIdle{engine.isPlaying})
+                ui.runOnIdle{desk.navigate("watch")}
+                expect(DENIED_SPENT,false)
+                assertFalse(present(REFRESHING_LINK))
+                val first=firstPlaying(engine,id,healthy.url) { click("Thử lại") }
+                assertTrue("First playing position $first",first in start-100..start+500)
+                assertEquals(2,resolves.get())
+                log("deniedLeft page=$left resolves=1 retryResolves=2 firstPlayingMs=$first")
                 denied.healthy();healthy.healthy()
             }
         }

@@ -41,6 +41,8 @@ class Desk internal constructor(
     channelSource:ChannelSource = YoutubeChannels,
     /** The image of an upload by video ID; null when the source has none. */
     thumbnailSource:(String)->ByteArray? = YoutubeThumbnails::fetch,
+    /** How often and how soon a denied stream link is resolved again on its own. */
+    private val linkRefresh:LinkRefreshPolicy = LinkRefreshPolicy(),
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -519,7 +521,6 @@ class Desk internal constructor(
         return openRequest(expected.id,null,null,true,true,false,item)
     }
 
-    private val linkRefresh=LinkRefreshPolicy()
     private var linkRefreshJob:Job?=null
     private var linkRefreshToken=0L
     /** A denied link is being resolved again, waiting out its backoff or loading the fresh link. */
@@ -529,14 +530,15 @@ class Desk internal constructor(
     private fun refreshDeniedLink(service:Playback,error:PlaybackException) {
         val expected=service.source ?: return
         val item=service.engine.currentMediaItem ?: return
+        // Only on the player: a refresh reopens the lesson there, so it must not pull the learner back.
         if(Playback.running.value!==service || service.engine.playerError!==error || refreshDenied(item) ||
             !playerProblem(app,expected,error).refreshesOnItsOwn)return
         val wait=linkRefresh.next(expected.id,SystemClock.elapsedRealtime())
         if(wait==null) {
-            android.util.Log.i("OLT-Player","link refresh spent id=${expected.id}")
+            android.util.Log.i("OLT-Player","link refresh spent")
             return
         }
-        android.util.Log.i("OLT-Player","link refresh in ${wait}ms id=${expected.id}")
+        android.util.Log.i("OLT-Player","link refresh in ${wait}ms")
         startLinkRefresh(wait,expected,error)
     }
 
@@ -544,12 +546,16 @@ class Desk internal constructor(
     internal fun retryDeniedLink(expected:Video,error:PlaybackException)=startLinkRefresh(0,expected,error)
 
     private fun startLinkRefresh(wait:Long,expected:Video,error:PlaybackException) {
+        val service=player ?: return
+        val item=service.engine.currentMediaItem ?: return
         linkRefreshJob?.cancel()
         val token=++linkRefreshToken
         refreshingLink=true
         linkRefreshJob=viewModelScope.launch {
             try {
                 delay(wait)
+                // Captions finishing meanwhile publish a new Video for the same failed item; the attempt
+                // belongs to that item and error, so it follows the lesson's current source.
                 refreshFailedLink(expected,error)?.join()
             } finally {
                 // A newer attempt owns the flag; this one may finish before its job is even stored.
