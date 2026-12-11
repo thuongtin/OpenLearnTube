@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -35,8 +36,12 @@ internal class SourceLoadPolicy:DefaultLoadErrorHandlingPolicy() {
         if(terminalUrl(loadErrorInfo)) null else super.getFallbackSelectionFor(fallbackOptions,loadErrorInfo)
 }
 
+/** How far short of a sentence's stop the playhead may be when its stop message runs; a seek since then moves it further. */
+private const val STOP_SLACK_MS=100L
+
 internal enum class CueMode { ONCE, LOOP, CARD }
-internal data class CuePlayback(val line:Line,val mode:CueMode)
+/** A sentence heard on its own; [stop] is where its speech ends, at or before [Line.end] (see [CueStop]). */
+internal data class CuePlayback(val line:Line,val mode:CueMode,val stop:Long=line.end)
 
 class Playback:MediaSessionService() {
     private lateinit var session:MediaSession
@@ -82,8 +87,9 @@ class Playback:MediaSessionService() {
             override fun onPositionDiscontinuity(old:Player.PositionInfo,new:Player.PositionInfo,reason:Int) {
                 if(reason==Player.DISCONTINUITY_REASON_SEEK) {
                     historyResume=null
-                    val cue=segment
-                    if(cue==null || new.positionMs !in cue.start until cue.end) {
+                    // Past the stop is the next sentence's speech, even while this caption is still up.
+                    val cue=cuePlayback
+                    if(cue==null || new.positionMs !in cue.line.start until cue.stop) {
                         continuous()
                         // A seek out of a card's sentence that keeps playing never pauses, so the
                         // lesson takes over here rather than on the next start of playback.
@@ -118,11 +124,13 @@ class Playback:MediaSessionService() {
         val intent=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
         session=MediaSession.Builder(this,engine).setSessionActivity(intent).build()
         running.value=this
+        // The stop message ends a sentence on time; this check is the fallback for a stop the
+        // message cannot see, such as a sentence chosen while the playhead is already past its stop.
         scope.launch {
             while(isActive) {
                 delay(50)
                 val pos=engine.currentPosition
-                segment?.let { if(engine.isPlaying && pos>=it.end) { finishSegment() } }
+                cuePlayback?.let { if(engine.isPlaying && pos>=it.stop) finishSegment() }
             }
         }
         // A queued Room write must never suspend the playback boundary checks.
@@ -203,31 +211,53 @@ class Playback:MediaSessionService() {
     private fun finishSegment() {
         val active=cuePlayback ?:return
         if(active.mode==CueMode.LOOP){ engine.seekTo(active.line.start);engine.play() }
-        else { engine.pause();cuePlayback=null;studied=active.line }
+        else { engine.pause();setCue(null);studied=active.line }
     }
     private fun configureSegment(cue:CuePlayback) {
-        studied=cue.line; cuePlayback=cue
+        studied=cue.line; setCue(cue)
+    }
+    @OptIn(UnstableApi::class) private var stopMessage:PlayerMessage?=null
+    /**
+     * Every change of [cuePlayback] goes through here, so the stop message always matches it. The
+     * message is delivered by the playback thread when the audio reaches [CuePlayback.stop], within
+     * about 10 ms, where polling the position from the main thread overshot by up to a frame of UI
+     * work plus the poll interval. It stays armed, so a loop meets it again on every pass.
+     */
+    @OptIn(UnstableApi::class)
+    private fun setCue(cue:CuePlayback?) {
+        val armed=cuePlayback
+        cuePlayback=cue
+        if(cue!=null && armed!=null && cue.stop==armed.stop && cue.line.start==armed.line.start && stopMessage?.isCanceled==false) return
+        stopMessage?.cancel(); stopMessage=null
+        if(cue==null) return
+        val stop=cue.stop
+        stopMessage=engine.createMessage { _,_ ->
+            // A seek on the main thread may have moved the playhead since the message left.
+            if(cuePlayback?.stop==stop && engine.currentPosition>=stop-STOP_SLACK_MS) finishSegment()
+        }.setPosition(engine.currentMediaItemIndex,stop).setLooper(mainLooper).setDeleteAfterDelivery(false).send()
     }
     internal fun listenCue(cue:CuePlayback) {
         configureSegment(cue)
         if(cue.mode==CueMode.CARD) sample=true else leaveSample()
         engine.seekTo(cue.line.start); engine.play()
     }
-    fun listen(cue:Line,repeat:Boolean) = listenCue(CuePlayback(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
-    fun continuous() { cuePlayback=null;studied=null }
+    fun listen(cue:Line,repeat:Boolean) = listenCue(cueOf(cue,if(repeat) CueMode.LOOP else CueMode.ONCE))
+    /** [line] of the open lesson heard on its own, stopping where its speech ends rather than where its caption does. */
+    private fun cueOf(line:Line,mode:CueMode)=CuePlayback(line,mode,CueStop.of(source?.en?.lines.orEmpty(),line))
+    fun continuous() { setCue(null);studied=null }
     /** Points the sentence being studied at [lines], the same cues with new word timing. */
     fun retime(lines:List<Line>) {
-        cuePlayback?.let { c -> lines.sameCue(c.line)?.let { cuePlayback=c.copy(line=it) } }
+        cuePlayback?.let { c -> lines.sameCue(c.line)?.let { setCue(c.copy(line=it)) } }
         studied?.let { s -> lines.sameCue(s)?.let { studied=it } }
     }
     // Turning the loop off lets the current sentence finish once instead of jumping away.
     internal fun stopLoop() {
         val active=cuePlayback ?:return
-        if(active.mode==CueMode.LOOP) cuePlayback=active.copy(mode=CueMode.ONCE)
+        if(active.mode==CueMode.LOOP) setCue(active.copy(mode=CueMode.ONCE))
     }
     // Leaving continuous playback pauses at the end of the sentence that is playing.
     internal fun stopAfter(line:Line) {
-        if(cuePlayback==null) configureSegment(CuePlayback(line,CueMode.ONCE))
+        if(cuePlayback==null) configureSegment(cueOf(line,CueMode.ONCE))
     }
     override fun onGetSession(controllerInfo:MediaSession.ControllerInfo)=session
     /** The platform session system controls and the notification read, for checking what they are told. */

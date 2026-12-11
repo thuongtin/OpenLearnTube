@@ -547,6 +547,9 @@ class Desk internal constructor(
             if(resolved!==local && resolved!==retained?.source) channels.learn(resolved)
             // Word timing heard on this device earlier, or captions made here for a video without them.
             val v=if(retained==null) dao.withHeard(resolved) else resolved
+            // A sentence asked for here, a card's or one kept across a resume prompt, stops where its
+            // speech ends. Its track may still be loading, so the cues cached for the lesson count too.
+            val askedCue=cue?.let { c -> c.copy(stop=CueStop.of(cueLines(id,v,c.line),c.line)) }
             val service=retained ?: withTimeout(8000) { Playback.running.filterNotNull().first() }
             fun retainedStillUsable()=service.engine.let { e ->
                 service.source?.id==id && e.currentMediaItem===item && e.playerError==null &&
@@ -570,7 +573,7 @@ class Desk internal constructor(
                     (refreshItem!=null && (previous!=id || service.engine.currentMediaItem!==refreshItem)))
                     throw IOException("Playback changed before open")
                 val livePosition=previous?.let { service.engine.currentPosition.coerceAtLeast(0) }
-                val activeCue=if(refreshItem!=null) service.cuePlayback else cue
+                val activeCue=if(refreshItem!=null) service.cuePlayback else askedCue
                 // Resolve-time mode changes belong to the failed item until its replacement is committed.
                 val refreshStart=if(refreshItem!=null) {
                     val position=checkNotNull(livePosition)
@@ -614,6 +617,9 @@ class Desk internal constructor(
             }
         }
     }
+    /** The English cues [line] belongs to: the open track, or the cues cached when the lesson was last open. */
+    private suspend fun cueLines(id:String,v:Video,line:Line):List<Line> =
+        v.en?.lines?.takeIf { it.sameCue(line)!=null } ?: dao.captionCues(id,"en").map { Line(it.start,it.end,it.text) }
     private var captionsFor:Video?=null
     var captionLoading by mutableStateOf(false); private set
     fun prepareCaptions(v:Video) {
