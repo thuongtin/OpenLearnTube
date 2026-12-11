@@ -98,11 +98,11 @@ class CardSentenceUiTest {
     @Test fun vocabularyListenPlaysOnlyTheCardsSentence() {
         seed()
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         awaitPlayingTheSentence()
-        assertStaysOn("vocab", "Nghe nguồn")
+        assertStaysOn("vocab", "Nghe lại đoạn gốc")
         assertStopsAtTheSentenceEnd()
-        assertStaysOn("vocab", "Nghe nguồn")
+        assertStaysOn("vocab", "Nghe lại đoạn gốc")
     }
 
     @Test fun reviewReplayPlaysOnlyTheCardsSentenceOnTheCard() {
@@ -147,7 +147,7 @@ class CardSentenceUiTest {
         runBlocking { dao.visit(stop) }
         seed()
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         awaitPlayingTheSentence()
         assertStopsAtTheSentenceEnd()
         // Wait past several checkpoints: none of them records the sentence as the lesson's place.
@@ -172,7 +172,7 @@ class CardSentenceUiTest {
         runBlocking { dao.visit(Lesson(Sample.id, title, 4000, System.currentTimeMillis())) }
         seed(6000, 9000, "The train is on time.")
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         ui.waitUntil(15_000) { ui.runOnIdle { engine().let { it.playbackState == Player.STATE_ENDED || (!it.isPlaying && it.currentPosition >= 8800) } } }
         ui.runOnIdle { assertTrue(requireNotNull(Playback.running.value).sample) }
         ui.openTab("Hôm nay")
@@ -186,7 +186,7 @@ class CardSentenceUiTest {
         clearHistory()
         seed()
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         awaitPlayingTheSentence()
         assertStopsAtTheSentenceEnd()
         assertNull(runBlocking { dao.lesson(Sample.id) })
@@ -202,7 +202,7 @@ class CardSentenceUiTest {
         clearHistory()
         seed()
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         awaitPlayingTheSentence()
         systemControls().seekTo(1000)
         ui.waitUntil(10_000) { !sample() && runBlocking { dao.lesson(Sample.id) } != null }
@@ -215,7 +215,7 @@ class CardSentenceUiTest {
     @Test fun aSharedChannelLinkStopsTheSentence() {
         seed()
         ui.openTab("Sổ từ")
-        press("Nghe nguồn")
+        press("Nghe lại đoạn gốc")
         awaitPlayingTheSentence()
         ui.runOnIdle { desk.receiveSharedText("https://www.youtube.com/@fixtureenglish") }
         ui.runOnIdle {

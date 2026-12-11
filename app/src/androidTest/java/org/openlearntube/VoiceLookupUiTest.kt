@@ -117,9 +117,9 @@ class VoiceLookupUiTest {
         val fd=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
         return android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use{it.readText().trim()}
     }
-    private val pendingVoice="Đang kiểm tra giọng EN cục bộ…"
-    private val missingVoice="Thiếu giọng EN cục bộ"
-    private val localVoice="Đọc bằng giọng EN"
+    private val pendingVoice="Đang kiểm tra giọng đọc tiếng Anh…"
+    private val missingVoice="Máy chưa có giọng đọc tiếng Anh"
+    private val localVoice="Nghe cách đọc"
 
     private fun awaitVoiceLabel(mode:String,expected:String,positioned:Boolean=false):AccessibilityNodeInfo {
         // The label changes in place. A page scroll during the Binder response can

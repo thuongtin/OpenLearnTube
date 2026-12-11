@@ -364,7 +364,7 @@ internal val CARD_ACTIONS_NEED=280.dp
     val scheme=MaterialTheme.colorScheme
     val actions=@Composable {
         Row {
-            CardAction("Nghe nguồn",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
+            CardAction("Nghe lại đoạn gốc",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
             CardAction("Sửa",Icons.Outlined.Edit,scheme.primary,onClick=edit)
             CardAction("Xóa thẻ",AppIcons.DeleteOutline,scheme.error,onClick=delete)
         }
@@ -408,9 +408,9 @@ internal val CARD_ACTIONS_NEED=280.dp
         StudyButton("Tìm video",Icons.Outlined.Search) { m.navigate("search") }
     }
 
-/** The vocabulary destination: saved cards with search, edit and delete. */
+/** The vocabulary destination: saved cards with search, edit and delete. [due] cards add a way into review. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun Vocab(m:Desk,cards:List<Card>) {
+@Composable fun Vocab(m:Desk,cards:List<Card>,due:Int=0) {
     var filter by rememberSaveable {mutableStateOf("")};var editing by remember {mutableStateOf<Card?>(null)}
     var confirm by remember {mutableStateOf<Confirm?>(null)}
     val normalizedFilter=remember(filter){normalizeStudyText(filter)}
@@ -440,8 +440,12 @@ internal val CARD_ACTIONS_NEED=280.dp
                     PageTitle("Sổ từ")
                     OutlinedTextField(filter,{filter=it},Modifier.fillMaxWidth(),label={Text("Tìm từ, nghĩa hoặc câu")},
                         leadingIcon={Icon(Icons.Outlined.Search,null)},singleLine=true,shape=RoundedCornerShape(28.dp))
-                    Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
-                        Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The count shares its line with the review entry, so cards that are due are one tap from Ôn tập.
+                    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.heightIn(min=Dimens.touch),contentAlignment=Alignment.CenterStart) {
+                            Text("${cards.size} thẻ",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if(due>0) StudyButton("Ôn $due thẻ đến hạn",AppIcons.Style,Emphasis.Tonal) { m.navigate("review") }
                     }
                 }
             }

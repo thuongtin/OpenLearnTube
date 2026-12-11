@@ -114,6 +114,8 @@ class Desk internal constructor(
     private var captionsFromLesson=false
     /** The lesson's own Back destination, kept while caption settings opened from it are shown. */
     private var captionsPlayerReturn:String?=null
+    /** The page Ôn tập returns to: the notebook when it opened review, otherwise Today. */
+    private var reviewReturn="home"
     /**
      * A channel link another app shared, waiting for the learner to confirm the follow.
      * Nothing is requested or stored until they do.
@@ -125,6 +127,7 @@ class Desk internal constructor(
         sharedChannel=null
         leaveSourceRoute()
         stopCardSample()
+        if(destination=="review") reviewReturn=if(page=="vocab") "vocab" else "home"
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
@@ -163,6 +166,7 @@ class Desk internal constructor(
         navigate(when(page) {
             "watch" -> returnPage ?: "home"
             "channel" -> channelReturn
+            "review" -> reviewReturn
             in settingsPages -> "settings"
             else -> "home"
         })

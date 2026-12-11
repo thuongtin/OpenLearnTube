@@ -218,7 +218,7 @@ private fun contentMax(page:String)=when(page) {
 
 /** The title, and an optional subtitle, of a pushed page; the watch page shows its own identity. */
 private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
-    "review" -> "Ôn theo ngữ cảnh" to null
+    "review" -> "Ôn tập" to null
     "quiz" -> "Quiz từ sổ từ" to "Không đổi lịch ôn"
     "settings" -> "Cài đặt" to null
     "licenses" -> "Quyền riêng tư và giấy phép" to null
@@ -293,7 +293,7 @@ internal val freshPages=setOf("review","quiz")
     "channels" -> ChannelsPage(m,history,cards.orEmpty())
     "channel" -> ChannelPage(m,history,cards.orEmpty())
     "library" -> Library(m,packs,history)
-    "vocab" -> Vocab(m,cards.orEmpty())
+    "vocab" -> Vocab(m,cards.orEmpty(),due?.size ?: 0)
     "review" -> Review(m,due,cards,sitting,day)
     "quiz" -> Quiz(m,cards.orEmpty())
     "settings" -> SettingsPage(m)
