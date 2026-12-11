@@ -694,7 +694,7 @@ class Desk internal constructor(
         val v=video ?:return; if(activeDownload!=null)return
         if("en" in v.savedCaptions){ message="Bản lời EN đã lưu chỉ dùng để học phiên này."; return }
         if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
-        val vi=showVi && "vi" !in v.savedCaptions
+        val vi=viSync.wanted(showVi) && "vi" !in v.savedCaptions
         val started=ActiveDownload(v.title,kind,Transfer(0,null))
         activeDownload=started
         transferJob=viewModelScope.launch {

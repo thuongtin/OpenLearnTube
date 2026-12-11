@@ -142,4 +142,18 @@ class TrackSyncTest {
         assertEquals(ViSync.Outcome(false,announce=true),sync.check(video("p",track(pepper.en),track(pepper.vi,"vi")),true))
         assertNotNull(TrackSync.agreement(pepper.en,pepper.vi))
     }
+
+    @Test fun anOfflinePackStillWantsViWhenOnlyTheAutomaticHidingTurnedItOff() {
+        val pepper=real.getValue("aDblEBU41nA")
+        val sync=ViSync()
+        assertTrue(sync.wanted(true))
+        assertFalse(sync.wanted(false))
+        // Hidden for being out of step: the learner never chose that, so a download keeps the track.
+        assertEquals(ViSync.Outcome(false,announce=true),sync.check(video("p",track(pepper.en),track(pepper.vi,"vi")),true))
+        assertTrue(sync.wanted(false))
+        // Turning it back on and then off again is the learner's own choice and excludes it.
+        sync.chose()
+        assertFalse(sync.wanted(false))
+        assertTrue(sync.wanted(true))
+    }
 }

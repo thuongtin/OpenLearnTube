@@ -71,6 +71,9 @@ internal class ViSync {
         return Outcome(false,announce=true)
     }
 
+    /** Whether the learner wants Vietnamese captions: hiding it for being out of step is not their choice. */
+    fun wanted(showVi:Boolean)=showVi || autoHidden
+
     /** The learner chose to show or hide the line, so it no longer follows the automatic hiding. */
     fun chose() { autoHidden=false }
 }
