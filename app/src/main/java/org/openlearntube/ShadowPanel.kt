@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean
             original=withContext(Dispatchers.IO) {
                 val wav=File.createTempFile("reference",".wav",ctx.cacheDir)
                 try {
-                    decodeToWav(File(requireNotNull(Uri.parse(source).path)),wav,cue.start until cue.end)
+                    decodeToWav(File(requireNotNull(source.toUri().path)),wav,cue.start until cue.end)
                     require(wav.length() in 46L..640100L)
                     val buffer=ByteBuffer.wrap(wav.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
                     buffer.position(Pcm.HEADER)
