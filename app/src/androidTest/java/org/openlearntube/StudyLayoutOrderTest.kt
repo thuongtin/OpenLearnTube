@@ -16,7 +16,7 @@ class StudyLayoutOrderTest {
     // the listen controls in a footer below it, so a learner reaches the sentence before the list.
     @Test fun studyCardPrecedesTranscriptAndListenStaysInFooter() {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
         press("Bật chế độ Học")

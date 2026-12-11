@@ -63,7 +63,7 @@ class WordHighlightUiTest {
 
     /** Opens the sample lesson in study mode, paused at the start. */
     private fun openSample() {
-        button("Học thử bài mẫu cục bộ").performScrollTo().performClick()
+        button("Học thử bài mẫu").performScrollTo().performClick()
         ui.waitUntil(15_000) { exists(hasText("Bật chế độ Học") and hasClickAction()) }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(0) } }
         button("Bật chế độ Học").performClick()

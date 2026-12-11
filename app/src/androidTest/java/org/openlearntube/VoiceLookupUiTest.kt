@@ -175,7 +175,7 @@ class VoiceLookupUiTest {
         val dao=StudyDb.get(ctx).dao()
         phase("open-sample")
         // A card saved by an earlier mode adds the review row above the sample on Today.
-        click("Học thử bài mẫu cục bộ",forward)
+        click("Học thử bài mẫu",forward)
         phase("enable-study")
         click("Bật chế độ Học")
         phase("scroll-to-cue")

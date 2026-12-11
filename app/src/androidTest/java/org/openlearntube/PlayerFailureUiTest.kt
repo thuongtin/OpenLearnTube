@@ -42,7 +42,7 @@ class PlayerFailureUiTest {
         ui.runOnIdle{Playback.running.value!!.open(Sample.read(ctx).copy(video=url,audio=null),start)}
     }
     private fun sample(){
-        click("Học thử bài mẫu cục bộ");until{present("Bật chế độ Học")}
+        click("Học thử bài mẫu");until{present("Bật chế độ Học")}
     }
     private fun expect(label:String,canRetry:Boolean){
         until{ui.runOnIdle{Playback.running.value?.engine?.playerError!=null}}

@@ -90,7 +90,7 @@ internal fun isTopLevel(page:String)=destinations.any { it.page==page }
 private fun contentMax(page:String)=when(page) {
     "review" -> Dimens.reviewMax
     "quiz" -> Dimens.quizMax
-    "licenses","restore","captions" -> Dimens.secondaryMax
+    "settings","licenses","restore","captions" -> Dimens.secondaryMax
     else -> null
 }
 
@@ -220,6 +220,7 @@ private fun contentMax(page:String)=when(page) {
 private fun pageTitle(page:String):Pair<String,String?>? = when(page) {
     "review" -> "Ôn theo ngữ cảnh" to null
     "quiz" -> "Quiz từ sổ từ" to "Không đổi lịch ôn"
+    "settings" -> "Cài đặt" to null
     "licenses" -> "Quyền riêng tư và giấy phép" to null
     "restore" -> "Khôi phục dữ liệu học" to null
     "captions" -> "Phụ đề trên máy" to null
@@ -295,6 +296,7 @@ internal val freshPages=setOf("review","quiz")
     "vocab" -> Vocab(m,cards.orEmpty())
     "review" -> Review(m,due,cards,sitting,day)
     "quiz" -> Quiz(m,cards.orEmpty())
+    "settings" -> SettingsPage(m)
     "licenses" -> Notices()
     "restore" -> RestorePage(m)
     "captions" -> CaptionSettings(m.captions)

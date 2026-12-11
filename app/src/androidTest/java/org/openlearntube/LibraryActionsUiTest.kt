@@ -385,7 +385,7 @@ class LibraryActionsUiTest {
         Log.i("OLT-Library", "coldFinalPackReady=true")
         ui.openTab("Hôm nay")
         // Today shows its empty state for a notebook without cards; the counters appear once a card exists.
-        ui.waitUntil(10_000) { ui.onAllNodesWithText("Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên.").fetchSemanticsNodes().size == 1 }
+        ui.waitUntil(10_000) { ui.onAllNodesWithText("Sổ từ đang trống. Mở một bài, chạm vào một từ trong phụ đề rồi lưu từ đầu tiên.").fetchSemanticsNodes().size == 1 }
         checkpoint("coldFinal",s)
     }
 }

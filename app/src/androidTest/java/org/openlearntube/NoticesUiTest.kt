@@ -36,6 +36,7 @@ class NoticesUiTest {
         fun click(label:String) = ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
         monitors.forEach(instrumentation::addMonitor)
         try {
+            click("Cài đặt")
             click("Quyền riêng tư và giấy phép")
             ui.onNodeWithText("Giấy phép").assertIsDisplayed()
             ui.onNodeWithText("en-vi.archive",substring=true).performScrollTo().assertIsDisplayed()
@@ -53,6 +54,8 @@ class NoticesUiTest {
             ui.runOnIdle { assertEquals(listOf(1,1,0),monitors.map{it.hits}) }
             Log.i("OLT-Notices","twoExpectedSourceIntentsIntercepted=true")
             ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            // Back returns to Settings, which opened the page, rather than to Today.
+            ui.onNode(hasText("Cài đặt") and isHeading()).assertIsDisplayed()
             ui.onNodeWithText("Quyền riêng tư và giấy phép").performScrollTo().assertIsDisplayed()
         } finally {
             monitors.forEach(instrumentation::removeMonitor)
@@ -78,6 +81,7 @@ class NoticesUiTest {
         fun click(label:String) = ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
         instrumentation.addMonitor(monitor)
         try {
+            click("Cài đặt")
             click("Quyền riêng tư và giấy phép")
             ui.onNodeWithText("AndroidX, Media3, OkHttp và nanojson: Apache-2.0.",substring=true).assertExists()
             click("Đọc giấy phép thư viện offline")

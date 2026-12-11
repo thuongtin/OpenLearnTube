@@ -52,7 +52,7 @@ class NowPlayingStripUiTest {
     private fun back() = ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test fun leavingThePlayerKeepsPauseAndAWayBackWithoutARepeatedResumeCard() {
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15_000) { ui.runOnIdle {
             engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
         } }
@@ -66,7 +66,7 @@ class NowPlayingStripUiTest {
         // The state and place sit on the short label line, where a long title cannot push them out of view.
         ui.waitUntil(5_000) { ui.onAllNodesWithText("Dừng ở 0:0", substring = true).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
-        ui.onAllNodes(hasText("Tiếp tục: Bài mẫu cục bộ", substring = true)).assertCountEquals(0)
+        ui.onAllNodes(hasText("Tiếp tục: Bài mẫu", substring = true)).assertCountEquals(0)
 
         ui.openTab("Thư viện")
         strip("Về trình phát").assertIsDisplayed()
@@ -87,7 +87,7 @@ class NowPlayingStripUiTest {
      * retry the failed item, while Continue opens the lesson again and loads a healthy source.
      */
     @Test fun aFailedLessonKeepsTheResumeCardThatOpensItAgain() {
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15_000) { ui.runOnIdle {
             engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
         } }
@@ -105,7 +105,7 @@ class NowPlayingStripUiTest {
         ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
 
         strip("Về trình phát").assertIsDisplayed()
-        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        val resume = hasText("Tiếp tục: Bài mẫu", substring = true) and hasClickAction()
         ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(resume).performScrollTo().performClick()
         ui.waitUntil(15_000) { ui.runOnIdle {
@@ -120,7 +120,7 @@ class NowPlayingStripUiTest {
      * place, while the strip only returns to the stream. The sample plays from its bundled asset, as a stream does.
      */
     @Test fun aPackSavedForTheStreamedLessonKeepsTheResumeCard() {
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15_000) { ui.runOnIdle {
             engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
         } }
@@ -128,11 +128,11 @@ class NowPlayingStripUiTest {
         back()
         ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "home" } }
         strip("Về trình phát").assertIsDisplayed()
-        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        val resume = hasText("Tiếp tục: Bài mẫu", substring = true) and hasClickAction()
         ui.waitForIdle()
         ui.onAllNodes(resume).assertCountEquals(0)
 
-        val pack = OfflinePack(Sample.id, "audio", "strip-pack-${System.nanoTime()}", "Bài mẫu cục bộ")
+        val pack = OfflinePack(Sample.id, "audio", "strip-pack-${System.nanoTime()}", "Bài mẫu")
         runBlocking { dao.record(pack) }
         try {
             ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
@@ -147,7 +147,7 @@ class NowPlayingStripUiTest {
      * Continue plays the lesson on from the live place without the loop.
      */
     @Test fun aPausedSentenceLoopKeepsTheResumeCardThatPlaysOn() {
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15_000) { ui.runOnIdle {
             engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
         } }
@@ -162,7 +162,7 @@ class NowPlayingStripUiTest {
         strip("Về trình phát").assertIsDisplayed()
         assertEquals(CueMode.LOOP, ui.runOnIdle { Playback.running.value?.cuePlayback?.mode })
 
-        val resume = hasText("Tiếp tục: Bài mẫu cục bộ", substring = true) and hasClickAction()
+        val resume = hasText("Tiếp tục: Bài mẫu", substring = true) and hasClickAction()
         ui.waitUntil(5_000) { ui.onAllNodes(resume).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(resume).performScrollTo().performClick()
         ui.waitUntil(10_000) { ui.runOnIdle { desk.page == "watch" } }
@@ -176,7 +176,7 @@ class NowPlayingStripUiTest {
      * can be played again and not while that would do nothing, here while another open is loading.
      */
     @Test fun theStripOffersPlayAfterAFailureOnlyWhenATapWouldRetry() {
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15_000) { ui.runOnIdle {
             engine().let { it.isPlaying && it.currentMediaItem?.mediaId == Sample.id }
         } }

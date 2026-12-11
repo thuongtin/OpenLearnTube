@@ -90,7 +90,7 @@ class LookupSaveFooterUiTest {
         fun cards()=runBlocking {desk.dao.cards().first().filter(::matches)}
         assertTrue("The fixture card must not already exist",cards().isEmpty())
         try {
-            tapLessonButton("Học thử bài mẫu cục bộ")
+            tapLessonButton("Học thử bài mẫu")
             ui.waitUntil(15000) {ui.runOnIdle {
                 desk.page=="watch" && !desk.busy && desk.video?.id==Sample.id &&
                     Playback.running.value?.source?.id==Sample.id

@@ -74,7 +74,7 @@ class PartialTransferUiTest {
     private val db get()=StudyDb.get(ctx).dao()
     private val root get()=File(ctx.noBackupFilesDir,"packs")
     private val receipt get()=File(ctx.cacheDir,"g4-baseline.txt")
-    private val title="Bài mẫu cục bộ: At the station"
+    private val title="Bài mẫu: At the station"
     private fun log(message:String) {
         val run=InstrumentationRegistry.getArguments().getString("g4Run","manual")
         Log.i("OLT-G4","run=$run $message")
@@ -166,7 +166,7 @@ class PartialTransferUiTest {
     }
     // The Today cards load after the page appears, so tap the sample row once it has settled.
     private fun localSample(){
-        settledClick("Học thử bài mẫu cục bộ")
+        settledClick("Học thử bài mẫu")
         until {present("Bật chế độ Học") || present("Tắt chế độ Học")}
         hold()
     }

@@ -163,6 +163,7 @@ class Desk internal constructor(
         navigate(when(page) {
             "watch" -> returnPage ?: "home"
             "channel" -> channelReturn
+            in settingsPages -> "settings"
             else -> "home"
         })
     }

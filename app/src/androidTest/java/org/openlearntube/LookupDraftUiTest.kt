@@ -113,11 +113,11 @@ class LookupDraftUiTest {
             assertTrue("This test must not overwrite a pre-existing fixture card",
                 runBlocking { desk.dao.cards().first().none(::ownsFixture) })
             canCleanFixture=true
-            click("Học thử bài mẫu cục bộ")
+            click("Học thử bài mẫu")
             ui.waitUntil(15000) { openIsCommitted() }
             ui.openTab("Hôm nay")
             holdReopen.set(reopenGate)
-            click("Học thử bài mẫu cục bộ")
+            click("Học thử bài mẫu")
             ui.waitUntil(15000) { reopenPersisting.isCompleted }
             // A previous sample is still visible to the model while the new open is in flight.
             assertTrue(ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value!=null })

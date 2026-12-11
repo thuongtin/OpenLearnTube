@@ -50,6 +50,7 @@ class CaptionSettingsUiTest {
         dir.deleteRecursively()
         seed(AsrModel.Q8)
         try {
+            ui.onNode(hasText("Cài đặt") and hasClickAction()).performClick()
             ui.onNode(hasText("Phụ đề trên máy") and hasClickAction()).performScrollTo().performClick()
             ui.waitUntil(5_000) { ui.onAllNodesWithText("Đã tải",substring=true).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Đã tải (Q8_0). Dùng 504 MB bộ nhớ máy.").assertIsDisplayed()

@@ -23,7 +23,7 @@ class WatchChromeUiTest {
 
     private fun openSample():Desk {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        button("Học thử bài mẫu cục bộ").scrollIntoView().performClick()
+        button("Học thử bài mẫu").scrollIntoView().performClick()
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.waitUntil(10000) { ui.onAllNodes(hasText("Bật chế độ Học") and hasClickAction()).fetchSemanticsNodes().size==1 }
         return desk
@@ -32,7 +32,7 @@ class WatchChromeUiTest {
     @Test fun backTitleAndLessonActionsShareOneBar() {
         openSample()
         val bar=ui.onNodeWithTag("watch-top-bar").getBoundsInRoot()
-        val title=ui.onNode(hasText("Bài mẫu cục bộ: At the station") and isHeading()).assertIsDisplayed()
+        val title=ui.onNode(hasText("Bài mẫu: At the station") and isHeading()).assertIsDisplayed()
         for(node in listOf(button("Quay lại"),button("Bật chế độ Học"),button("Đánh dấu bài"),title)) {
             val box=node.assertIsDisplayed().getBoundsInRoot()
             assertTrue("$box is outside the bar $bar",box.top>=bar.top-1.dp && box.bottom<=bar.bottom+1.dp)

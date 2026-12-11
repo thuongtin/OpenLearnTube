@@ -11,7 +11,7 @@ class CueDisplayUiTest {
     @Test fun currentCueAndTranslationAdvanceDuringPlayback() {
         val hasWord={ word:String -> ui.onAllNodes(hasText(word) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         val button={ text:String -> ui.onNode(hasText(text) and hasClickAction()) }
-        button("Học thử bài mẫu cục bộ").performClick()
+        button("Học thử bài mẫu").performClick()
         ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
         val player=ui.runOnIdle { Playback.running.value!!.engine }
         ui.runOnIdle { player.pause();player.seekTo(0) }
@@ -37,7 +37,7 @@ class CueDisplayUiTest {
     @Test fun closingSentenceStaysOpenAfterTheLessonEnds() {
         val hasWord={ word:String -> ui.onAllNodes(hasText(word) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         val button={ text:String -> ui.onNode(hasText(text) and hasClickAction()) }
-        button("Học thử bài mẫu cục bộ").performClick()
+        button("Học thử bài mẫu").performClick()
         ui.waitUntil(15000) { hasWord("Bật chế độ Học") }
         val player=ui.runOnIdle { Playback.running.value!!.engine }
         ui.runOnIdle { player.pause();player.seekTo(6500) }
