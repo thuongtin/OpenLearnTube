@@ -75,6 +75,12 @@ class CaptionTextTest {
         assertTrue(words.last().start<1_600L && words.all { it.end<=1_600L })
     }
 
+    @Test fun aCrossingFirstWordKeepsItsLeadIn() {
+        val lines=listOf(Line(0,2_800,"Well"),Line(1_200,4_000,"then"))
+        val old=listOf(lines[0].copy(words=listOf(WordTime(350,2_800))),lines[1])
+        assertEquals(listOf(WordTime(350,1_200)),WordAlign.withinSpeech(old)[0].words)
+    }
+
     @Test fun storedWordsAllPastTheNextCueAreSpreadOverItsSpeech() {
         val lines=listOf(Line(0,4_000,"one two"),Line(1_000,5_000,"three"))
         val old=listOf(lines[0].copy(words=listOf(WordTime(2_000,3_000),WordTime(3_000,4_000))),lines[1])
