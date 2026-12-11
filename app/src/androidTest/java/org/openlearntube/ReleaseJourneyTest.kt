@@ -61,7 +61,7 @@ class ReleaseJourneyTest {
         return action
     }
     private fun sample() {
-        click("Học thử bài mẫu cục bộ")
+        click("Học thử bài mẫu")
         waitFor { present("Bật chế độ Học") }
     }
     private fun counters() = Process.myUid().let { TrafficStats.getUidRxBytes(it) to TrafficStats.getUidTxBytes(it) }

@@ -21,7 +21,7 @@ class StudyPolishUiTest {
 
     private fun openSample():Desk {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        button("Học thử bài mẫu cục bộ").scrollIntoView().performClick()
+        button("Học thử bài mẫu").scrollIntoView().performClick()
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.waitUntil(10000) { ui.onAllNodesWithTag("player-frame").fetchSemanticsNodes().size==1 }
         return desk

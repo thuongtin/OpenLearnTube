@@ -22,7 +22,7 @@ class CompletedLessonResumeTest {
     private fun home()=ui.openTab("Hôm nay")
 
     private fun finishLesson():Long {
-        ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performClick()
+        ui.onNode(hasText("Học thử bài mẫu") and hasClickAction()).performClick()
         ui.waitUntil(10_000){ui.runOnIdle { player()?.let { it.isPlaying && it.duration>0 }==true }}
         val duration=ui.runOnIdle { checkNotNull(player()).let { p ->
             p.duration.also { p.seekTo(it-150) }
@@ -34,7 +34,7 @@ class CompletedLessonResumeTest {
     }
 
     private fun saveMidLesson() {
-        ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performClick()
+        ui.onNode(hasText("Học thử bài mẫu") and hasClickAction()).performClick()
         ui.waitUntil(10_000){ui.runOnIdle { player()?.isPlaying==true }}
         ui.runOnIdle { checkNotNull(player()).run { pause(); seekTo(3200) } }
         ui.waitUntil(10_000){ lesson()?.position==3200L }

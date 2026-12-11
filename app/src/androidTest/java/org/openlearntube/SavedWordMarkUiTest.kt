@@ -38,7 +38,7 @@ class SavedWordMarkUiTest {
         runBlocking { dao.save(Card(source=Sample.id,title="Mark fixture",start=3000,end=6000,sentence=line,
             lo=line.indexOf("ticket"),hi=line.indexOf("ticket")+6,gloss="Vé.",createdDay=today())) }
         try {
-            chip("Học thử bài mẫu cục bộ").performScrollTo().performClick()
+            chip("Học thử bài mẫu").performScrollTo().performClick()
             ui.waitUntil(15_000) { has("Bật chế độ Học") }
             val player=ui.runOnIdle { Playback.running.value!!.engine }
             ui.runOnIdle { player.pause();player.seekTo(3500) }

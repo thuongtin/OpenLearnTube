@@ -403,8 +403,8 @@ internal val CARD_ACTIONS_NEED=280.dp
 
 /** Shown wherever the notebook has no card yet. */
 @Composable private fun EmptyNotebook(m:Desk) =
-    EmptyState(AppIcons.Book,"Sổ từ đang trống.","Học một câu rồi lưu từ đầu tiên.") {
-        StudyButton("Học thử bài mẫu cục bộ",AppIcons.MenuBook,Emphasis.Filled) { m.open(Sample.id,fresh=true) }
+    EmptyState(AppIcons.Book,"Sổ từ đang trống.","Mở một bài, chạm vào một từ trong phụ đề rồi lưu từ đầu tiên.") {
+        StudyButton("Học thử bài mẫu",AppIcons.MenuBook,Emphasis.Filled) { m.open(Sample.id,fresh=true) }
         StudyButton("Tìm video",Icons.Outlined.Search) { m.navigate("search") }
     }
 
@@ -602,7 +602,7 @@ internal val CARD_ACTIONS_NEED=280.dp
         if(c==null) {
             EmptyState(AppIcons.HelpOutline,"Lưu ít nhất một câu để tạo bài.",
                 "Quiz lấy câu từ sổ từ. Bật chế độ Học, chạm một từ rồi chọn Lưu từ và câu.") {
-                StudyButton("Học thử bài mẫu cục bộ",AppIcons.MenuBook,Emphasis.Filled) { m.open(Sample.id,fresh=true) }
+                StudyButton("Học thử bài mẫu",AppIcons.MenuBook,Emphasis.Filled) { m.open(Sample.id,fresh=true) }
                 StudyButton("Tìm video",Icons.Outlined.Search) { m.navigate("search") }
             }
             return@Column

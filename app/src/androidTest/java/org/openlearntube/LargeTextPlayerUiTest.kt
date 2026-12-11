@@ -59,7 +59,7 @@ class LargeTextPlayerUiTest {
 
     @Test fun everyPlaybackModeIsReachableWhole() {
         val desk=show(668.dp,1069.dp,2f)
-        button("Học thử bài mẫu cục bộ").scrollIntoView().performClick()
+        button("Học thử bài mẫu").scrollIntoView().performClick()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
         button("Bật chế độ Học").performClick()

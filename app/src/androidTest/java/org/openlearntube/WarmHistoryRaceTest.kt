@@ -15,7 +15,7 @@ class WarmHistoryRaceTest {
     private fun desk()=ViewModelProvider(ui.activity)[Desk::class.java]
 
     @Test fun completedMediaWinsOverAnOlderHistoryCheckpoint() {
-        ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performClick()
+        ui.onNode(hasText("Học thử bài mẫu") and hasClickAction()).performClick()
         ui.waitUntil(10_000) { ui.runOnIdle { Playback.running.value?.engine?.isPlaying==true } }
         val service=checkNotNull(Playback.running.value)
         val p=service.engine

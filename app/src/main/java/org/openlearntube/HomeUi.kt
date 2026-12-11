@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -125,7 +126,7 @@ import org.openlearntube.ui.rememberKeptScrollState
 }
 
 /**
- * Today: the review summary, the last lesson, shortcuts and links.
+ * Today: the review summary, the last lesson and shortcuts. Occasional tools live on Settings.
  *
  * [cards] and [due] are null until the database answers, so a full notebook does not flash the
  * empty state on launch.
@@ -137,7 +138,9 @@ import org.openlearntube.ui.rememberKeptScrollState
     val expanded=LocalWidthClass.current==WidthClass.Expanded
     Column(Modifier.fillMaxSize()) {
         PageColumn(Modifier.weight(1f)) {
-            PageTitle("Hôm nay")
+            PageTitle("Hôm nay") {
+                HeaderAction("Cài đặt",Icons.Outlined.Settings,labelled=false) { m.navigate("settings") }
+            }
             val review=@Composable { ReviewCard(m,cards,due,reviewed,day,sitting) }
             val live=rememberLiveStop()
             // The "Đang mở" strip under every page already returns to the lesson it shows.
@@ -151,17 +154,10 @@ import org.openlearntube.ui.rememberKeptScrollState
                 history.firstOrNull()?.takeUnless { resumeRepeatsStrip(it.id,strip?.id,live,packWaiting,cue) }?.let { ResumeCard(m,it,live) }
             }
             val shortcuts=@Composable { Shortcuts(m,cards,openTab) }
-            val links=@Composable {
-                Column {
-                    LinkRow("Khôi phục dữ liệu học",AppIcons.History) { m.navigate("restore") }
-                    LinkRow("Phụ đề trên máy",AppIcons.ClosedCaption) { m.openCaptions() }
-                    LinkRow("Quyền riêng tư và giấy phép",AppIcons.Shield) { m.navigate("licenses") }
-                }
-            }
             if(expanded) Row(horizontalArrangement=Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { review();resume() }
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { shortcuts();links() }
-            } else { review();resume();shortcuts();links() }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)) { shortcuts() }
+            } else { review();resume();shortcuts() }
         }
     }
 }
@@ -171,9 +167,9 @@ import org.openlearntube.ui.rememberKeptScrollState
     when {
         cards==null || due==null -> Unit
         cards.isEmpty() -> {
-            Text("Sổ từ đang trống. Học một câu rồi lưu từ đầu tiên.",style=MaterialTheme.typography.bodyMedium,
-                color=MaterialTheme.colorScheme.onSurfaceVariant)
-            StudyButton("Học thử bài mẫu cục bộ",AppIcons.MenuBook,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) {
+            Text("Sổ từ đang trống. Mở một bài, chạm vào một từ trong phụ đề rồi lưu từ đầu tiên.",
+                style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            StudyButton("Học thử bài mẫu",AppIcons.MenuBook,Emphasis.Filled,modifier=Modifier.fillMaxWidth()) {
                 m.open(Sample.id,fresh=true)
             }
         }
@@ -224,9 +220,13 @@ import org.openlearntube.ui.rememberKeptScrollState
 @Composable private fun Shortcuts(m:Desk,cards:List<Card>?,openTab:(String)->Unit) =
     SectionCard(padding=0.dp) {
         Column(Modifier.padding(vertical=8.dp)) {
-            if(cards?.isEmpty()==true) ListRow("Tìm video","Tìm bằng từ khóa hoặc dán liên kết YouTube.",Icons.Outlined.Search) { openTab("search") }
-            ListRow("Quiz từ sổ từ","Điền từ hoặc chọn nghĩa. Không đổi lịch ôn.",AppIcons.HelpOutline) { m.navigate("quiz") }
-            if(cards?.isEmpty()!=true) ListRow("Học thử bài mẫu cục bộ","Có sẵn trong máy, không cần mạng.",AppIcons.MenuBook) {
+            // A new learner first needs a source of videos: followed channels or a search.
+            val empty=cards?.isEmpty()==true
+            if(empty) ListRow("Theo dõi kênh YouTube","Video mới của kênh sẽ hiện ở tab Kênh.",AppIcons.Subscriptions) { openTab("channels") }
+            if(empty) ListRow("Tìm video","Tìm bằng từ khóa hoặc dán liên kết YouTube.",Icons.Outlined.Search) { openTab("search") }
+            ListRow("Quiz từ sổ từ",if(empty) "Cần lưu ít nhất một từ trước." else "Điền từ hoặc chọn nghĩa. Không đổi lịch ôn.",
+                AppIcons.HelpOutline) { m.navigate("quiz") }
+            if(!empty) ListRow("Học thử bài mẫu","Có sẵn trong máy, không cần mạng.",AppIcons.MenuBook) {
                 m.open(Sample.id,fresh=true)
             }
         }
@@ -380,7 +380,7 @@ import org.openlearntube.ui.rememberKeptScrollState
                 "Thử từ khóa tiếng Anh ngắn hơn hoặc dán liên kết YouTube của bài.")
             // The banner above names the failure and holds the retry; this explains what still works.
             m.offline && m.retry!=null -> EmptyState(AppIcons.WifiOff,"Thiết bị không có kết nối mạng.",
-                "Tìm video cần mạng. Gói đã tải, sổ từ và bài mẫu cục bộ vẫn dùng được.") {
+                "Tìm video cần mạng. Gói đã tải, sổ từ và bài mẫu vẫn dùng được.") {
                 StudyButton("Mở Thư viện",AppIcons.Folder,Emphasis.Tonal) { openTab("library") }
             }
         }

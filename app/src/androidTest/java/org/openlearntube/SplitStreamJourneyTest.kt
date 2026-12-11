@@ -85,7 +85,7 @@ class SplitStreamJourneyTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("splitPhase")=="download")
         assertTrue(rows().isEmpty())
         assertTrue(cardRows().isEmpty())
-        click("Học thử bài mẫu cục bộ")
+        click("Học thử bài mẫu")
         waitFor{present("Bật chế độ Học")}
         val v=ctx.assets.open("sample/split-video.mp4").use{it.readBytes()}
         val a=ctx.assets.open("sample/audio.m4a").use{it.readBytes()}

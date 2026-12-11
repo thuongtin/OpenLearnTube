@@ -42,7 +42,7 @@ class ShareRouteUiTest {
     @Test fun invalidShareClosesLookupAndKeepsThePlaybackSession() {
         val invalid="https://example.invalid/watch"
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        ui.onNodeWithText("Học thử bài mẫu cục bộ").performScrollTo().performClick()
+        ui.onNodeWithText("Học thử bài mẫu").performScrollTo().performClick()
         ui.waitUntil(15_000) { ui.runOnIdle {
             val playback=Playback.running.value
             playback?.source?.id==Sample.id && playback.engine.isPlaying

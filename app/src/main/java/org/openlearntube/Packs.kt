@@ -284,6 +284,6 @@ object Sample {
     const val id="sample-local"
     fun read(ctx:Context):Video {
         fun t(lang:String)=Track(lang,false,Transcript.parse(ctx.assets.open("sample/$lang.ttml").bufferedReader().use { it.readText() }))
-        return Video(id,"Bài mẫu cục bộ: At the station","asset:///sample/video.mp4","asset:///sample/audio.m4a",false,t("en"),t("vi"))
+        return Video(id,"Bài mẫu: At the station","asset:///sample/video.mp4","asset:///sample/audio.m4a",false,t("en"),t("vi"))
     }
 }

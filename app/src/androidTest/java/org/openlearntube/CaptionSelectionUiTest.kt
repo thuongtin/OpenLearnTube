@@ -33,7 +33,7 @@ class CaptionSelectionUiTest {
 
     @Test fun decomposedCaptionUsesAccentInLookupSaveAndQuiz() {
         assertEquals(0, runBlocking { dao.cards().first().size })
-        click("Học thử bài mẫu cục bộ")
+        click("Học thử bài mẫu")
         ui.waitUntil(20_000) { ui.onAllNodesWithText("Bật chế độ Học").fetchSemanticsNodes().size == 1 }
         click("Bật chế độ Học")
         ui.runOnIdle {

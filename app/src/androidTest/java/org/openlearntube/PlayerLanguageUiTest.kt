@@ -20,7 +20,7 @@ class PlayerLanguageUiTest {
         val device=ui.activity.resources.configuration.locales[0]
         // On a Vietnamese device Media3 is Vietnamese anyway, so this test proves nothing there.
         assumeFalse(device.language==APP_LOCALE.language)
-        ui.onNode(hasText("Học thử bài mẫu cục bộ") and hasClickAction()).performClick()
+        ui.onNode(hasText("Học thử bài mẫu") and hasClickAction()).performClick()
         ui.waitUntil(15000) { ui.onAllNodes(hasText("Bật chế độ Học") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         ui.runOnIdle { Playback.running.value!!.engine.pause() }
         ui.waitForIdle()

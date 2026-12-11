@@ -32,7 +32,7 @@ class LookupSenseUiTest {
 
     /** Opens the lookup for [word] in [sentence], shown as the sample lesson's line at 0:03. */
     private fun openLookup(sentence: String, word: String) {
-        click("Học thử bài mẫu cục bộ")
+        click("Học thử bài mẫu")
         await(button("Bật chế độ Học"))
         click("Bật chế độ Học")
         ui.runOnIdle {

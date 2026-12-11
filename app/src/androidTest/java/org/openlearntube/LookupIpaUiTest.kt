@@ -18,7 +18,7 @@ class LookupIpaUiTest {
 
     @Test fun theLookupPanelAndWordChipsShowOneIpaBetweenSlashes() {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
-        press("Học thử bài mẫu cục bộ")
+        press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         // "Can you pick up my ticket?" then "The train is on time."
         for((at,word,ipa) in listOf(Triple(4000L,"ticket","/ˈtɪk.ɪt/"),Triple(7000L,"train","/tɹeɪn/"))) {

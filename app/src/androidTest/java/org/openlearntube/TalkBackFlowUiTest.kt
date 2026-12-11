@@ -48,7 +48,7 @@ class TalkBackFlowUiTest {
     private fun lookupSettled():Boolean { val d=desk; return ui.runOnIdle { d.selection!=null && !d.lookupBusy } }
 
     private fun openLesson() {
-        click("Học thử bài mẫu cục bộ")
+        click("Học thử bài mẫu")
         await(button("Bật chế độ Học"))
         click("Bật chế độ Học")
         ui.runOnIdle {

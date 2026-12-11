@@ -63,7 +63,7 @@ class WordHighlightUiTest {
 
     /** Opens the sample lesson in study mode, paused at the start. */
     private fun openSample() {
-        button("Học thử bài mẫu cục bộ").performScrollTo().performClick()
+        button("Học thử bài mẫu").performScrollTo().performClick()
         ui.waitUntil(15_000) { exists(hasText("Bật chế độ Học") and hasClickAction()) }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(0) } }
         button("Bật chế độ Học").performClick()
@@ -203,11 +203,11 @@ class WordHighlightUiTest {
         ui.waitUntil(5_000) { exists(setup) }
         back()
         ui.runOnIdle { assertEquals("home",d.page) }
-        // Opened from Today, it still goes back to Today.
-        ui.runOnIdle { d.openCaptions() }
+        // Opened from Settings, it goes back to Settings.
+        ui.runOnIdle { d.navigate("settings");d.openCaptions() }
         ui.waitForIdle()
         back()
-        ui.runOnIdle { assertEquals("home",d.page) }
+        ui.runOnIdle { assertEquals("settings",d.page) }
     }
 
     @Test fun aLookupStaysOpenWhenTheTimingArrives() {
