@@ -727,7 +727,7 @@ private val dependencyNotices=listOf(
                 KindTile(AppIcons.Shield)
                 SectionTitle("Quyền riêng tư")
             }
-            BodyText("Không tài khoản, không telemetry, không micro. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
+            BodyText("Không tài khoản, không telemetry. Chỉ xin quyền micro khi bạn chọn ghi so giọng. Mỗi lần ghi tối đa 20 giây trong RAM, không lưu bản thu hoặc gửi đi. Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Từ, câu và lịch ôn ở trên máy, không sao lưu đám mây.")
         }
         SectionCard {
             SectionTitle("Giấy phép")
