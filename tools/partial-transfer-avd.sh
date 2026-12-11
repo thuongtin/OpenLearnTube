@@ -201,6 +201,13 @@ if [[ "$mode" == player-errors ]]; then
     a logcat -d -s 'OLT-F1:I' '*:S'
     exit 0
   fi
+  if [[ "${OLT_F1_REFRESH_ONLY:-0}" == 4 ]]; then
+    player_phase deniedLinkRefreshesOnItsOwn
+    a shell am force-stop --user 0 "$pkg"
+    player_phase deniedLinkStopsAfterItsAttemptsAndOffersRetry
+    a logcat -d -s 'OLT-F1:I' '*:S'
+    exit 0
+  fi
   if [[ "${OLT_F1_REFRESH_ONLY:-0}" == 2 ]]; then
     player_phase refreshExpiredStudyOnceKeepsCue
     a shell am force-stop --user 0 "$pkg"
@@ -215,6 +222,12 @@ if [[ "$mode" == player-errors ]]; then
   player_phase refreshExpiredLink
   a shell am force-stop --user 0 "$pkg"
   player_phase rejectedRefreshDoesNotOfferTheSameRequestAgain
+  a shell am force-stop --user 0 "$pkg"
+  player_phase deniedLinkRefreshesOnItsOwn
+  a shell am force-stop --user 0 "$pkg"
+  player_phase deniedLinkStopsAfterItsAttemptsAndOffersRetry
+  a logcat -d -s 'OLT-F1:I' '*:S' |
+    grep -E 'deniedSpent http=403 resolves=3 deniedGets=3 retryResolves=4 firstPlayingMs=[0-9]+'
   a shell am force-stop --user 0 "$pkg"
   player_phase refreshExpiredQuizSampleKeepsTheSavedEnd
   a logcat -d -s 'OLT-F1:I' '*:S' |
