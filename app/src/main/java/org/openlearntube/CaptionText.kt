@@ -78,6 +78,19 @@ object WordAlign {
         }
     }
 
+    /**
+     * Word timing of [lines] kept inside each cue's speech, as [align] places it. Timing stored before
+     * a rolling cue was judged by where the next cue starts can hold words past that start; those
+     * are spread again over the rest of the cue's speech. Timing already inside is returned as is.
+     */
+    fun withinSpeech(lines:List<Line>):List<Line> = lines.mapIndexed { at,line ->
+        val said=CueStop.speechEnd(lines,at)
+        val toks=tokensOf(line.text)
+        if(line.words.all { it.end<=said } || toks.size!=line.words.size) return@mapIndexed line
+        val kept=Array(toks.size) { k -> line.words[k].takeIf { it.start<said } }
+        line.copy(words=fill(line,said,toks,kept))
+    }
+
     private fun lowerBound(xs:List<Long>,x:Long):Int {
         var lo=0; var hi=xs.size
         while(lo<hi) { val mid=(lo+hi) ushr 1; if(xs[mid]<x) lo=mid+1 else hi=mid }
@@ -284,10 +297,8 @@ object CaptionSentences {
             val s=w.start.coerceIn(line.start,line.end); val e=w.end.coerceIn(s,line.end)
             spread(toks,s,e,out)
         }
-        if(out.size!=tokensOf(line.text).size) return emptyList()
-        // A word lasts until the next one starts, as WordAlign gives it, so the stored timing never
-        // blinks off between words that the recognizer ended a frame early.
-        return out.mapIndexed { i,w -> if(i+1<out.size) WordTime(w.start,max(w.end,out[i+1].start)) else w }
+        // The heard ends stay: spokenWord bridges short gaps, and a longer pause inside a cue stays dark.
+        return if(out.size==tokensOf(line.text).size) out else emptyList()
     }
 }
 

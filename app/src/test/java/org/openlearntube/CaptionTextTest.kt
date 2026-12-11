@@ -49,6 +49,31 @@ class CaptionTextTest {
         assertEquals(6_500L,out[2].words.last().end)
     }
 
+    @Test fun storedTimingPastTheNextCueIsSpreadBeforeIt() {
+        val lines=listOf(Line(0,4_000,"we went to the market"),Line(2_000,6_000,"and bought bread"),Line(4_000,6_500,"then home"))
+        // An earlier alignment spread the missed "market" up to the caption's end, past the next cue's start.
+        val old=listOf(lines[0].copy(words=listOf(WordTime(0,400),WordTime(400,800),WordTime(800,1_200),WordTime(1_200,1_550),WordTime(1_550,4_000))),
+            lines[1].copy(words=listOf(WordTime(2_000,2_400),WordTime(2_400,2_800),WordTime(2_800,3_150))),lines[2])
+        val out=WordAlign.withinSpeech(old)
+        assertEquals(old[0].words.take(4).map { it.start },out[0].words.take(4).map { it.start })
+        assertTrue(out[0].words.all { it.end<=2_000L })
+        assertTrue(out[0].words[4].start in 1_550L until 2_000L)
+        // Timing already inside each cue's speech is left alone.
+        assertEquals(old.drop(1),out.drop(1))
+        val said=heard("we","went","to","the",step=400)+heard("and","bought","bread",start=2_000)+heard("then","home",start=4_000)
+        val aligned=WordAlign.align(lines,said)
+        assertEquals(aligned,WordAlign.withinSpeech(aligned))
+    }
+
+    @Test fun storedWordsAllPastTheNextCueAreSpreadOverItsSpeech() {
+        val lines=listOf(Line(0,4_000,"one two"),Line(1_000,5_000,"three"))
+        val old=listOf(lines[0].copy(words=listOf(WordTime(2_000,3_000),WordTime(3_000,4_000))),lines[1])
+        val words=WordAlign.withinSpeech(old)[0].words
+        assertEquals(0L,words[0].start)
+        assertTrue(words.all { it.start>=0L && it.end<=1_000L })
+        assertTrue(words[0].start<=words[1].start)
+    }
+
     @Test fun spellingVariantsStillMatch() {
         val line=Line(0,1_600,"The colour of the centre")
         val out=WordAlign.align(listOf(line),heard("The","color","of","the","center"))
@@ -181,6 +206,15 @@ class CaptionTextTest {
         assertEquals(-1,spokenWord(line,1_999))
         assertEquals(1,spokenWord(line,2_000))
         assertEquals(-1,spokenWord(line,2_400+SPOKEN_HOLD_MS))
+    }
+
+    @Test fun aPauseInsideABuiltCaptionDarkensTheWordBeforeIt() {
+        // Shorter than a sentence break, so both words stay in one caption.
+        val line=CaptionSentences.build(listOf(HeardWord("wait",0,500),HeardWord("now.",1_500,1_800))).single()
+        assertEquals("wait now.",line.text)
+        assertEquals(0,spokenWord(line,500+SPOKEN_HOLD_MS-1))
+        assertEquals(-1,spokenWord(line,1_200))
+        assertEquals(1,spokenWord(line,1_500))
     }
 
     @Test fun theSpokenWordIsTheLastStartedOneAtEveryTime() {
