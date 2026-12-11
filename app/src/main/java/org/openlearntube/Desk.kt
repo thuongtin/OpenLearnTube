@@ -216,6 +216,11 @@ class Desk internal constructor(
         learning=!learning
         if(learning) warmDictionary()
     }
+    /**
+     * The lesson last opened to study or watch. A card's sentence plays in its place without opening a
+     * lesson, so the player's source is not this.
+     */
+    private var lastLesson:String?=null
     private fun studyAgain() {
         if(learning) return
         learning=true
@@ -594,11 +599,10 @@ class Desk internal constructor(
                     if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
                     if(!sample) {
                         hidden=false
-                        if(generation==loadGeneration) {
-                            // Plain watching was chosen for one lesson, so the next one opens for study again.
-                            if(refreshItem==null && previous!=id) studyAgain()
-                            closeLookup(false); watch()
-                        }
+                        // Plain watching was chosen for one lesson, so another lesson opens for study again.
+                        if(refreshItem==null && lastLesson!=id) studyAgain()
+                        lastLesson=id
+                        if(generation==loadGeneration) { closeLookup(false); watch() }
                     }
                 }
             }

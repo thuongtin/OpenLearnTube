@@ -32,7 +32,7 @@ class StudyModeLessonUiTest {
         ui.waitUntil(15000) { ui.runOnIdle { desk.page=="watch" && !desk.busy && Playback.running.value?.source?.id==id } }
     }
 
-    @Test fun anotherLessonOpensInStudyModeAndTheSameLessonKeepsTheChoice() {
+    @Test fun anotherLessonOpensInStudyModeWhileTheSameLessonKeepsTheChoice() {
         ui.runOnUiThread {
             desk=Desk(ui.activity.application,resolveSource={ id -> Sample.read(ui.activity).copy(id=id,title="Fixture $id") }) { _,_->emptyList() }
             ui.activity.setContent { App(desk) }
@@ -45,6 +45,13 @@ class StudyModeLessonUiTest {
         open("study-mode-a")
         assertFalse(ui.runOnIdle { desk.learning })
         ui.waitUntil(10000) { shown("Bật chế độ Học") }
+        // A saved sentence from another lesson plays in place and opens no lesson, so the choice stays.
+        val card=Card(source=Sample.id,title="Study mode fixture",start=3000,end=6000,
+            sentence="Can you pick up my ticket?",lo=24,hi=30,gloss="Vé",createdDay=today())
+        ui.runOnUiThread { desk.playCardSentence(card) }
+        ui.waitUntil(15000) { ui.runOnIdle { !desk.busy && Playback.running.value?.source?.id==Sample.id } }
+        open("study-mode-a")
+        assertFalse(ui.runOnIdle { desk.learning })
         // A different lesson opens in study mode.
         open("study-mode-b")
         assertTrue(ui.runOnIdle { desk.learning })
