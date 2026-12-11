@@ -37,6 +37,13 @@ class NotebookReviewUiTest {
         ui.waitForIdle()
         assertEquals("review",page())
         ui.onNodeWithText("Ôn tập").assertExists()
+        // A visit to the player from review, then Back, lands on the same review with its way back intact.
+        ui.runOnIdle {
+            desk.returnToPlayer()
+            assertEquals("watch",desk.page)
+            desk.back()
+            assertEquals("review",desk.page)
+        }
         back()
         ui.waitForIdle()
         assertEquals("vocab",page())

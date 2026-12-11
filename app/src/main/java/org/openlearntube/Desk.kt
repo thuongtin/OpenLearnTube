@@ -127,7 +127,9 @@ class Desk internal constructor(
         sharedChannel=null
         leaveSourceRoute()
         stopCardSample()
-        if(destination=="review") reviewReturn=if(page=="vocab") "vocab" else "home"
+        // Back from a player opened above review pops to that same review, which keeps its own way back.
+        val poppingToReview=page=="watch" && returnPage=="review"
+        if(destination=="review" && !poppingToReview) reviewReturn=if(page=="vocab") "vocab" else "home"
         if(destination=="watch")watch()
         else { page=destination;returnPage=null }
     }
