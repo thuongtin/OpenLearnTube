@@ -57,6 +57,20 @@ class HomeSearchStatesUiTest {
         ui.onAllNodes(hasText("Kết quả")).assertCountEquals(0)
     }
 
+    @Test fun searchStartsWithTipsAndATopicSearchesIt() {
+        val asked=mutableListOf<String>()
+        show("search") { asked+=it;emptyList() }
+        val tips="Gõ một chủ đề hoặc dán liên kết"
+        ui.waitUntil(10_000) { present(tips) }
+        SEARCH_TOPICS.forEach { button(it).assertExists() }
+        button("cooking").performScrollTo().performClick()
+        ui.waitUntil(10_000) { present(NO_HITS) }
+        assertEquals(listOf("cooking"),asked)
+        assertEquals("cooking",ui.runOnIdle { desk.query })
+        // The answer replaces the tips rather than sitting under them.
+        ui.onAllNodesWithText(tips).assertCountEquals(0)
+    }
+
     @Test fun offlineSearchKeepsRetryAndOffersTheLibrary() {
         show("search",network=false) { throw UnknownHostException("fixture") }
         submit("cats")

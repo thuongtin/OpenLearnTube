@@ -153,7 +153,8 @@ class LibraryActionsUiTest {
             val dialogWindow = native.visible(HISTORY, otherThan = history.window).windowId
             native.click("Xóa", window = dialogWindow)
             native.waitFor("history rows cleared and all other rows and packs unchanged") { snapshot() == expected }
-            native.assertActionDisabled("Xóa lịch sử", history)
+            // An empty history has nothing to clear, so the action leaves the header.
+            native.assertActionGone("Xóa lịch sử", history)
             checkpoint("historyCleared", expected)
         }
     }
@@ -285,15 +286,6 @@ class LibraryActionsUiTest {
                 appRoot()?.takeIf { it.windowId == before.window }?.takeIf { root ->
                     descendants(root).none { n -> listOfNotNull(n.text, n.contentDescription).any { it.toString() == label } }
                 }
-            }
-        }
-
-        fun assertActionDisabled(label: String, before: ActionTarget) {
-            find("$label disabled after the database changes") {
-                nodes(label, before.window).mapNotNull { target ->
-                    generateSequence(target) { it.parent }.drop(before.ancestorDepth).firstOrNull()
-                }.filter { it.className.toString() == before.className && !it.isEnabled }
-                    .distinct().singleOrNull()
             }
         }
     }
