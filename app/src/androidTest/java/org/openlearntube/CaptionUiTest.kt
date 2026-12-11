@@ -176,7 +176,7 @@ class CaptionUiTest {
         awaitCaptionStage(k,"study-enabled") { toggleCount(on)==1 }
     }
     private fun assertAbsentControls(){
-        for(t in listOf("EN · tự sinh","EN · thủ công","Ẩn VI","Hiện VI","Nghe một lần","Lặp câu","Ẩn lời","Lời theo thời gian","Chạm từ để tra hoặc mở rộng thành cụm","Tôi học một từ mới.")){
+        for(t in listOf("Phụ đề tự động","Phụ đề gốc","Ẩn VI","Hiện VI","Nghe câu này","Lặp câu","Ẩn lời","Phụ đề cả bài","Chạm từ để tra hoặc mở rộng thành cụm","Tôi học một từ mới.")){
             ui.onNodeWithText(t).assertDoesNotExist()
         }
     }
@@ -229,20 +229,23 @@ class CaptionUiTest {
             }
             try{
                 open("limited")
-                ui.onNodeWithText("Bật chế độ Học").assertExists()
-                click("Nạp lời để tải bài")
+                // A lesson opens in study mode, which loads its captions without a tap.
+                ui.onNodeWithText("Tắt chế độ Học").assertExists()
                 until{ui.runOnIdle{
                     Playback.activeSource.value?.let{it.id==ids["limited"] && it.pendingCaptions.isEmpty()}==true
                 }}
-                val inWatch=has(limited)
+                val studyFirst=has(limited)
                 advance("limited")
-                if(has("Bật chế độ Học"))click("Bật chế độ Học")
-                val inStudy=has(limited)
+                click("Tắt chế độ Học");until{has("Bật chế độ Học")}
+                val inWatch=has(limited)
+                // Returning to study must not ask the limited source again.
+                click("Bật chế độ Học");until{has("Tắt chế độ Học")}
+                val inStudy=studyFirst && has(limited)
                 reply.get(15,TimeUnit.SECONDS)
                 Log.i("OLT-F2","fixtureHttp=429 requests=${requests.get()} watchLabel=$inWatch studyLabel=$inStudy downloadReady=${has("Tải video có tiếng") || has("Tải chỉ âm thanh")}")
                 assertEquals(1,requests.get())
                 assertTrue("A denied preload must explain why the download choices did not appear",inWatch)
-                assertTrue("Entering study must keep the same clear denial explanation",inStudy)
+                assertTrue("Study must show the same clear denial explanation",inStudy)
                 ui.onNodeWithText(failed).assertDoesNotExist()
                 ui.onNodeWithText(missing).assertDoesNotExist()
                 ui.onAllNodesWithText("Tải video có tiếng",substring=true).assertCountEquals(0)
@@ -313,7 +316,7 @@ class CaptionUiTest {
         for(k in listOf("auto","vi","none")){
             open(k);study(k)
             if(k=="auto"){
-                until{has("EN · tự sinh")};ui.onNodeWithText("EN · thủ công").assertDoesNotExist()
+                until{has("Phụ đề tự động")};ui.onNodeWithText("Phụ đề gốc").assertDoesNotExist()
                 val row=hasText("Can you pick up my ticket?") and hasClickAction()
                 // Match the lesson list itself: its transcript header leaves composition while it scrolls.
                 ui.onNode(hasScrollToIndexAction()).performScrollToNode(row)
@@ -321,7 +324,7 @@ class CaptionUiTest {
                 ui.onNode(row,false).performScrollTo().performClick()
                 // On a phone the study card is the list's first item, so it leaves composition while the cue row is in view.
                 ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-                until{has("ticket")};ui.onNodeWithText("Nghe một lần").assertIsEnabled()
+                until{has("ticket")};ui.onNodeWithText("Nghe câu này").assertIsEnabled()
                 for(t in listOf("Ẩn VI","Hiện VI","Bạn có thể lấy vé giúp tôi không?"))ui.onNodeWithText(t).assertDoesNotExist()
             }else{
                 awaitCaptionStage(k,"missing-en"){has(missing)};ui.onNodeWithText(failed).assertDoesNotExist()

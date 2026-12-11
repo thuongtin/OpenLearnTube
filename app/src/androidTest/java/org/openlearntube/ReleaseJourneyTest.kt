@@ -62,6 +62,9 @@ class ReleaseJourneyTest {
     }
     private fun sample() {
         click("Học thử bài mẫu")
+        // A lesson opens in study mode; these journeys start from the watch view.
+        waitFor { present("Tắt chế độ Học") }
+        click("Tắt chế độ Học")
         waitFor { present("Bật chế độ Học") }
     }
     private fun counters() = Process.myUid().let { TrafficStats.getUidRxBytes(it) to TrafficStats.getUidTxBytes(it) }

@@ -62,7 +62,6 @@ class LargeTextPlayerUiTest {
         button("Học thử bài mẫu").scrollIntoView().performClick()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
-        button("Bật chế độ Học").performClick()
         ui.waitUntil(10_000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
         val list=ui.onNodeWithTag("lesson-list")
@@ -78,7 +77,7 @@ class LargeTextPlayerUiTest {
             assertEquals("$label is cut",whole.height.value,shown.height.value,1f)
         }
         // Listening once stays in the footer, whole.
-        val once=ui.onNode(hasText("Nghe một lần") and hasClickAction())
+        val once=ui.onNode(hasText("Nghe câu này") and hasClickAction())
         once.assertIsDisplayed()
         assertEquals(once.getUnclippedBoundsInRoot().height.value,once.getBoundsInRoot().height.value,1f)
         // The transcript lines stay reachable below the card.

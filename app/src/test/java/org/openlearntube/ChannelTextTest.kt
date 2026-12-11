@@ -57,9 +57,9 @@ class ChannelTextTest {
     } }
 
     @Test fun captionLabelsNameManualAndAutomaticTracks() {
-        assertEquals("EN · thủ công",captionLabel(CaptionState.EN_MANUAL))
-        assertEquals("EN · tự sinh",captionLabel(CaptionState.EN_AUTO))
-        assertEquals("Không có EN",captionLabel(CaptionState.NO_EN))
+        assertEquals("Phụ đề gốc",captionLabel(CaptionState.EN_MANUAL))
+        assertEquals("Phụ đề tự động",captionLabel(CaptionState.EN_AUTO))
+        assertEquals("Không có phụ đề EN",captionLabel(CaptionState.NO_EN))
         assertNull(captionLabel(CaptionState.UNKNOWN))
     }
 
@@ -81,7 +81,7 @@ class ChannelTextTest {
     }
 
     @Test fun probeTextNamesOneResultOrCountsMany() {
-        assertEquals("Video có phụ đề tiếng Anh thủ công.",ChannelBoard.probeText(listOf(CaptionState.EN_MANUAL)))
+        assertEquals("Video có phụ đề tiếng Anh gốc.",ChannelBoard.probeText(listOf(CaptionState.EN_MANUAL)))
         assertEquals("Video không có phụ đề tiếng Anh.",ChannelBoard.probeText(listOf(CaptionState.NO_EN)))
         assertEquals("Đã kiểm tra 3 video: 2 video có phụ đề tiếng Anh. 1 video chưa xác định được.",
             ChannelBoard.probeText(listOf(CaptionState.EN_AUTO,CaptionState.EN_MANUAL,CaptionState.UNKNOWN)))

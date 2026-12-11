@@ -64,9 +64,8 @@ class WordHighlightUiTest {
     /** Opens the sample lesson in study mode, paused at the start. */
     private fun openSample() {
         button("Học thử bài mẫu").performScrollTo().performClick()
-        ui.waitUntil(15_000) { exists(hasText("Bật chế độ Học") and hasClickAction()) }
+        ui.waitUntil(15_000) { exists(hasText("Tắt chế độ Học") and hasClickAction()) }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(0) } }
-        button("Bật chế độ Học").performClick()
         ui.waitUntil(10_000) { exists(hasText("learn") and hasClickAction()) }
     }
 
@@ -225,7 +224,7 @@ class WordHighlightUiTest {
     @Test fun captionsFromTheDeviceModelAreLabelled() {
         openSample()
         publish(timed(model=AsrModel.Q8.id))
-        ui.waitUntil(5_000) { exists(hasText("EN · tạo trên máy",substring=true)) }
+        ui.waitUntil(5_000) { exists(hasText("Phụ đề tạo trên máy",substring=true)) }
         ui.onNodeWithText(DEVICE_TRACK_NOTE).performScrollTo().assertIsDisplayed()
     }
 

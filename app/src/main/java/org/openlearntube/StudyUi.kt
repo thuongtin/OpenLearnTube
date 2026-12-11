@@ -113,10 +113,10 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
     }
 }
 
-/** The badge that names the caption track, for example "EN · thủ công". */
+/** The badge that names the caption track, for example "Phụ đề gốc". */
 @Composable internal fun TrackBadge(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false) {
     Surface(modifier,shape=MaterialTheme.shapes.extraSmall,color=MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Text(when { device->"EN · tạo trên máy"; auto->"EN · tự sinh"; else->"EN · thủ công" },Modifier.padding(horizontal=8.dp,vertical=2.dp),
+        Text(when { device->"Phụ đề tạo trên máy"; auto->"Phụ đề tự động"; else->"Phụ đề gốc" },Modifier.padding(horizontal=8.dp,vertical=2.dp),
             style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -285,7 +285,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
 @Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false) {
     Column(modifier.fillMaxWidth().padding(top=4.dp,bottom=2.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text("Lời theo thời gian",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
+            Text("Phụ đề cả bài",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
             TrackBadge(auto,device=device)
         }
         if(device) Text(DEVICE_TRACK_NOTE,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -552,12 +552,12 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
     }
 }
 
-/** Plays the current sentence once. It stays "Nghe một lần" while audio plays, so a repeat tap restarts it. */
+/** Plays the current sentence once. It stays "Nghe câu này" while audio plays, so a repeat tap restarts it. */
 @Composable internal fun ListenOnce(a:StudyActions,round:Boolean,modifier:Modifier=Modifier) {
     val scheme=MaterialTheme.colorScheme
     val enabled=a.cue!=null
     if(round) Column(
-        modifier.buttonSemantics("Nghe một lần",enabled,remember { ButtonFocus() },onClick=a.listen)
+        modifier.buttonSemantics("Nghe câu này",enabled,remember { ButtonFocus() },onClick=a.listen)
             .clip(MaterialTheme.shapes.medium)
             .clickable(enabled=enabled,onClick=a.listen)
             .padding(4.dp),
@@ -567,8 +567,8 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
             .background(if(enabled) scheme.primary else scheme.onSurface.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
             TextIcon(AppIcons.Headphones,26.dp,tint=if(enabled) scheme.onPrimary else scheme.onSurface.copy(alpha=.38f))
         }
-        FooterCaption(footerCaption("Nghe một lần","Nghe câu"),if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
-    } else StudyButton("Nghe một lần",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),onClick=a.listen)
+        FooterCaption(footerCaption("Nghe câu này","Nghe câu"),if(enabled) scheme.onSurface else scheme.onSurface.copy(alpha=.38f))
+    } else StudyButton("Nghe câu này",AppIcons.Headphones,Emphasis.Filled,enabled,modifier.fillMaxWidth().heightIn(min=Dimens.playButton),onClick=a.listen)
 }
 
 /** The fixed study footer. With large text only the main control stays here. */

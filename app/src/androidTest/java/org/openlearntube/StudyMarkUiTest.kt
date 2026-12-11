@@ -22,10 +22,9 @@ class StudyMarkUiTest {
         press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
-        press("Bật chế độ Học")
         ui.waitUntil(10000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
         val heard="Can you pick up my ticket?"
-        press("Nghe một lần")
+        press("Nghe câu này")
         val svc=ui.runOnIdle { Playback.running.value!! }
         ui.waitUntil(10000) { ui.runOnIdle { svc.cuePlayback==null && svc.studied?.text==heard && !svc.engine.isPlaying } }
         // Listening once stops when the playhead reaches the sentence's end, which is where the next one starts.

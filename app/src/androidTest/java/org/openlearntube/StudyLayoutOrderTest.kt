@@ -19,13 +19,12 @@ class StudyLayoutOrderTest {
         press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
-        press("Bật chế độ Học")
         ui.waitUntil(10000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
         fun top(node:SemanticsNodeInteraction)=node.getUnclippedBoundsInRoot().top
         val cue=ui.onNode(hasText("Can you pick up my ticket?") and !hasClickAction())
-        val listen=button("Nghe một lần")
+        val listen=button("Nghe câu này")
         val word=button("ticket")
-        val header=ui.onNodeWithText("Lời theo thời gian")
+        val header=ui.onNodeWithText("Phụ đề cả bài")
         assertTrue(top(cue)<=top(word))
         assertTrue(top(word)<top(header))
         // On a short phone the card fills the list viewport, so bring the header in before
@@ -35,7 +34,7 @@ class StudyLayoutOrderTest {
         listen.assertIsDisplayed()
         press("Ẩn lời")
         ui.onNodeWithText("ticket").assertDoesNotExist()
-        ui.onNodeWithText("Lời theo thời gian").assertDoesNotExist()
+        ui.onNodeWithText("Phụ đề cả bài").assertDoesNotExist()
         // The bookmark and the study switch live in the app bar, not below the transcript.
         button("Đánh dấu bài").assertIsDisplayed()
         listen.assertIsEnabled()

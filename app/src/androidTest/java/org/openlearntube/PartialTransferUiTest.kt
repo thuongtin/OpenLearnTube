@@ -172,8 +172,8 @@ class PartialTransferUiTest {
     }
     private fun prepareExisting(){
         assertTrue(rows().isEmpty());assertTrue(runBlocking{db.cards().first().isEmpty()})
-        localSample();settledClick("Tải video có tiếng");until{rows().size==1}
-        settledClick("Bật chế độ Học")
+        localSample();tapPackRow("Tải video có tiếng");until{rows().size==1}
+        if(present("Bật chế độ Học"))settledClick("Bật chế độ Học")
         until{present("Tắt chế độ Học")}
         val watch=lessonList()
         val cue=hasText("Can you pick up my ticket?") and hasClickAction()
@@ -589,7 +589,7 @@ class PartialTransferUiTest {
             p?.source?.audio?.startsWith("file:")==true && p.source?.video==null &&
                 p.engine.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}
         }}
-        click("Bật chế độ Học")
+        if(present("Bật chế độ Học"))click("Bật chế độ Học")
         ui.onNode(hasScrollAction())
             .performScrollToNode(hasText("Can you pick up my ticket?") and hasClickAction())
         ui.onNode(hasText("Can you pick up my ticket?") and hasClickAction()).performClick()

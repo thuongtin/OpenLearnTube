@@ -42,7 +42,9 @@ class PlayerFailureUiTest {
         ui.runOnIdle{Playback.running.value!!.open(Sample.read(ctx).copy(video=url,audio=null),start)}
     }
     private fun sample(){
-        click("Học thử bài mẫu");until{present("Bật chế độ Học")}
+        // A lesson opens in study mode; these checks start from the watch view.
+        click("Học thử bài mẫu");until{present("Tắt chế độ Học")}
+        click("Tắt chế độ Học");until{present("Bật chế độ Học")}
     }
     private fun expect(label:String,canRetry:Boolean){
         until{ui.runOnIdle{Playback.running.value?.engine?.playerError!=null}}
@@ -243,8 +245,8 @@ class PlayerFailureUiTest {
                     assertEquals(1,resolves.get()); assertEquals(1,expired.requests.get())
                     val player=ui.runOnIdle{requireNotNull(Playback.running.value).engine}
                     // The study display can be toggled even while the media URL is expired.
-                    click("Bật chế độ Học")
-                    click("Tắt chế độ Học")
+                    val study=if(present("Bật chế độ Học")) listOf("Bật chế độ Học","Tắt chế độ Học") else listOf("Tắt chế độ Học","Bật chế độ Học")
+                    study.forEach { click(it) }
                     click("Lấy liên kết phát mới")
                     until{ui.runOnIdle{ player.isPlaying && player.currentPosition in start until end &&
                         player.currentTracks.groups.any{it.isSelected && it.type==C.TRACK_TYPE_AUDIO} }}

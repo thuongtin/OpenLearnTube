@@ -39,11 +39,9 @@ class SavedWordMarkUiTest {
             lo=line.indexOf("ticket"),hi=line.indexOf("ticket")+6,gloss="Vé.",createdDay=today())) }
         try {
             chip("Học thử bài mẫu").performScrollTo().performClick()
-            ui.waitUntil(15_000) { has("Bật chế độ Học") }
+            ui.waitUntil(15_000) { has("Tắt chế độ Học") }
             val player=ui.runOnIdle { Playback.running.value!!.engine }
             ui.runOnIdle { player.pause();player.seekTo(3500) }
-            // The Study switch sits in the lesson app bar, outside any scrolling list.
-            chip("Bật chế độ Học").performClick()
             ui.waitUntil(10_000) { has("ticket") && has("pick") }
             ui.waitUntil(5_000) { state("ticket")==SAVED_WORD_STATE }
             assertEquals(null,state("pick"))

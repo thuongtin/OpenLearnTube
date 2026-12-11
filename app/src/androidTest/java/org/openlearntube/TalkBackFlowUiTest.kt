@@ -49,8 +49,7 @@ class TalkBackFlowUiTest {
 
     private fun openLesson() {
         click("Học thử bài mẫu")
-        await(button("Bật chế độ Học"))
-        click("Bật chế độ Học")
+        await(button("Tắt chế độ Học"))
         ui.runOnIdle {
             val player=checkNotNull(Playback.running.value).engine
             player.pause()

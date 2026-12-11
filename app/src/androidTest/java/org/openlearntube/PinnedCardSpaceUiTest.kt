@@ -40,7 +40,8 @@ class PinnedCardSpaceUiTest {
         button("Học thử bài mẫu").scrollIntoView().performClick()
         ui.waitUntil(15_000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000) } }
-        button("Bật chế độ Học").performClick()
+        // Lessons open in study mode, so the switch offers to leave it.
+        button("Tắt chế độ Học").assertExists()
         ui.waitUntil(10_000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
         val list=ui.onNodeWithTag("lesson-list")
         val height=list.getUnclippedBoundsInRoot().height

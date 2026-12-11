@@ -119,7 +119,7 @@ class Desk internal constructor(
      * Nothing is requested or stored until they do.
      */
     var sharedChannel by mutableStateOf<String?>(null); private set
-    fun watch(){if(page!="watch")returnPage=page;page="watch"}
+    fun watch(){if(page!="watch")returnPage=page;page="watch";if(learning)warmDictionary()}
     internal fun navigate(destination:String) {
         if(page==destination)return
         sharedChannel=null
@@ -206,11 +206,29 @@ class Desk internal constructor(
         retireLoad()
         resumeAsk=null
     }
-    var learning by mutableStateOf(false); private set
+    /**
+     * Study mode: captions under the video, sentence controls and word lookup. A lesson opens in it,
+     * as the learner came to study; the switch in the lesson bar turns it off for plain watching.
+     */
+    var learning by mutableStateOf(true); private set
     private var dictionaryPrepareJob:Job?=null
     fun toggleLearning() {
         learning=!learning
-        if(!learning || dictionaryPrepareJob?.isActive==true)return
+        if(learning) warmDictionary()
+    }
+    /**
+     * The lesson last opened to study or watch. A card's sentence plays in its place without opening a
+     * lesson, so the player's source is not this.
+     */
+    private var lastLesson:String?=null
+    private fun studyAgain() {
+        if(learning) return
+        learning=true
+        warmDictionary()
+    }
+    /** Opens the bundled dictionary ahead of the first lookup in study mode. */
+    private fun warmDictionary() {
+        if(dictionaryPrepareJob?.isActive==true)return
         dictionaryPrepareJob=viewModelScope.launch(Dispatchers.IO) {
             try { dictionary.prepare() }
             catch(e:CancellationException) { throw e }
@@ -581,6 +599,9 @@ class Desk internal constructor(
                     if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
                     if(!sample) {
                         hidden=false
+                        // Plain watching was chosen for one lesson, so another lesson opens for study again.
+                        if(refreshItem==null && lastLesson!=id) studyAgain()
+                        lastLesson=id
                         if(generation==loadGeneration) { closeLookup(false); watch() }
                     }
                 }

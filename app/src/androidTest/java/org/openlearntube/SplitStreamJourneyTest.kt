@@ -86,7 +86,8 @@ class SplitStreamJourneyTest {
         assertTrue(rows().isEmpty())
         assertTrue(cardRows().isEmpty())
         click("Học thử bài mẫu")
-        waitFor{present("Bật chế độ Học")}
+        // A lesson opens in study mode; the download buttons below sit in the watch view.
+        waitFor{present("Tắt chế độ Học")};click("Tắt chế độ Học");waitFor{present("Bật chế độ Học")}
         val v=ctx.assets.open("sample/split-video.mp4").use{it.readBytes()}
         val a=ctx.assets.open("sample/audio.m4a").use{it.readBytes()}
         PartialTlsOrigin(ctx,v,0,"/only-video.mp4").use{ video ->

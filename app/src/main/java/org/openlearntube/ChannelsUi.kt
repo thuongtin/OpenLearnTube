@@ -65,16 +65,16 @@ internal fun ago(published:Long,approximate:Boolean,now:Long):String? {
 
 /** The short caption mark of an upload; null while nothing is known. */
 internal fun captionLabel(state:CaptionState)=when(state) {
-    CaptionState.EN_MANUAL -> "EN · thủ công"
-    CaptionState.EN_AUTO -> "EN · tự sinh"
-    CaptionState.NO_EN -> "Không có EN"
+    CaptionState.EN_MANUAL -> "Phụ đề gốc"
+    CaptionState.EN_AUTO -> "Phụ đề tự động"
+    CaptionState.NO_EN -> "Không có phụ đề EN"
     CaptionState.UNKNOWN -> null
 }
 
 /** What screen readers hear about an upload's captions, including the unknown state. */
 private fun captionSpoken(state:CaptionState)=when(state) {
-    CaptionState.EN_MANUAL -> "có phụ đề tiếng Anh thủ công"
-    CaptionState.EN_AUTO -> "có phụ đề tiếng Anh tự sinh"
+    CaptionState.EN_MANUAL -> "có phụ đề tiếng Anh gốc"
+    CaptionState.EN_AUTO -> "có phụ đề tiếng Anh tự động"
     CaptionState.NO_EN -> "không có phụ đề tiếng Anh"
     CaptionState.UNKNOWN -> "chưa rõ phụ đề tiếng Anh"
 }

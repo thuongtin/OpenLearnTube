@@ -601,7 +601,7 @@ internal val CARD_ACTIONS_NEED=280.dp
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         if(c==null) {
             EmptyState(AppIcons.HelpOutline,"Lưu ít nhất một câu để tạo bài.",
-                "Quiz lấy câu từ sổ từ. Bật chế độ Học, chạm một từ rồi chọn Lưu từ và câu.") {
+                "Quiz lấy câu từ sổ từ. Trong một bài, chạm vào một từ trong phụ đề rồi chọn Lưu từ và câu.") {
                 StudyButton("Học thử bài mẫu",AppIcons.MenuBook,Emphasis.Filled) { m.open(Sample.id,fresh=true) }
                 StudyButton("Tìm video",Icons.Outlined.Search) { m.navigate("search") }
             }
