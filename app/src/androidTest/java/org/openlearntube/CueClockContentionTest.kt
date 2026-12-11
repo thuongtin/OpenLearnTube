@@ -65,21 +65,25 @@ class CueClockContentionTest {
             }
             try {
                 runBlocking { withTimeout(5000) { entered.await() } }
+                // The cues abut, so the sentence pauses at its speech stop, before the next one starts.
+                var stop=-1L
                 player { p->
-                    val cue=checkNotNull(p.source?.en).lines.single { it.start==start && it.end==end }
+                    val lines=checkNotNull(p.source?.en).lines
+                    val cue=lines.single { it.start==start && it.end==end }
+                    stop=CueStop.of(lines,cue)
                     p.listen(cue,false)
                     p.engine.addListener(window)
                 }
                 var position=-1L
                 await("Native pause or playhead past the cue while the transaction is held") {
                     player { position=it.engine.currentPosition }
-                    pausedAt.get()>=0L || position>=end+450
+                    pausedAt.get()>=0L || position>=stop+450
                 }
                 assertTrue("The Room writer must still be occupied",!lock.isCompleted)
                 val observed=pausedAt.get()
-                Log.i("OLT-CueContention","writerHeld=true pauseMs=$observed nativeMs=$position expectedEndMs=$end")
+                Log.i("OLT-CueContention","writerHeld=true pauseMs=$observed nativeMs=$position expectedStopMs=$stop nextStartMs=$end")
                 assertTrue("One-shot escaped its cue with the writer held: pause=$observed native=$position",
-                    observed in end..end+250)
+                    observed in stop until end)
                 // The pause callback and the frozen audio clock are different observations.
                 // Compare persistence to the actual settled playhead, not the callback sample.
                 fun stoppedPosition():Long? {
@@ -100,7 +104,7 @@ class CueClockContentionTest {
                     }
                 }
                 val frozen=checkNotNull(stable)
-                assertTrue("Settled playhead escaped the cue: frozen=$frozen",frozen in end..end+250)
+                assertTrue("Settled playhead escaped the cue: frozen=$frozen",frozen in stop until end)
                 assertTrue("The Room writer must still be occupied when the playhead settles",!lock.isCompleted)
                 release.complete(Unit)
                 runBlocking { withTimeout(5000) { lock.await() } }

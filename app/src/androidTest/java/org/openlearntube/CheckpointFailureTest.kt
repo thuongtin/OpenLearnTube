@@ -37,19 +37,21 @@ class CheckpointFailureTest {
             fun player(block:(Playback)->Unit)=activity.onActivity {
                 block(checkNotNull(Playback.running.value))
             }
-            activity.onActivity { ViewModelProvider(it)[Desk::class.java].open(Sample.id,3200,fresh=true) }
+            lateinit var desk:Desk
+            activity.onActivity { desk=ViewModelProvider(it)[Desk::class.java];desk.open(Sample.id,3200,fresh=true) }
             await("Sample should open and start playing") {
                 var playing=false
                 activity.onActivity {
-                    playing=Playback.running.value?.let { p->p.source?.id==Sample.id && p.engine.isPlaying }==true
+                    playing=!desk.busy && Playback.running.value?.let { p->p.source?.id==Sample.id && p.engine.isPlaying }==true
                 }
                 playing && position()!=null
             }
             val loops=AtomicInteger()
             val listener=object:Player.Listener{
                 override fun onPositionDiscontinuity(oldPosition:Player.PositionInfo,newPosition:Player.PositionInfo,reason:Int){
+                    // The loop turns before the next sentence starts at 6000, so after most of this one.
                     if(reason==Player.DISCONTINUITY_REASON_SEEK &&
-                        oldPosition.positionMs>=6000 && newPosition.positionMs==3000L)loops.incrementAndGet()
+                        oldPosition.positionMs>=5500 && newPosition.positionMs==3000L)loops.incrementAndGet()
                 }
             }
             sql("""CREATE TRIGGER olt_reject_checkpoint BEFORE UPDATE OF position ON Lesson
