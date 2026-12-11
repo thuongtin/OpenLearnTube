@@ -33,6 +33,22 @@ class CaptionTextTest {
         assertEquals(1_600L,w[5].start)
     }
 
+    @Test fun rollingAutomaticCuesKeepTheirWordsBeforeTheNextCue() {
+        // YouTube's automatic cues stay up while the next one is said, ending where the one after starts.
+        val lines=listOf(Line(0,4_000,"we went to the market"),Line(2_000,6_000,"and bought bread"),Line(4_000,6_500,"then home"))
+        // The recognizer missed "market".
+        val said=heard("we","went","to","the",step=400)+heard("and","bought","bread",start=2_000)+heard("then","home",start=4_000)
+        val out=WordAlign.align(lines,said)
+        val first=out[0].words
+        assertEquals(5,first.size)
+        assertTrue("market spread before the next cue: ${first[4]}",first[4].start in 1_550L until 2_000L)
+        assertTrue(first.all { it.end<=2_000L })
+        assertEquals(listOf(2_000L,2_400L,2_800L),out[1].words.map { it.start })
+        assertTrue(out[1].words.last().end<=4_000L)
+        // The last cue has no next one and keeps its own end.
+        assertEquals(6_500L,out[2].words.last().end)
+    }
+
     @Test fun spellingVariantsStillMatch() {
         val line=Line(0,1_600,"The colour of the centre")
         val out=WordAlign.align(listOf(line),heard("The","color","of","the","center"))
@@ -148,12 +164,42 @@ class CaptionTextTest {
         assertEquals(-1,spokenWord(line,999))
         assertEquals(0,spokenWord(line,1_000))
         assertEquals(1,spokenWord(line,1_400))
-        assertEquals(-1,spokenWord(line,2_100))
+        // A short gap between words keeps the last word lit instead of blinking off.
+        assertEquals(1,spokenWord(line,2_100))
+        assertEquals(2,spokenWord(line,2_200))
         assertEquals(2,spokenWord(line,2_899))
-        assertEquals(-1,spokenWord(line,2_950))
+        assertEquals(2,spokenWord(line,2_950))
         assertEquals(-1,spokenWord(line,3_000))
         assertEquals(-1,spokenWord(line.copy(words=emptyList()),1_500))
         assertEquals(-1,spokenWord(null,1_500))
+    }
+
+    @Test fun aLongPauseDarkensTheLastWord() {
+        val line=Line(0,5_000,"wait now",listOf(WordTime(0,500),WordTime(2_000,2_400)))
+        assertEquals(0,spokenWord(line,500+SPOKEN_HOLD_MS-1))
+        assertEquals(-1,spokenWord(line,500+SPOKEN_HOLD_MS))
+        assertEquals(-1,spokenWord(line,1_999))
+        assertEquals(1,spokenWord(line,2_000))
+        assertEquals(-1,spokenWord(line,2_400+SPOKEN_HOLD_MS))
+    }
+
+    @Test fun theSpokenWordIsTheLastStartedOneAtEveryTime() {
+        val r=kotlin.random.Random(11)
+        repeat(300) {
+            var t=r.nextLong(0,2_000); val start=t
+            val words=List(r.nextInt(1,12)) {
+                val s=t+r.nextLong(0,600); val e=s+r.nextLong(0,700); t=e; WordTime(s,e)
+            }
+            val line=Line(start,t+r.nextLong(1,1_000),"w ".repeat(words.size).trim(),words)
+            var time=start-50
+            while(time<line.end+50) {
+                val got=spokenWord(line,time)
+                val last=words.indexOfLast { it.start<=time }
+                val want=if(time<line.start || time>=line.end || last<0 || time>=words[last].end+SPOKEN_HOLD_MS) -1 else last
+                assertEquals("t=$time",want,got)
+                time+=7
+            }
+        }
     }
 
     @Test fun cuesMatchWhateverTheirWordTiming() {

@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -143,8 +144,10 @@ internal const val SAVED_WORD_STATE="đã lưu"
     val scheme=MaterialTheme.colorScheme
     val shape=MaterialTheme.shapes.small
     val style=if(large) StudyType.sentenceLarge else StudyType.sentence
+    // A word lights at once when it starts being said, since a fade-in reads as lagging the voice;
+    // leaving the word and choosing it still fade.
     val fill by animateColorAsState(when { chosen->scheme.primaryContainer; spoken->scheme.tertiaryContainer; else->scheme.surfaceContainerHigh },
-        tween(SPOKEN_FADE_MS),label="word fill")
+        if(spoken && !chosen) snap() else tween(SPOKEN_FADE_MS),label="word fill")
     Column(
         modifier.semantics {
             if(chosen) selected=true
@@ -294,7 +297,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
 
 /** Under captions the model made: they can be wrong, and the model writes American spelling. */
 internal const val DEVICE_TRACK_NOTE="Lời do model trên máy nghe và viết lại, có thể sai. Chính tả theo kiểu Mỹ."
-/** How long a word takes to fade in and out of its spoken colour. */
+/** How long a word takes to fade out of its spoken colour; it lights at once. */
 internal const val SPOKEN_FADE_MS=120
 
 /**

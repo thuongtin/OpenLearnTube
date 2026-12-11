@@ -65,13 +65,16 @@ object WordAlign {
     fun align(lines:List<Line>,heard:List<HeardWord>):List<Line> {
         val all=heardTokens(heard)
         val starts=all.map { it.start }
-        return lines.map { line ->
+        return lines.mapIndexed { at,line ->
             val toks=tokensOf(line.text)
-            if(toks.isEmpty()) return@map line.copy(words=emptyList())
+            if(toks.isEmpty()) return@mapIndexed line.copy(words=emptyList())
+            // Rolling automatic captions stay up while the next cue is said: words are placed, spread
+            // and held only up to where this cue's own speech ends.
+            val said=CueStop.speechEnd(lines,at)
             val from=lowerBound(starts,line.start-SLACK)
-            val to=lowerBound(starts,line.end+SLACK)
-            val times=match(line,toks,all.subList(from,to))
-            line.copy(words=times?.let { fill(line,toks,it) }.orEmpty())
+            val to=lowerBound(starts,said+SLACK)
+            val times=match(line,said,toks,all.subList(from,to))
+            line.copy(words=times?.let { fill(line,said,toks,it) }.orEmpty())
         }
     }
 
@@ -82,12 +85,12 @@ object WordAlign {
     }
 
     /** Heard times per caption token, or null when too few were heard. Heard words outside the cue are free to skip. */
-    private fun match(line:Line,toks:List<Token>,heard:List<Heard>):Array<WordTime?>? {
+    private fun match(line:Line,said:Long,toks:List<Token>,heard:List<Heard>):Array<WordTime?>? {
         val n=toks.size; val m=heard.size
         if(m==0) return null
         // Where the cue puts each token, by its place in the text.
         val length=line.text.length.coerceAtLeast(1)
-        val expected=LongArray(n) { line.start+(line.end-line.start)*toks[it].lo/length }
+        val expected=LongArray(n) { line.start+(said-line.start)*toks[it].lo/length }
         // cost[i][j]: caption tokens [0,i) against heard tokens [0,j), heard tokens before the cue free.
         val cost=Array(n+1) { DoubleArray(m+1) }
         val move=Array(n+1) { ByteArray(m+1) }
@@ -121,14 +124,17 @@ object WordAlign {
         return if(good*2>=n) out else null
     }
 
-    /** Clamps matched times into the cue, drops any that run backwards, and spreads the rest by length. */
-    private fun fill(line:Line,toks:List<Token>,matched:Array<WordTime?>):List<WordTime> {
+    /**
+     * Clamps matched times into the cue's speech, up to [said], drops any that run backwards, and
+     * spreads the rest by length.
+     */
+    private fun fill(line:Line,said:Long,toks:List<Token>,matched:Array<WordTime?>):List<WordTime> {
         var last=line.start
         for(k in matched.indices) {
             val t=matched[k] ?: continue
-            val s=t.start.coerceIn(line.start,line.end)
+            val s=t.start.coerceIn(line.start,said)
             if(s<last) { matched[k]=null; continue }
-            val e=t.end.coerceIn(s,line.end)
+            val e=t.end.coerceIn(s,said)
             matched[k]=WordTime(s,e)
             last=s
         }
@@ -140,14 +146,14 @@ object WordAlign {
             var r=k
             while(r<toks.size && matched[r]==null) r++
             val from=if(k==0) line.start else out[k-1].end.coerceAtLeast(out[k-1].start)
-            val until=(if(r<toks.size) matched[r]!!.start else line.end).coerceAtLeast(from)
+            val until=(if(r<toks.size) matched[r]!!.start else said).coerceAtLeast(from)
             spread(toks.subList(k,r),from,until,out)
             k=r
         }
         // A word lasts until the next one starts, so the highlight never blinks off mid-line.
         return out.mapIndexed { i,w ->
-            val next=if(i+1<out.size) out[i+1].start else line.end
-            WordTime(w.start,max(w.end,min(next,line.end)).coerceAtLeast(w.start))
+            val next=if(i+1<out.size) out[i+1].start else said
+            WordTime(w.start,max(w.end,min(next,said)).coerceAtLeast(w.start))
         }
     }
 
@@ -278,7 +284,10 @@ object CaptionSentences {
             val s=w.start.coerceIn(line.start,line.end); val e=w.end.coerceIn(s,line.end)
             spread(toks,s,e,out)
         }
-        return if(out.size==tokensOf(line.text).size) out else emptyList()
+        if(out.size!=tokensOf(line.text).size) return emptyList()
+        // A word lasts until the next one starts, as WordAlign gives it, so the stored timing never
+        // blinks off between words that the recognizer ended a frame early.
+        return out.mapIndexed { i,w -> if(i+1<out.size) WordTime(w.start,max(w.end,out[i+1].start)) else w }
     }
 }
 
@@ -338,7 +347,18 @@ object TimedLines {
     }
 }
 
-/** The index of the word of [line] being said at [time], or -1 between words or without word timing. */
+/**
+ * How long a word stays lit after its recognized end while the next word has not started. The
+ * recognizer ends a word at its last voiced frame, so short gaps inside a phrase are not silence the
+ * learner hears; without this hold the highlight blinks off between nearly every pair of words.
+ */
+internal const val SPOKEN_HOLD_MS=400L
+
+/**
+ * The index of the word of [line] being said at [time]: the last word that started, kept lit until
+ * the next one starts or [SPOKEN_HOLD_MS] past its end. -1 before the first word, in a longer pause,
+ * outside the cue, or without word timing.
+ */
 internal fun spokenWord(line:Line?,time:Long):Int {
     if(line==null || line.words.isEmpty() || time<line.start || time>=line.end) return -1
     val w=line.words
@@ -347,5 +367,6 @@ internal fun spokenWord(line:Line?,time:Long):Int {
         val mid=(lo+hi) ushr 1
         if(w[mid].start<=time) { found=mid; lo=mid+1 } else hi=mid-1
     }
-    return if(found>=0 && time<w[found].end) found else -1
+    // The next word starts after time, since found is the last that started.
+    return if(found>=0 && time<w[found].end+SPOKEN_HOLD_MS) found else -1
 }
