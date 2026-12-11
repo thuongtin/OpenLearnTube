@@ -27,6 +27,15 @@ class VoiceCurveTest {
         }
         assertTrue(voiceCurve(mix).take(9).all { abs(it.hz-220)<5 })
     }
+    @Test fun highHarmonicRichVoiceDoesNotFold() {
+        for(hz in 405..505) {
+            val mix=ShortArray(3200) {
+                val phase=it*2*PI*hz/16000
+                (4600*sin(phase)+9200*sin(6*phase)).toInt().toShort()
+            }
+            assertTrue("harmonic $hz",voiceCurve(mix).all { it.hz==0f })
+        }
+    }
     @Test fun tones() {
         for(hz in 90..350 step 5) {
             val frames=voiceCurve(ShortArray(3200) { (15000*sin(it*2*PI*hz/16000)).toInt().toShort() })

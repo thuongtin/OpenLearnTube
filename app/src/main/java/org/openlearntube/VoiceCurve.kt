@@ -23,15 +23,7 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
             // Score only local minima. Refine at fractional sample periods so a
             // pure high tone is not penalized for falling between samples.
             val candidates=(3..230).filter { diff[it]<=diff[it-1] && diff[it]<diff[it+1] }.map { lag ->
-                val curvature=diff[lag-1]+diff[lag+1]-2*diff[lag]
-                val delta=(diff[lag-1]-diff[lag+1])/(2f*curvature)
-                val neighbor=if(delta<0) lag-1 else lag+1
-                var score=0.0
-                for(i in start until start+408 step 2) {
-                    val base=samples[i+lag].toFloat()
-                    score+=abs(samples[i]-base-abs(delta)*(samples[i+neighbor]-base))
-                }
-                (16000f/(lag+delta)) to score
+                refinePeriod(samples,start,lag)
             }
             val low=candidates.minOfOrNull { it.second } ?: high.toDouble()
             if(low<high*.45) {
@@ -46,4 +38,35 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
         val b=frames.getOrNull(i+1)?.hz ?: 0f
         if(a*b>0 && abs(f.hz-(a+b)/2)>.1f*(a+b)) f.copy(hz=0f) else f
     }
+}
+
+// Search the actual AMDF, not a parabola through three integer scores.
+// Cubic interpolation limits attenuation of higher partials at fractional lags.
+private fun refinePeriod(samples:ShortArray,start:Int,lag:Int):Pair<Float,Double> {
+    fun error(period:Float):Double {
+        val shift=period.toInt()
+        val t=period-shift
+        var sum=0.0
+        for(i in start until start+408 step 2) {
+            val j=i+shift
+            val a=samples[j-1].toFloat()
+            val b=samples[j].toFloat()
+            val c=samples[j+1].toFloat()
+            val d=samples[j+2].toFloat()
+            val y=b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+            sum+=abs(samples[i]-y)
+        }
+        return sum
+    }
+    var period=lag.toFloat()
+    var score=error(period)
+    var step=.5f
+    repeat(7) {
+        val left=error(period-step)
+        val right=error(period+step)
+        if(left<score && left<=right) { period-=step; score=left }
+        else if(right<score) { period+=step; score=right }
+        step/=2
+    }
+    return (16000f/period) to score
 }
