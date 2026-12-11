@@ -59,6 +59,10 @@ import org.junit.runner.RunWith
         ActivityScenario.launch(MainActivity::class.java).use { s->
             s.desk { it.open(Sample.id,0,fresh=true) };s.ready(Sample.id,true)
             s.desk { m->
+                // Lessons open in study mode, which loads captions at once. Plain watching is the
+                // caption-free start this test needs before learning asks for the text.
+                if(m.learning) m.toggleLearning()
+                assertFalse(m.learning)
                 val base=m.video!!
                 val xml="""<tt><body><div><p begin="0s" end="3s">Test.</p></div></body></tt>"""
                 Playback.running.value!!.open(base.copy(id="fixture-lazy",en=null,vi=null,
