@@ -218,7 +218,10 @@ class Desk internal constructor(
             }
         }
     }
-    var showVi by mutableStateOf(true)
+    var showVi by mutableStateOf(true); private set
+    private val viSync=ViSync()
+    /** The learner's own switch for the VI line, which also ends any automatic hiding of it. */
+    fun toggleVi() { showVi=!showVi; viSync.chose() }
     // IPA under each word is off by default and comes only from the bundled dictionary.
     var showIpa by mutableStateOf(false)
     internal val wordIpa=mutableStateMapOf<String,String>()
@@ -303,6 +306,7 @@ class Desk internal constructor(
                 player?.retime(active.en.lines)
             } else closeLookup(false)
             video=active
+            viSync.check(active,showVi).let { showVi=it.showVi; if(it.announce) message=VI_OUT_OF_STEP }
         } }
         // A card's sentence plays in place, but when it cannot play, the player opens to explain why
         // and to offer a fresh link, as it does for a lesson.
@@ -690,7 +694,7 @@ class Desk internal constructor(
         val v=video ?:return; if(activeDownload!=null)return
         if("en" in v.savedCaptions){ message="Bản lời EN đã lưu chỉ dùng để học phiên này."; return }
         if(v.video?.startsWith("file:")==true || v.audio?.startsWith("file:")==true) { message="Bạn đang mở một gói đã tải."; return }
-        val vi=showVi && "vi" !in v.savedCaptions
+        val vi=viSync.wanted(showVi) && "vi" !in v.savedCaptions
         val started=ActiveDownload(v.title,kind,Transfer(0,null))
         activeDownload=started
         transferJob=viewModelScope.launch {
