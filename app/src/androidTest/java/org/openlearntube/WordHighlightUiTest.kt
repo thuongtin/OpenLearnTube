@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -156,16 +157,17 @@ class WordHighlightUiTest {
 
     @Test fun theSpokenWordLightsUpAtLargeText() = highlightFollowsTheClock(2f)
 
-    @Test fun aLoopedSentenceKeepsLightingUpWhereTheNextOneBegins() {
+    @Test fun aLoopedSentenceLightsItsLastWordUntilTheNextOneBegins() {
         openSample()
-        // The first sentence runs on to 4.5 s, past the start of the second at 3 s.
+        // The first sentence's caption stays up to 4.5 s, past the start of the second at 3 s.
         val base=ui.runOnIdle { Playback.activeSource.value!! }
         val lines=base.en!!.lines.mapIndexed { i,l -> if(i==0) l.copy(end=4_500) else l }
         val untimed=base.copy(en=base.en!!.copy(lines=lines))
         publish(untimed)
         val first=lines.first()
-        // Loop it and hold the playhead in its last word, where the second sentence also plays.
-        ui.runOnIdle { Playback.running.value!!.apply { listen(first,true);engine.pause();engine.seekTo(3_700) } }
+        // Loop it and hold the playhead in its last word, just before the second sentence is said.
+        val stop=CueStop.of(lines,first)
+        ui.runOnIdle { Playback.running.value!!.apply { listen(first,true);engine.pause();engine.seekTo(stop-70) } }
         settle()
         val chipMatch=hasText("word") and hasClickAction()
         val rowMatch=hasText(first.text) and hasClickAction() and isSelected()
@@ -174,14 +176,18 @@ class WordHighlightUiTest {
         fun row()=list.performScrollToNode(rowMatch).let { ui.onNode(rowMatch) }
         val chipPlain=colours(chip())
         val rowPlain=colours(row())
-        publish(untimed.copy(en=untimed.en!!.copy(lines=lines.map { l ->
+        // Word timing as alignment places it: inside each cue's speech, which ends where the next cue starts.
+        publish(untimed.copy(en=untimed.en!!.copy(lines=lines.mapIndexed { i,l ->
             val n=tokens.findAll(l.text).count()
-            val step=(l.end-l.start)/n
+            val step=(CueStop.speechEnd(lines,i)-l.start)/n
             l.copy(words=List(n) { WordTime(l.start+it*step,l.start+(it+1)*step-1) })
         })))
         ui.runOnIdle { assertEquals(first.text,Playback.running.value!!.studied?.text) }
         assertTrue("the looped sentence's word lights up on the card",!drawable || added(chipPlain,colours(chip())).isNotEmpty())
         assertTrue("and in the transcript",!drawable || added(rowPlain,colours(row())).isNotEmpty())
+        // Past the stop the second sentence is being said, though the first caption is still up.
+        seek(3_700)
+        ui.runOnIdle { assertNull(Playback.running.value!!.studied) }
         ui.runOnIdle { Playback.running.value!!.continuous() }
     }
 

@@ -124,11 +124,13 @@ class PlayerStudyRefreshUiTest {
                     assertEquals(cue, onMain { player.segment })
                     assertNull(onMain { player.cardSample })
                     val engine = onMain { player.engine }
+                    // The next cue starts at this one's end, so the sentence stops just short of it.
+                    val stop = onMain { CueStop.of(checkNotNull(player.source?.en).lines, cue) }
                     val returned = AtomicInteger()
                     val listener = object : Player.Listener {
                         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                             if (reason == Player.DISCONTINUITY_REASON_SEEK &&
-                                old.positionMs in cue.end..(cue.end + 750) &&
+                                old.positionMs in stop..(stop + 750) &&
                                 new.positionMs in cue.start..(cue.start + 100)) {
                                 returned.incrementAndGet()
                             }
@@ -152,8 +154,6 @@ class PlayerStudyRefreshUiTest {
                             await("two loop seeks", 14_000) { returned.get() >= 2 }
                             assertTrue(onMain { engine.playWhenReady && player.segment == cue })
                         } else {
-                            // The next cue starts at this one's end, so the sentence stops just short of it.
-                            val stop = onMain { CueStop.of(checkNotNull(player.source?.en).lines, cue) }
                             await("pause at the end of the cue", 8_000) {
                                 onMain { !engine.playWhenReady && engine.currentPosition >= stop }
                             }
