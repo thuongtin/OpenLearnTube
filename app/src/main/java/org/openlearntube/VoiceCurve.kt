@@ -19,19 +19,24 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
                     sum+=abs(samples[i]-samples[i+lag])
                 diff[lag]=sum
             }
-            val low=(3..230).minOf { diff[it] }
             val high=(3..230).maxOf { diff[it] }
-            if(low<high*.45) for(lag in 3..230) {
-                val tolerance=if(lag<40) .10 else .05
-                if(diff[lag]<=low+tolerance*(high-low) && diff[lag]<=diff[lag-1] && diff[lag]<diff[lag+1]) {
-                    // Check short periods before rejecting out-of-range pitches:
-                    // otherwise their harmonics appear as false octave drops.
-                    val curvature=diff[lag-1]+diff[lag+1]-2*diff[lag]
-                    val delta=(diff[lag-1]-diff[lag+1])/(2f*curvature)
-                    val hz=16000f/(lag+delta)
-                    if(hz in 70f..400f) pitch=hz
-                    break
+            // Score only local minima. Refine at fractional sample periods so a
+            // pure high tone is not penalized for falling between samples.
+            val candidates=(3..230).filter { diff[it]<=diff[it-1] && diff[it]<diff[it+1] }.map { lag ->
+                val curvature=diff[lag-1]+diff[lag+1]-2*diff[lag]
+                val delta=(diff[lag-1]-diff[lag+1])/(2f*curvature)
+                val neighbor=if(delta<0) lag-1 else lag+1
+                var score=0.0
+                for(i in start until start+408 step 2) {
+                    val base=samples[i+lag].toFloat()
+                    score+=abs(samples[i]-base-abs(delta)*(samples[i+neighbor]-base))
                 }
+                (16000f/(lag+delta)) to score
+            }
+            val low=candidates.minOfOrNull { it.second } ?: high.toDouble()
+            if(low<high*.45) {
+                val hz=candidates.first { it.second<=low+.05*(high-low) }.first
+                if(hz in 70f..400f) pitch=hz
             }
         }
         VoiceFrame(peak/32768f,pitch)

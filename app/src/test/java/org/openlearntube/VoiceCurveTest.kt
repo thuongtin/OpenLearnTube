@@ -18,6 +18,15 @@ class VoiceCurveTest {
             assertTrue("frequency $hz",frames.all { it.hz==0f })
         }
     }
+    @Test fun onsetAndStrongHarmonic() {
+        val ramp=ShortArray(640) { ((1000+15000*it/639)*sin(it*2*PI*100/16000)).toInt().toShort() }
+        assertEquals(100f,voiceCurve(ramp).first().hz,3f)
+        val mix=ShortArray(3200) {
+            val phase=it*2*PI*220/16000
+            (1400*sin(phase)+10000*sin(3*phase)).toInt().toShort()
+        }
+        assertTrue(voiceCurve(mix).take(9).all { abs(it.hz-220)<5 })
+    }
     @Test fun tones() {
         for(hz in 90..350 step 5) {
             val frames=voiceCurve(ShortArray(3200) { (15000*sin(it*2*PI*hz/16000)).toInt().toShort() })
