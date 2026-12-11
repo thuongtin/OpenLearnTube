@@ -17,7 +17,7 @@ class StudyMarkUiTest {
 
     private fun hasStateDescription()=SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
 
-    @Test fun aStopPastTheSentenceKeepsTheListOnIt() {
+    @Test fun aSentenceHeardOnceKeepsTheListOnIt() {
         val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
         press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
@@ -27,8 +27,8 @@ class StudyMarkUiTest {
         press("Nghe câu này")
         val svc=ui.runOnIdle { Playback.running.value!! }
         ui.waitUntil(10000) { ui.runOnIdle { svc.cuePlayback==null && svc.studied?.text==heard && !svc.engine.isPlaying } }
-        // Listening once stops when the playhead reaches the sentence's end, which is where the next one starts.
-        ui.runOnIdle { assertTrue(svc.engine.currentPosition>=6000) }
+        // Listening once stops at the end of this sentence's speech, just before the next one starts at 6000.
+        ui.runOnIdle { assertTrue(svc.engine.currentPosition in 5500 until 6000) }
         ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
         // A small screen may not have composed the rows yet; bring each into view before reading its mark.

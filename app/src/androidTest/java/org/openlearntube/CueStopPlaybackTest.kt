@@ -32,10 +32,15 @@ class CueStopPlaybackTest {
     private fun withSample(block:(ActivityScenario<MainActivity>,(((Playback)->Unit)->Unit))->Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             fun player(f:(Playback)->Unit)=activity.onActivity { f(checkNotNull(Playback.running.value)) }
-            activity.onActivity { ViewModelProvider(it)[Desk::class.java].open(Sample.id,0,fresh=true) }
+            lateinit var desk:Desk
+            activity.onActivity { desk=ViewModelProvider(it)[Desk::class.java];desk.open(Sample.id,0,fresh=true) }
+            // The player outlives the activity: an earlier test may have left the sample playing, so
+            // only the end of this open, not a playing sample, makes the player ours to drive.
             await("Ready local sample") {
                 var ready=false
-                activity.onActivity { ready=Playback.running.value?.let { p->p.source?.id==Sample.id && p.engine.isPlaying }==true }
+                activity.onActivity {
+                    ready=!desk.busy && Playback.running.value?.let { p->p.source?.id==Sample.id && p.engine.isPlaying }==true
+                }
                 ready
             }
             player { it.engine.pause() }
