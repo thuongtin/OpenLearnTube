@@ -173,7 +173,8 @@ internal suspend fun StudyDao.withHeard(v:Video):Video {
     val timed=TimedLines.decode(row.body) ?: return v
     val plain=en.lines.map { it.copy(words=emptyList()) }
     val attached=TimedLines.attach(plain,timed)
-    return if(attached===plain) v else v.copy(en=en.copy(lines=attached))
+    // Timing stored by an earlier version may run past where the next cue starts.
+    return if(attached===plain) v else v.copy(en=en.copy(lines=WordAlign.withinSpeech(attached)))
 }
 
 /**

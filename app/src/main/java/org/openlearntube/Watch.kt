@@ -72,8 +72,13 @@ private fun Player.bufferingMediaId():String? =
             playerError==null
     }
 
-/** How often the spoken word is sampled: fast enough for short words, slow enough to stay cheap. */
-private const val SPOKEN_SAMPLE_MS=40L
+/**
+ * How often the spoken word is sampled while the player runs: about one frame, so the highlight
+ * moves within a frame of the word starting. A paused player is sampled at [SPOKEN_IDLE_MS].
+ * A delay rather than a frame callback, so a playing player never keeps Compose from going idle.
+ */
+private const val SPOKEN_SAMPLE_MS=16L
+private const val SPOKEN_IDLE_MS=100L
 
 internal data class TranscriptSample(val active:Line?,val around:Pair<Line?,Line?>,val shown:Line?)
 
@@ -143,8 +148,11 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         val line=heard
         if(line==null || line.words.isEmpty())return@LaunchedEffect
         while(true) {
-            spoken=withContext(Dispatchers.Main.immediate) { spokenWord(line,pl.currentPosition) }
-            delay(SPOKEN_SAMPLE_MS)
+            val playing=withContext(Dispatchers.Main.immediate) {
+                spoken=spokenWord(line,pl.currentPosition)
+                pl.isPlaying
+            }
+            delay(if(playing) SPOKEN_SAMPLE_MS else SPOKEN_IDLE_MS)
         }
     }
     val s=m.selection
