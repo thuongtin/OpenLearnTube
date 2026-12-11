@@ -216,6 +216,11 @@ class Desk internal constructor(
         learning=!learning
         if(learning) warmDictionary()
     }
+    private fun studyAgain() {
+        if(learning) return
+        learning=true
+        warmDictionary()
+    }
     /** Opens the bundled dictionary ahead of the first lookup in study mode. */
     private fun warmDictionary() {
         if(dictionaryPrepareJob?.isActive==true)return
@@ -589,7 +594,11 @@ class Desk internal constructor(
                     if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
                     if(!sample) {
                         hidden=false
-                        if(generation==loadGeneration) { closeLookup(false); watch() }
+                        if(generation==loadGeneration) {
+                            // Plain watching was chosen for one lesson, so the next one opens for study again.
+                            if(refreshItem==null && previous!=id) studyAgain()
+                            closeLookup(false); watch()
+                        }
                     }
                 }
             }
