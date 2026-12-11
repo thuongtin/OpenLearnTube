@@ -213,6 +213,8 @@ class Desk internal constructor(
         // Retire a pending source open, not the current media session or an offline transfer.
         if(busy || retryRequest!=null || resumeAsk!=null)message=""
         retireLoad()
+        // A link refresh still waiting out its backoff would reopen the lesson the learner just left.
+        cancelLinkRefresh()
         resumeAsk=null
     }
     /**
@@ -531,7 +533,7 @@ class Desk internal constructor(
         val expected=service.source ?: return
         val item=service.engine.currentMediaItem ?: return
         // Only on the player: a refresh reopens the lesson there, so it must not pull the learner back.
-        if(Playback.running.value!==service || service.engine.playerError!==error || refreshDenied(item) ||
+        if(page!="watch" || Playback.running.value!==service || service.engine.playerError!==error || refreshDenied(item) ||
             !playerProblem(app,expected,error).refreshesOnItsOwn)return
         val wait=linkRefresh.next(expected.id,SystemClock.elapsedRealtime())
         if(wait==null) {
@@ -556,7 +558,9 @@ class Desk internal constructor(
                 delay(wait)
                 // Captions finishing meanwhile publish a new Video for the same failed item; the attempt
                 // belongs to that item and error, so it follows the lesson's current source.
-                refreshFailedLink(expected,error)?.join()
+                if(player!==service || service.engine.currentMediaItem!==item)return@launch
+                val current=service.source?.takeIf { it.id==expected.id } ?: return@launch
+                refreshFailedLink(current,error)?.join()
             } finally {
                 // A newer attempt owns the flag; this one may finish before its job is even stored.
                 if(token==linkRefreshToken) refreshingLink=false
