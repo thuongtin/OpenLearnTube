@@ -80,14 +80,17 @@ object WordAlign {
 
     /**
      * Word timing of [lines] kept inside each cue's speech, as [align] places it. Timing stored before
-     * a rolling cue was judged by where the next cue starts can hold words past that start; those
-     * are spread again over the rest of the cue's speech. Timing already inside is returned as is.
+     * a rolling cue was judged by where the next cue starts can hold words past that start; those,
+     * and the word whose stored end runs over it, are spread again over the rest of the cue's speech.
+     * Timing already inside is returned as is.
      */
     fun withinSpeech(lines:List<Line>):List<Line> = lines.mapIndexed { at,line ->
         val said=CueStop.speechEnd(lines,at)
         val toks=tokensOf(line.text)
         if(line.words.all { it.end<=said } || toks.size!=line.words.size) return@mapIndexed line
-        val kept=Array(toks.size) { k -> line.words[k].takeIf { it.start<said } }
+        // A stored end reaches the next word's start, so the word running over the boundary has no
+        // known end of its own; clipping it there would leave the words after it no time at all.
+        val kept=Array(toks.size) { k -> line.words[k].takeIf { it.end<=said } }
         line.copy(words=fill(line,said,toks,kept))
     }
 

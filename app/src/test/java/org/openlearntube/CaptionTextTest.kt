@@ -65,6 +65,16 @@ class CaptionTextTest {
         assertEquals(aligned,WordAlign.withinSpeech(aligned))
     }
 
+    @Test fun theWordRunningOverTheNextCueSharesTheRestOfTheSpeech() {
+        val lines=listOf(Line(0,4_000,"we went to town"),Line(1_600,5_000,"next"))
+        val old=listOf(lines[0].copy(words=listOf(WordTime(0,400),WordTime(400,800),WordTime(800,1_866),WordTime(1_866,4_000))),lines[1])
+        val words=WordAlign.withinSpeech(old)[0].words
+        assertEquals(listOf(0L,400L,800L),words.take(3).map { it.start })
+        // Both "to" and "town" get a turn before the next cue starts at 1600.
+        assertTrue(words.zipWithNext().all { (a,b) -> a.start<b.start })
+        assertTrue(words.last().start<1_600L && words.all { it.end<=1_600L })
+    }
+
     @Test fun storedWordsAllPastTheNextCueAreSpreadOverItsSpeech() {
         val lines=listOf(Line(0,4_000,"one two"),Line(1_000,5_000,"three"))
         val old=listOf(lines[0].copy(words=listOf(WordTime(2_000,3_000),WordTime(3_000,4_000))),lines[1])
