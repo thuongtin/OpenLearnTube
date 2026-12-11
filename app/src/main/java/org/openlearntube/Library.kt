@@ -170,6 +170,8 @@ internal class PackChecks(
     }
 }
 
+/** Where downloads live: behind the bar's download icon while studying, in the page while only watching. */
+internal const val PACKS_EMPTY_HINT="Mở một video rồi chạm biểu tượng tải ở thanh trên cùng, chọn Tải chỉ âm thanh hoặc Tải video có tiếng để học khi không có mạng."
 private const val CLEAR_HISTORY="Xóa lịch sử xem, giữ lại thẻ và bài tải?"
 private const val CLEAR_CARDS="Xóa vĩnh viễn mọi thẻ, lịch ôn và các lượt ôn đã ghi? Lịch sử xem và bài tải được giữ lại."
 
@@ -284,8 +286,9 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
 
     val historyItems:LazyListScope.()->Unit={
         item(key="hh") {
+            // With nothing opened yet there is nothing to clear, so the action waits for the first lesson.
             SectionHeader("Bài đã mở (${history.size})") {
-                StudyButton("Xóa lịch sử",emphasis=Emphasis.Text,enabled=history.isNotEmpty()) {
+                if(history.isNotEmpty()) StudyButton("Xóa lịch sử",emphasis=Emphasis.Text) {
                     confirm=Confirm("Xóa lịch sử?",CLEAR_HISTORY) { m.work { m.dao.clearHistory() } }
                 }
             }
@@ -298,7 +301,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
     val markItems:LazyListScope.()->Unit={
         item(key="bh") { SectionHeader("Bài đánh dấu (${marks.size})") }
         if(marks.isEmpty()) item(key="be") {
-            EmptyState(AppIcons.BookmarkBorder,"Chưa đánh dấu bài nào.","Mở một video rồi chọn Đánh dấu bài để tìm lại nhanh.")
+            EmptyState(AppIcons.BookmarkBorder,"Chưa đánh dấu bài nào.","Mở một video rồi chạm biểu tượng Đánh dấu bài ở thanh trên cùng để tìm lại nhanh.")
         }
         items(marks,key={"b"+it.id}) { b ->
             ListRow(b.title,stops[b.id]?.let { resumeLine(b.id,it,live) }.orEmpty(),AppIcons.Bookmark) { m.open(b.id) }
@@ -307,7 +310,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
     val packItems:LazyListScope.()->Unit={
         item(key="ph") { SectionHeader("Gói đã tải (${packs.size})") }
         if(packs.isEmpty()) item(key="pe") {
-            EmptyState(AppIcons.Folder,"Chưa có gói đã tải.","Mở một video rồi chọn Tải chỉ âm thanh hoặc Tải video có tiếng để học offline.")
+            EmptyState(AppIcons.Folder,"Chưa có gói đã tải.",PACKS_EMPTY_HINT)
         }
         items(packs,key={it.directory}) { p ->
             Box(Modifier.padding(vertical=4.dp)) {

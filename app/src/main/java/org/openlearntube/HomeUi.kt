@@ -383,9 +383,22 @@ import org.openlearntube.ui.rememberKeptScrollState
                 "Tìm video cần mạng. Gói đã tải, sổ từ và bài mẫu vẫn dùng được.") {
                 StudyButton("Mở Thư viện",AppIcons.Folder,Emphasis.Tonal) { openTab("library") }
             }
+            // Idle, with nothing found or failed yet: say what the field takes. Hidden while a link opens.
+            !m.busy -> SearchTips { topic -> m.query=topic;submit() }
         }
     }
 }
+
+/** Example topics a first search can start from; each one searches as typed. */
+internal val SEARCH_TOPICS=listOf("travel vlog","cooking","job interview")
+
+/** Before any search: what the field accepts, and a few topics to try. */
+@Composable private fun SearchTips(search:(String)->Unit) =
+    EmptyState(Icons.Outlined.Search,"Gõ một chủ đề hoặc dán liên kết",
+        "Gõ chủ đề bằng tiếng Anh để tìm video. Dán liên kết video YouTube để mở bài ngay, "+
+            "hoặc liên kết kênh để theo dõi kênh đó. Thử một chủ đề:") {
+        SEARCH_TOPICS.forEach { topic -> StudyButton(topic,emphasis=Emphasis.Tonal) { search(topic) } }
+    }
 
 /** Length in the result list: m:ss, or h:mm:ss for long videos. */
 internal fun duration(seconds:Long):String =
