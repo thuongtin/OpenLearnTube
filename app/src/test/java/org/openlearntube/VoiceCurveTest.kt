@@ -54,6 +54,15 @@ class VoiceCurveTest {
             assertTrue("weak $hz",voiceCurve(mix).take(9).all { abs(it.hz-hz)<3 })
         }
     }
+    @Test fun backgroundDoesNotOverrideSpeech() {
+        for(hz in listOf(139.5,220.0)) for(noise in listOf(2023,2100,2700,3800)) {
+            val mix=ShortArray(3200) {
+                val phase=it*2*PI*hz/16000
+                (6000*sin(phase)+3000*sin(phase*2)+1000*sin(phase*3)+1000*sin(it*2*PI*noise/16000)).toInt().toShort()
+            }
+            assertTrue("voice $hz background $noise",voiceCurve(mix).take(9).all { abs(it.hz-hz)<3 })
+        }
+    }
     @Test fun tones() {
         for(hz in 90..350 step 5) {
             val frames=voiceCurve(ShortArray(3200) { (15000*sin(it*2*PI*hz/16000)).toInt().toShort() })

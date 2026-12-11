@@ -122,5 +122,15 @@ private fun resolveHarmonics(raw:ShortArray,start:Int,frequencies:List<Float>):F
         mismatch/energy.coerceAtLeast(1.0)
     }
     val best=scores.min()
-    return frequencies[scores.indexOfFirst { it<=best+.01 }]
+    // Do not let a quiet unrelated partial override a coherent short
+    // period. Require substantial residual energy and a large improvement
+    // at an integer multiple of that period, not just the best raw match.
+    val first=frequencies.first()
+    if(scores.first()<.15 || best>scores.first()*.35) return first
+    for(i in 1 until frequencies.size) {
+        val ratio=first/frequencies[i]
+        if(ratio.roundToInt()>=2 && abs(ratio-ratio.roundToInt())<.025 &&
+            scores[i]<=best+.01) return frequencies[i]
+    }
+    return first
 }

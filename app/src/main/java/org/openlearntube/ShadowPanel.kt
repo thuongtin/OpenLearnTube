@@ -73,7 +73,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
     val ref=original
     if(ref!=null) {
-        Text("Biên độ và cao độ (70 tới 400 Hz), cùng thang thời gian. Mic chỉ xử lý trong RAM, tối đa 20 giây.")
+        Text("Biên độ và cao độ ước tính (70 tới 400 Hz), cùng thang thời gian. Nhạc nền và tiếng ồn có thể làm sai cao độ. Mic chỉ xử lý trong RAM, tối đa 20 giây.")
         val colors=MaterialTheme.colorScheme
         Text("Gốc: ${ref.size*20} ms",color=colors.primary)
         if(mine.isNotEmpty()) Text("Bạn: ${mine.size*20} ms",color=colors.tertiary)
