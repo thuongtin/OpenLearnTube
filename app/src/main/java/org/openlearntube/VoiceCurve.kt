@@ -13,17 +13,23 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
         for(i in start until end) peak=maxOf(peak,abs(samples[i].toInt()))
         var pitch=0f
         if(peak>=300 && end-start==640) {
-            for(lag in 39..231) {
+            for(lag in 2..231) {
                 var sum=0L
                 for(i in start until start+408 step 2)
                     sum+=abs(samples[i]-samples[i+lag])
                 diff[lag]=sum
             }
-            val low=(40..230).minOf { diff[it] }
-            val high=(40..230).maxOf { diff[it] }
-            if(low<high*.45) for(lag in 40..230) {
-                if(diff[lag]<=low+.05*(high-low) && diff[lag]<=diff[lag-1] && diff[lag]<diff[lag+1]) {
-                    pitch=16000f/lag
+            val low=(3..230).minOf { diff[it] }
+            val high=(3..230).maxOf { diff[it] }
+            if(low<high*.45) for(lag in 3..230) {
+                val tolerance=if(lag<40) .10 else .05
+                if(diff[lag]<=low+tolerance*(high-low) && diff[lag]<=diff[lag-1] && diff[lag]<diff[lag+1]) {
+                    // Check short periods before rejecting out-of-range pitches:
+                    // otherwise their harmonics appear as false octave drops.
+                    val curvature=diff[lag-1]+diff[lag+1]-2*diff[lag]
+                    val delta=(diff[lag-1]-diff[lag+1])/(2f*curvature)
+                    val hz=16000f/(lag+delta)
+                    if(hz in 70f..400f) pitch=hz
                     break
                 }
             }

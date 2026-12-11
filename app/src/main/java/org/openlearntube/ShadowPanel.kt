@@ -86,7 +86,10 @@ import java.util.concurrent.atomic.AtomicBoolean
                     val h=size.height*.23f
                     drawLine(color.copy(alpha=.55f),Offset(x,h*(1-f.peak)),Offset(x,h*(1+f.peak)),step.coerceAtLeast(1f))
                     val point=if(f.hz>0) Offset(x,size.height*(1f-f.hz/850f)) else null
-                    if(point!=null) previous?.let { drawLine(color,it,point,2.dp.toPx()) }
+                    if(point!=null) {
+                        drawCircle(color,1.5.dp.toPx(),point)
+                        previous?.let { drawLine(color,it,point,2.dp.toPx()) }
+                    }
                     previous=point
                 }
             }
