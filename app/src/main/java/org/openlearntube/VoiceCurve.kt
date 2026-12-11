@@ -1,12 +1,33 @@
 package org.openlearntube
 
 import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.PI
+
+// Hamming-windowed sinc, 1.5 kHz cutoff at 16 kHz. Filter only the
+// pitch signal, retaining original waveform peaks and time alignment.
+private val pitchFilter=FloatArray(49) { index ->
+    val k=index-24
+    val sinc=if(k==0) 0.1875 else sin(PI*.1875*k)/(PI*k)
+    (sinc*(.54+.46*cos(PI*k/24))).toFloat()
+}
+
+private fun bandLimit(raw:ShortArray)=FloatArray(raw.size) { i ->
+    var sample=0f
+    for(j in pitchFilter.indices) {
+        val index=i+j-24
+        if(index in raw.indices) sample+=raw[index]*pitchFilter[j]
+    }
+    sample
+}
 
 internal data class VoiceFrame(val peak:Float,val hz:Float)
 
 // 20 ms hops, 40 ms windows. AMDF over every second sample, first deep minimum.
 internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
-    val diff=LongArray(232)
+    val signal=bandLimit(samples)
+    val diff=DoubleArray(232)
     val frames=(0 until samples.size step 320).map { start ->
         val end=minOf(samples.size,start+640)
         var peak=0
@@ -14,18 +35,18 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
         var pitch=0f
         if(peak>=300 && end-start==640) {
             for(lag in 2..231) {
-                var sum=0L
+                var sum=0.0
                 for(i in start until start+408 step 2)
-                    sum+=abs(samples[i]-samples[i+lag])
+                    sum+=abs(signal[i]-signal[i+lag])
                 diff[lag]=sum
             }
             val high=(3..230).maxOf { diff[it] }
             // Score only local minima. Refine at fractional sample periods so a
             // pure high tone is not penalized for falling between samples.
             val candidates=(3..230).filter { diff[it]<=diff[it-1] && diff[it]<diff[it+1] }.map { lag ->
-                refinePeriod(samples,start,lag)
+                refinePeriod(signal,start,lag)
             }
-            val low=candidates.minOfOrNull { it.second } ?: high.toDouble()
+            val low=candidates.minOfOrNull { it.second } ?: high
             if(low<high*.45) {
                 val hz=candidates.first { it.second<=low+.05*(high-low) }.first
                 if(hz in 70f..400f) pitch=hz
@@ -42,7 +63,7 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
 
 // Search the actual AMDF, not a parabola through three integer scores.
 // Cubic interpolation limits attenuation of higher partials at fractional lags.
-private fun refinePeriod(samples:ShortArray,start:Int,lag:Int):Pair<Float,Double> {
+private fun refinePeriod(samples:FloatArray,start:Int,lag:Int):Pair<Float,Double> {
     fun error(period:Float):Double {
         val shift=period.toInt()
         val t=period-shift

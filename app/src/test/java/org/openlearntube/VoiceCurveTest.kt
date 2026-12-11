@@ -36,6 +36,15 @@ class VoiceCurveTest {
             assertTrue("harmonic $hz",voiceCurve(mix).all { it.hz==0f })
         }
     }
+    @Test fun strongUpperPartialsDoNotFold() {
+        for(hz in 410..510 step 5) for(harmonic in 4..14) {
+            val mix=ShortArray(3200) {
+                val phase=it*2*PI*hz/16000
+                (4000*sin(phase)+12000*sin(harmonic*phase)).toInt().toShort()
+            }
+            assertTrue("mixture $hz x $harmonic",voiceCurve(mix).all { it.hz==0f })
+        }
+    }
     @Test fun tones() {
         for(hz in 90..350 step 5) {
             val frames=voiceCurve(ShortArray(3200) { (15000*sin(it*2*PI*hz/16000)).toInt().toShort() })
