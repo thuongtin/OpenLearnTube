@@ -207,7 +207,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
                 Spacer(Modifier.weight(1f))
                 Row(center,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(!m.hidden) TextToggle("IPA",m.showIpa,if(m.showIpa)"Ẩn IPA" else "Hiện IPA") { m.showIpa=!m.showIpa }
-                    if(!m.hidden && v.vi!=null) TextToggle("VI",m.showVi,if(m.showVi)"Ẩn VI" else "Hiện VI") { m.showVi=!m.showVi }
+                    if(!m.hidden && v.vi!=null) TextToggle("VI",m.showVi,if(m.showVi)"Ẩn VI" else "Hiện VI") { m.toggleVi() }
                     TextToggle("Lời",!m.hidden,if(m.hidden)"Hiện lời" else "Ẩn lời") { m.hidden=!m.hidden }
                 }
             }
