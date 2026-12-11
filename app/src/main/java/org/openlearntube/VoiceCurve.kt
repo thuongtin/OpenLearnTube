@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.PI
+import kotlin.math.roundToInt
 
 // Hamming-windowed sinc, 1.5 kHz cutoff at 16 kHz. Filter only the
 // pitch signal, retaining original waveform peaks and time alignment.
@@ -48,7 +49,8 @@ internal fun voiceCurve(samples:ShortArray):List<VoiceFrame> {
             }
             val low=candidates.minOfOrNull { it.second } ?: high
             if(low<high*.45) {
-                val hz=candidates.first { it.second<=low+.05*(high-low) }.first
+                val plausible=candidates.filter { it.second<=low+.05*(high-low) }
+                val hz=resolveHarmonics(samples,start,plausible.map { it.first })
                 if(hz in 70f..400f) pitch=hz
             }
         }
@@ -90,4 +92,35 @@ private fun refinePeriod(samples:FloatArray,start:Int,lag:Int):Pair<Float,Double
         step/=2
     }
     return (16000f/period) to score
+}
+
+// Recheck ambiguous periods on the unfiltered signal at full sample rate.
+// A quiet fundamental may have strong odd partials above the analysis cutoff.
+private val kernels=Array(65) { phase ->
+    fun sinc(x:Double)=if(x==0.0) 1.0 else sin(PI*x)/(PI*x)
+    FloatArray(32) { j ->
+        val x=j-15-phase/64.0
+        (sinc(x)*sinc(x/16)).toFloat()
+    }
+}
+
+private fun resolveHarmonics(raw:ShortArray,start:Int,frequencies:List<Float>):Float {
+    if(frequencies.size==1) return frequencies.first()
+    val scores=frequencies.map { hz ->
+        val period=16000f/hz
+        val lag=period.toInt()
+        val kernel=kernels[((period-lag)*64).roundToInt()]
+        var energy=0.0
+        var mismatch=0.0
+        for(i in start+16 until start+390) {
+            var shifted=0f
+            for(k in kernel.indices) shifted+=kernel[k]*raw[i+lag-15+k]
+            val difference=raw[i]-shifted
+            mismatch+=difference*difference
+            energy+=shifted*shifted+raw[i].toDouble()*raw[i]
+        }
+        mismatch/energy.coerceAtLeast(1.0)
+    }
+    val best=scores.min()
+    return frequencies[scores.indexOfFirst { it<=best+.01 }]
 }

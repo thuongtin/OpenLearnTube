@@ -45,6 +45,15 @@ class VoiceCurveTest {
             assertTrue("mixture $hz x $harmonic",voiceCurve(mix).all { it.hz==0f })
         }
     }
+    @Test fun upperOddPartialDisambiguatesOctave() {
+        for(hz in listOf(180,220)) {
+            val mix=ShortArray(3200) {
+                val phase=it*2*PI*hz/16000
+                (150*sin(phase)+6000*sin(2*phase)+4000*sin(11*phase)).toInt().toShort()
+            }
+            assertTrue("weak $hz",voiceCurve(mix).take(9).all { abs(it.hz-hz)<3 })
+        }
+    }
     @Test fun tones() {
         for(hz in 90..350 step 5) {
             val frames=voiceCurve(ShortArray(3200) { (15000*sin(it*2*PI*hz/16000)).toInt().toShort() })
