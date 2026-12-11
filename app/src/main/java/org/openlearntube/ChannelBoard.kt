@@ -276,8 +276,8 @@ internal class ChannelBoard(
 
         fun probeText(found:List<CaptionState>):String {
             if(found.size==1) return when(found.single()) {
-                CaptionState.EN_MANUAL -> "Video có phụ đề tiếng Anh thủ công."
-                CaptionState.EN_AUTO -> "Video chỉ có phụ đề tiếng Anh tự sinh."
+                CaptionState.EN_MANUAL -> "Video có phụ đề tiếng Anh gốc."
+                CaptionState.EN_AUTO -> "Video chỉ có phụ đề tiếng Anh tự động."
                 CaptionState.NO_EN -> "Video không có phụ đề tiếng Anh."
                 CaptionState.UNKNOWN -> "Chưa xác định được phụ đề của video."
             }

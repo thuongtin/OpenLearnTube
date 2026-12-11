@@ -176,8 +176,8 @@ class VoiceLookupUiTest {
         phase("open-sample")
         // A card saved by an earlier mode adds the review row above the sample on Today.
         click("Học thử bài mẫu",forward)
-        phase("enable-study")
-        click("Bật chế độ Học")
+        phase("study-on-open")
+        until("study mode"){desk.learning}
         phase("scroll-to-cue")
         click("Can you pick up my ticket?",forward,merged=true)
         phase("return-to-controls")
@@ -274,7 +274,7 @@ class VoiceLookupUiTest {
             phase("listen-to-source")
             // This is the actual media control, not a TTS/button or player-only seek.
             Log.i("OLT-F3","onceStart elapsedNs="+SystemClock.elapsedRealtimeNanos())
-            click("Nghe một lần",backward)
+            click("Nghe câu này",backward)
             until("audio selected in one-shot cue"){onMain{Playback.running.value!!.segment?.start==3000L && pl.isPlaying && pl.currentTracks.groups.any{it.type==C.TRACK_TYPE_AUDIO && it.isSelected}}}
             until("playback stopped at the cue end"){onMain{val p=Playback.running.value!!;p.segment==null && p.studied?.end==6000L && !pl.playWhenReady && pl.currentPosition in 5900..6300}}
             Log.i("OLT-F3","onceEnd elapsedNs="+SystemClock.elapsedRealtimeNanos()+" sampleLocal=true cue=3000:6000 selectedAudio=true")

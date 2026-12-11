@@ -234,7 +234,7 @@ private fun totalRam(ctx:Context):Long {
         if(c.supported && c.loaded && (c.enabled || c.installed!=null || c.resumable>0 || c.transfer!=null)) ModelCard(c) { confirmDelete=true }
         SectionCard {
             SectionTitle("Cần biết")
-            Text("Phụ đề tự sinh có thể nghe nhầm tên riêng hoặc từ hiếm và được gắn nhãn tự sinh. " +
+            Text("Phụ đề tạo trên máy có thể nghe nhầm tên riêng hoặc từ hiếm và luôn được gắn nhãn \"Phụ đề tạo trên máy\". " +
                 "Model luôn viết theo chính tả Mỹ, ví dụ color, center, program, kể cả khi người nói dùng giọng Anh.",
                 style=MaterialTheme.typography.bodyMedium)
             Text("Model: Cohere Transcribe 2 Nano (Apache-2.0), chạy bằng CrispASR và ggml (MIT).",

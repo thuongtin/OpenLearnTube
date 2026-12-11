@@ -95,8 +95,9 @@ class LookupSaveFooterUiTest {
                 desk.page=="watch" && !desk.busy && desk.video?.id==Sample.id &&
                     Playback.running.value?.source?.id==Sample.id
             }}
-            tapLessonButton("Bật chế độ Học")
             ui.waitUntil(5000) {ui.runOnIdle {desk.learning}}
+            // Lessons open in study mode, so the switch offers to leave it.
+            ui.onNode(hasText("Tắt chế độ Học") and hasClickAction()).assertExists()
             // Pin the six-sense fixture to the real lesson UI. Do not open the lookup via Desk.pick.
             ui.runOnIdle {Playback.running.value!!.listen(cue,false)}
             ui.waitUntil(5000) {ui.runOnIdle {

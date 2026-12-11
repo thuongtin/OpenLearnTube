@@ -52,7 +52,7 @@ class StudyControlsLayoutUiTest {
         }
     }
 
-    private val footerLabels=listOf(PLAY_LABEL,"Lặp câu","Câu trước","Nghe một lần","Câu sau","Liên tục","Tốc độ 1.0×")
+    private val footerLabels=listOf(PLAY_LABEL,"Lặp câu","Câu trước","Nghe câu này","Câu sau","Liên tục","Tốc độ 1.0×")
 
     /** U1: the footer offers Pause while the lesson plays and Play when it is paused, and the tap reaches the player. */
     @Test fun footerOffersPlayOrPauseForTheLesson() {
@@ -100,7 +100,7 @@ class StudyControlsLayoutUiTest {
     @Test fun compactFooterKeepsPlayPauseBesideListenOnce() {
         narrow { StudyControls(actions(cue=Line(0,1000,"Now")),compact=true) }
         val frame=ui.onNodeWithTag("frame").getBoundsInRoot()
-        for(label in listOf(PLAY_LABEL,"Nghe một lần")) {
+        for(label in listOf(PLAY_LABEL,"Nghe câu này")) {
             val box=ui.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().assertHeightIsAtLeast(48.dp).getBoundsInRoot()
             assertTrue("$label leaves the window: $box in $frame",box.left>=frame.left && box.right<=frame.right)
         }
@@ -114,7 +114,7 @@ class StudyControlsLayoutUiTest {
         frame(360.dp,1f,WidthClass.Compact) { StudyControls(actions(cue=Line(0,1000,"Now"),next=Line(2000,3000,"Next")),compact=false) }
         val boxes=footerLabels.map { label -> ui.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().getBoundsInRoot() }
         // The round listen button is taller by design; the others share one height.
-        val tops=boxes.filterIndexed { i,_ -> footerLabels[i]!="Nghe một lần" }
+        val tops=boxes.filterIndexed { i,_ -> footerLabels[i]!="Nghe câu này" }
         // Bounds come from whole pixels, so equal heights can differ by a pixel once read back in dp.
         val heights=tops.map { it.bottom-it.top }
         assertTrue("Footer controls differ in height: $heights",heights.max()-heights.min()<=1.dp)

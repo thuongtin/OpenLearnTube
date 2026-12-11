@@ -137,10 +137,10 @@ class ChannelsUiTest {
         // One button per upload; screen readers hear length, date, captions and the mark.
         val first=hasText("Phrasal verbs at work") and hasClickAction()
         waitFor(first)
-        ui.onNode(first).assert(hasText("12:34, 3 giờ trước, có phụ đề tiếng Anh thủ công"))
+        ui.onNode(first).assert(hasText("12:34, 3 giờ trước, có phụ đề tiếng Anh gốc"))
         ui.onNode(hasText("Weather words") and hasClickAction()).assert(hasText("5:00, khoảng 5 ngày trước, không có phụ đề tiếng Anh"))
         // The short visual tag is replaced by the spoken words above for screen readers.
-        ui.onNodeWithText("EN · thủ công",useUnmergedTree=true).assertExists()
+        ui.onNodeWithText("Phụ đề gốc",useUnmergedTree=true).assertExists()
         ui.onNode(hasText("Kiểm tra phụ đề tiếng Anh: News review") and hasClickAction()).assertIsEnabled()
 
         // Back to the feed: the filter keeps only the upload known to have English captions.

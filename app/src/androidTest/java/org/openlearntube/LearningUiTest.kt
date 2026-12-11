@@ -96,8 +96,7 @@ class LearningUiTest {
         mark("precondition")
         assertEquals("Requires an empty disposable study notebook",0,runBlocking{db.cards().first().size})
         ui.onNodeWithText("Học thử bài mẫu").performScrollTo().performClick()
-        ui.waitUntil(20000){count(hasText("Bật chế độ Học"))==1}
-        ui.onNodeWithText("Bật chế độ Học").performClick()
+        ui.waitUntil(20000){count(hasText("Tắt chế độ Học"))==1}
         ui.runOnIdle {val p=Playback.running.value!!;p.engine.pause();p.engine.seekTo(3300)}
         ui.waitUntil(5000){count(hasText("pick"))==1}
         ui.onNodeWithText("pick").performScrollTo().performClick()

@@ -23,7 +23,8 @@ class LookupIpaUiTest {
         // "Can you pick up my ticket?" then "The train is on time."
         for((at,word,ipa) in listOf(Triple(4000L,"ticket","/ˈtɪk.ɪt/"),Triple(7000L,"train","/tɹeɪn/"))) {
             ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(at) } }
-            if(at==4000L) press("Bật chế độ Học")
+            // Lessons open in study mode, so the switch offers to leave it.
+            button("Tắt chế độ Học").assertExists()
             ui.waitUntil(10000) { ui.onAllNodes(hasText(word) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             press(word)
             ui.waitUntil(15000) { ui.onAllNodesWithText(ipa).fetchSemanticsNodes().isNotEmpty() }

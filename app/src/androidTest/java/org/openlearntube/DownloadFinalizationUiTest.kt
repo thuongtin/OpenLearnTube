@@ -38,6 +38,9 @@ class DownloadFinalizationUiTest {
                 desk.watch()
             }
             ui.waitUntil(12_000) { ui.runOnIdle { desk.video?.id==id && !desk.busy } }
+            // A lesson opens in study mode; the watch view lists the download choices in place.
+            if(ui.runOnIdle { desk.learning }) ui.onNodeWithText("Tắt chế độ Học").performClick()
+            ui.waitUntil(12_000) { ui.onAllNodesWithText("Tải chỉ âm thanh").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Tải chỉ âm thanh").performScrollTo().performClick()
             ui.waitUntil(12_000) { root.listFiles().orEmpty().any { it.name !in oldDirectories && !it.name.endsWith(".part") && File(it,"lesson.json").isFile } }
             val cancel=ui.onAllNodesWithText("Hủy tải").fetchSemanticsNodes()

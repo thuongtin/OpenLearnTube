@@ -116,7 +116,8 @@ class RowSpaceUiTest {
         press("Học thử bài mẫu")
         ui.waitUntil(15000) { ui.runOnIdle { desk.video?.id==Sample.id && Playback.running.value?.source?.id==Sample.id } }
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000L) } }
-        press("Bật chế độ Học")
+        // Lessons open in study mode, so the switch offers to leave it.
+        button("Tắt chế độ Học").assertExists()
         ui.waitUntil(10000) { ui.onAllNodes(hasText("ticket") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         press("ticket")
         val term=hasText("ticket") and isHeading()
