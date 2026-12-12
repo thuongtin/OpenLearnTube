@@ -2,6 +2,8 @@
 
 **Phiên TalkBack trên Xiaomi Pad Mini (bản e2b8f35, 08/12/2026) tìm ra bảy lỗi trợ năng trong luồng chọn từ, tra và lưu. Bản sửa có test hồi quy và đã chạy trên AVD dùng một lần. Chưa kiểm lại trên Pad.**
 
+> Cập nhật F2 ngày 12/12/2026: mô tả dưới đây là hành vi lịch sử. Nay mọi thao tác chạm dòng đều nghe một câu rồi dừng. Nút Liên tục dùng để phát tiếp.
+
 | Lỗi trên Pad | Sửa | Test hồi quy |
 |---|---|---|
 | “Thêm từ sau” / “Bỏ từ cuối” chỉ đọc “Cleared text”, không đọc cụm mới và kết quả tra | Khi bảng tra đã tra xong cụm mới, ứng dụng đọc “cụm. nghĩa đầu” hoặc “cụm. Chưa có mục từ...” | `TalkBackFlowUiTest.lookupChangesAreSpokenAndFocusReturnsToTheWord`, `A11yTextTest` |
