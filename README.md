@@ -137,3 +137,7 @@ OLT_LIVE=1 ./gradlew testDebugUnitTest --tests '*SourceLiveTest' --rerun-tasks
 ## Test ngoại tuyến qua ranh giới tiến trình
 
 Trên AVD dành riêng, sau khi cài cả hai APK: đặt OLT_DISPOSABLE_AVD bằng đúng tên AVD và chạy tools/offline-emulator.sh emulator-PORT. Script tải HTTPS hai gói fixture do dự án sở hữu, bật máy bay, force-stop app rồi chạy kiểm phát/tra/lưu/ôn trong tiến trình mới. Script trả lại chế độ mạng ban đầu. Không chạy trên điện thoại thật.
+
+### Phụ đề Gemini tùy chọn
+
+Bật và tải model Cohere để căn từ. Với bài tối đa 60 phút thiếu lời EN, chọn Thử phụ đề Gemini và nhập khóa Google riêng. Chỉ khi xác nhận, âm thanh bài được gửi theo đoạn WAV tới generativelanguage.googleapis.com, có thể tính phí. Không gửi mic. Mốc câu do Gemini ước tính, căn từ bằng Cohere trên máy. Xóa khóa trong Cài đặt.

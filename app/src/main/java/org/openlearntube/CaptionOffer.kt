@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -68,6 +69,7 @@ internal fun stageText(p:CaptionProgress)=when {
         ) { m.openCaptions() }
         return
     }
+    if(offer==HeardOffer.CAPTIONS && v.en==null && p==null) key(v.id) { GeminiOffer(m,v) }
     val ctx=LocalContext.current
     val start={ m.hearCaptions(); Unit }
     // The job shows its progress and a cancel action in a notification; ask once on Android 13+,

@@ -19,6 +19,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -33,7 +35,7 @@ import java.io.File
 import java.io.IOException
 
 /** What to transcribe: the audio of [source], and the source's own English cues when it has them. */
-data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?)
+data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?,val gemini:Boolean=false)
 
 /** How far a caption job is. [done] is 0 to 1 within the whole job. */
 data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null) {
@@ -60,6 +62,7 @@ internal class CaptionPipeline(
     private val freeBytes:(File)->Long={ it.usableSpace },
     /** The device's heat before each batch; null where it is unknown, which never pauses. */
     private val heat:()->Heat?={ null },
+    private val googleKey:(()->String)?=null,
     private val now:()->Long=System::currentTimeMillis,
 ) {
     suspend fun run(r:CaptionRequest,report:(CaptionProgress)->Unit):CaptionOutcome = withContext(Dispatchers.IO) {
@@ -75,8 +78,11 @@ internal class CaptionPipeline(
             val energy=try {
                 decodeToWav(audio,wav) { progress(CaptionProgress.Stage.DECODE,AUDIO_SHARE+it*DECODE_SHARE) }
             } finally { if(audio.parentFile==work) audio.delete() }
+            if(r.gemini && energy.size*Pcm.FRAME_MS>3_600_000L)
+                return@withContext CaptionOutcome(r.source,false,"Gemini chỉ nhận bài tối đa 60 phút. Chưa gửi âm thanh.")
             val windows=AudioWindows.split(energy).filterNot { AudioWindows.silent(energy,it) }
             val heard=ArrayList<HeardWord>()
+            val draft=ArrayList<Line>()
             val listenFrom=AUDIO_SHARE+DECODE_SHARE
             val total=windows.sumOf { it.last-it.first+1 }.coerceAtLeast(1)
             var finished=0L
@@ -93,13 +99,26 @@ internal class CaptionPipeline(
                 }
                 try {
                     runner.transcribeAll(store.file(model),parts,batch.map { it.first*Pcm.FRAME_MS },work).forEach { heard+=it }
+                    if(r.gemini) parts.forEachIndexed { i,file ->
+                        currentCoroutineContext().ensureActive()
+                        draft+=transcribeWindow(file,batch[i].first*Pcm.FRAME_MS,requireNotNull(googleKey).invoke())
+                    }
                 } finally { parts.forEach { it.delete() } }
                 finished+=batch.sumOf { it.last-it.first+1 }
             }
             wav.delete()
             progress(CaptionProgress.Stage.SAVE,listenFrom+LISTEN_SHARE)
             heard.sortBy { it.start }
-            save(r,model,heard,windows.drop(1).map { it.first*Pcm.FRAME_MS })
+            currentCoroutineContext().ensureActive()
+            if(r.gemini) {
+                require(r.captions==null && draft.isNotEmpty())
+                val aligned=WordAlign.align(draft,heard)
+                val timed=aligned.count { it.words.isNotEmpty() }
+                require(timed>0)
+                currentCoroutineContext().ensureActive()
+                dao.timing(WordTiming(r.source,"en",ORIGIN_DEVICE,GEMINI_MODEL,now(),"",TimedLines.encode(aligned)))
+                CaptionOutcome(r.source,true,"Gemini tạo ${aligned.size} câu, Cohere căn từ cho $timed câu.",timed)
+            } else save(r,model,heard,windows.drop(1).map { it.first*Pcm.FRAME_MS })
         } finally {
             work.deleteRecursively()
         }
@@ -245,7 +264,7 @@ class CaptionService:Service() {
         if(CaptionJobs.job!=null) return START_NOT_STICKY
         val captions=OnDeviceCaptions.store(this)
         val pipeline=CaptionPipeline(File(cacheDir,"asr-job"),captions,CrispAsr(File(applicationInfo.nativeLibraryDir)),
-            StudyDb.get(this).dao(),heat={ deviceHeat(this) })
+            StudyDb.get(this).dao(),heat={ deviceHeat(this) },googleKey={ AiVault(this,GEMINI_HOST).read() })
         CaptionJobs.job=scope.launch {
             val outcome=try {
                 awake(this@CaptionService) { pipeline.run(request) { p ->
@@ -260,7 +279,8 @@ class CaptionService:Service() {
             } catch(e:Exception) {
                 // Class names and the failure kind only: messages can carry stream URLs.
                 android.util.Log.w("OLT-Captions","job failed ${e.javaClass.simpleName} kind=${(e as? AudioFetchFailure)?.kind ?: "NONE"} cause=${e.cause?.javaClass?.simpleName ?: "NONE"}")
-                CaptionOutcome(request.source,false,failureText(e))
+                CaptionOutcome(request.source,false,if(request.gemini && e !is AudioFetchFailure && e !is AsrFailure)
+                    "Không tạo được lời Gemini. Kiểm tra khóa, hạn mức, kết nối và khả năng căn từ." else failureText(e))
             }
             CaptionJobs.job=null
             CaptionJobs.finish(outcome)
