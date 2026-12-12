@@ -1,5 +1,6 @@
 package org.openlearntube
 
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -28,8 +29,10 @@ import kotlin.math.sign
 /** Test tag of the lesson transcript list. */
 internal const val LESSON_LIST = "lesson-list"
 
-private const val MAX_SCROLL_STEPS = 60
 private const val TIMEOUT_MS = 15_000L
+// A scroll counts as finished once its position holds this long. Windows driven by real frames,
+// such as the hard-space phases, run the scroll animation outside waitForIdle.
+private const val SETTLE_MS = 200L
 
 /**
  * Waits until exactly one node matches [matcher] and returns it. A tab change or a study toggle
@@ -56,7 +59,8 @@ private fun ComposeTestRule.sole(matcher: SemanticsMatcher): SemanticsNode {
  */
 internal fun ComposeTestRule.scrollListTo(list: SemanticsMatcher, target: SemanticsMatcher) {
     var rewound = false
-    repeat(MAX_SCROLL_STEPS) {
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
+    while (SystemClock.uptimeMillis() < deadline) {
         waitForIdle()
         val node = sole(list)
         when (runOnUiThread { node.pageTowards(target, rewound) }) {
@@ -65,6 +69,7 @@ internal fun ComposeTestRule.scrollListTo(list: SemanticsMatcher, target: Semant
             Step.Moved -> Unit
             Step.AtEnd -> throw AssertionError("No node matching ${target.description} in ${list.description}")
         }
+        awaitSettled(node)
     }
     throw AssertionError("Gave up scrolling ${list.description} to ${target.description}")
 }
@@ -74,16 +79,32 @@ internal fun ComposeTestRule.scrollListTo(list: SemanticsMatcher, target: Semant
  * scrolling ancestor, such as an app bar action, is already where it stays.
  */
 internal fun ComposeTestRule.bringIntoView(target: SemanticsMatcher) {
-    repeat(MAX_SCROLL_STEPS) {
+    val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
+    while (SystemClock.uptimeMillis() < deadline) {
         waitForIdle()
         val node = sole(target)
-        val step = runOnUiThread {
-            val scroller = node.scrollingAncestor() ?: return@runOnUiThread Step.InView
-            scroller.revealChild(node)
-        }
-        if (step == Step.InView) return
+        val scroller = runOnUiThread { node.scrollingAncestor() } ?: return
+        if (runOnUiThread { scroller.revealChild(node) } == Step.InView) return
+        awaitSettled(scroller)
     }
     throw AssertionError("Gave up scrolling ${target.description} into view")
+}
+
+/** Waits until [scroller] stops moving, or leaves the tree, after a scroll was requested. */
+private fun ComposeTestRule.awaitSettled(scroller: SemanticsNode) {
+    var last: Float? = null
+    var since = SystemClock.uptimeMillis()
+    waitUntil(TIMEOUT_MS) {
+        val now = SystemClock.uptimeMillis()
+        val position = runOnUiThread {
+            if (scroller.layoutInfo.isAttached) scroller.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value() else null
+        } ?: return@waitUntil true
+        if (position != last) {
+            last = position
+            since = now
+        }
+        now - since >= SETTLE_MS
+    }
 }
 
 private enum class Step { InView, Moved, Rewound, AtEnd }
