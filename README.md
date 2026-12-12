@@ -111,13 +111,13 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 - **Nguồn YouTube không ổn định theo thời gian:** NewPipeExtractor ghim `v0.27.1`. YouTube có thể đổi cách trả dữ liệu; khi đó tìm kiếm, phát hoặc lấy phụ đề có thể lỗi đến khi nâng Extractor. App báo lỗi nguồn và cho thử lại, không tự đổi danh tính.
 - **Phụ đề phụ thuộc video:** không phải video nào cũng có lời EN; thiếu EN thì vẫn xem được nhưng không học theo câu, trừ khi bạn bật và tự bấm tạo phụ đề trên máy. App không tự dịch và không tự chạy nhận dạng giọng nói. Lời do model viết có thể sai; tốc độ phụ thuộc CPU, và job tạm nghỉ khi máy nóng.
 - **Chưa nghiệm thu trọn PRD:** các gate G1, G2, G4, G5 còn phép đo trên máy thật và G6 còn nghiên cứu người học; xem [ma trận nghiệm thu](docs/ACCEPTANCE.md). Độ trễ tra từ và biên âm thanh chưa được đo trên thiết bị tham chiếu.
-- **Không ghi âm, không đồng bộ đám mây, không thông báo nhắc ôn.** Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
+- **So giọng:** mở bài đã tải, chạm từ, chọn So giọng theo câu để xem biên độ và cao độ. Ghi tối đa 20 giây trong RAM, không lưu bản thu hoặc gửi đi. Đây không phải điểm phát âm. Không đồng bộ đám mây, không thông báo nhắc ôn. Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
 - **Chỉ từ điển Anh-Việt**, chạy hoàn toàn trong máy; không có VI→EN.
 
 ## Quyền riêng tư
 
 - Không tài khoản, không telemetry, không quảng cáo do app chèn, không Google Play Services hay YouTube Official API.
-- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và xử lý phụ đề, `WAKE_LOCK`, và `POST_NOTIFICATIONS` (Android 13 trở lên, chỉ hỏi khi bạn bấm tạo phụ đề trên máy, để hiện tiến độ; từ chối thì job vẫn chạy). Không xin micro, vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
+- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và xử lý phụ đề, `WAKE_LOCK`, và `POST_NOTIFICATIONS` (Android 13 trở lên, chỉ hỏi khi bạn bấm tạo phụ đề trên máy, để hiện tiến độ; từ chối thì job vẫn chạy). Chỉ xin RECORD_AUDIO khi bạn bấm ghi. Không xin vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
 - Kết nối mạng chỉ xảy ra khi bạn tìm, phát hoặc tải bài trực tuyến, và đi tới nhà cung cấp nội dung (YouTube) qua HTTPS; không cho phép cleartext. Tra từ, lưu, ôn và quiz không gửi từ, câu hay âm thanh lên mạng. Phụ đề trên máy chỉ dùng mạng để tải model (mặc định chỉ qua mạng không tính phí) và lấy âm thanh của video như khi phát; nhận dạng chạy offline, âm thanh không rời khỏi máy và file tạm bị xóa sau mỗi job.
 - Thẻ, lịch ôn và lịch sử lưu trong bộ nhớ riêng của app. Android Auto Backup bị tắt. Gỡ app sẽ xóa toàn bộ dữ liệu này.
 - Màn **Quyền riêng tư và giấy phép** trong app đọc giấy phép từ APK, không cần mạng.

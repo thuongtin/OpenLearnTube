@@ -166,7 +166,7 @@ object AudioWindows {
  * Decodes the first audio track of [source] into a 16 kHz mono WAV. [progress] gets the share of
  * the source decoded so far, when the container knows its duration.
  */
-suspend fun decodeToWav(source:File,wav:File,progress:(Float)->Unit={}):FloatArray {
+suspend fun decodeToWav(source:File,wav:File,clip:LongRange?=null,progress:(Float)->Unit={}):FloatArray {
     val extractor=MediaExtractor()
     var codec:MediaCodec?=null
     try {
@@ -175,6 +175,7 @@ suspend fun decodeToWav(source:File,wav:File,progress:(Float)->Unit={}):FloatArr
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true
         } ?: throw IOException("No audio track")
         extractor.selectTrack(track)
+        if(clip!=null) extractor.seekTo(clip.first*1000,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val format=extractor.getTrackFormat(track)
         val duration=if(format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else -1L
         val decoder=MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
@@ -183,7 +184,8 @@ suspend fun decodeToWav(source:File,wav:File,progress:(Float)->Unit={}):FloatArr
         decoder.start()
         WavWriter(wav).use { writer ->
             var channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var resampler=Resampler(format.getInteger(MediaFormat.KEY_SAMPLE_RATE),writer::write)
+            var rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var resampler=Resampler(rate,writer::write)
             var float=false
             val info=MediaCodec.BufferInfo()
             var inputDone=false
@@ -210,11 +212,19 @@ suspend fun decodeToWav(source:File,wav:File,progress:(Float)->Unit={}):FloatArr
                 if(o==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val f=decoder.outputFormat
                     channels=f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    resampler=Resampler(f.getInteger(MediaFormat.KEY_SAMPLE_RATE),writer::write)
+                    rate=f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    resampler=Resampler(rate,writer::write)
                     float=f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING)==AudioFormat.ENCODING_PCM_FLOAT
                 } else if(o>=0) {
                     val buf=decoder.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
                     buf.position(info.offset); buf.limit(info.offset+info.size)
+                    if(clip!=null) {
+                        val stride=channels*(if(float) 4 else 2)
+                        fun offset(ms:Long)=info.offset+((ms*1000-info.presentationTimeUs)*rate/1_000_000)
+                            .coerceIn(0L,(info.size/stride).toLong()).toInt()*stride
+                        buf.limit(offset(clip.last+1))
+                        buf.position(offset(clip.first))
+                    }
                     if(float) {
                         val fb=buf.asFloatBuffer()
                         while(fb.remaining()>=channels) { var s=0f; repeat(channels) { s+=fb.get() }; resampler.push(s/channels) }
@@ -223,6 +233,7 @@ suspend fun decodeToWav(source:File,wav:File,progress:(Float)->Unit={}):FloatArr
                         while(sb.remaining()>=channels) { var s=0f; repeat(channels) { s+=sb.get()/32768f }; resampler.push(s/channels) }
                     }
                     decoder.releaseOutputBuffer(o,false)
+                    if(clip!=null && info.presentationTimeUs>clip.last*1000) break
                     if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0) break
                 }
             }
