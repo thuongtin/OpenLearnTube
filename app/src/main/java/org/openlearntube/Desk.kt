@@ -405,6 +405,8 @@ class Desk internal constructor(
     internal fun receiveSharedText(text:String) {
         closeLookup()
         stopCardSample()
+        // A share takes the learner off the player, so a refresh waiting out its backoff must not reopen it.
+        cancelLinkRefresh()
         sharedChannel=null
         resumeAsk=null
         page="search"
@@ -558,7 +560,8 @@ class Desk internal constructor(
                 delay(wait)
                 // Captions finishing meanwhile publish a new Video for the same failed item; the attempt
                 // belongs to that item and error, so it follows the lesson's current source.
-                if(player!==service || service.engine.currentMediaItem!==item)return@launch
+                // The learner may have left the player by a path that did not cancel this attempt.
+                if(page!="watch" || player!==service || service.engine.currentMediaItem!==item)return@launch
                 val current=service.source?.takeIf { it.id==expected.id } ?: return@launch
                 refreshFailedLink(current,error)?.join()
             } finally {
