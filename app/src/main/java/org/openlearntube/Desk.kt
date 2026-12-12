@@ -287,6 +287,7 @@ class Desk internal constructor(
     // A local display preference only: the word-tap hint shows until the first lookup opens.
     private val uiPrefs=app.getSharedPreferences("olt-ui",android.content.Context.MODE_PRIVATE)
     var lookupHintSeen by mutableStateOf(uiPrefs.getBoolean(LOOKUP_HINT_SEEN,false)); private set
+    internal var tutor by mutableStateOf(TutorSession(viewModelScope)); private set
     var selection by mutableStateOf<Selection?>(null)
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
     var gloss by mutableStateOf(""); private set
@@ -673,6 +674,7 @@ class Desk internal constructor(
         val pl=player?.engine ?: return
         if(cue.text.isBlank() || tokens.findAll(cue.text).count()<=index) return
         val previous=selection
+        tutor=TutorSession(viewModelScope)
         selection=Selection(cue,index,index,previous?.position ?: pl.currentPosition,previous?.playing ?: pl.playWhenReady)
         pl.pause(); lookup()
         if(!lookupHintSeen) { lookupHintSeen=true; uiPrefs.edit { putBoolean(LOOKUP_HINT_SEEN,true) } }
@@ -680,6 +682,7 @@ class Desk internal constructor(
     fun adjust(first:Int,last:Int) {
         val s=selection ?:return
         if(first<0 || last>=s.spans.size || last<first)return
+        tutor=TutorSession(viewModelScope)
         selection=s.copy(first=first,last=last); lookup()
     }
     private fun lookup() {
@@ -714,6 +717,7 @@ class Desk internal constructor(
     fun closeLookup(restore:Boolean=true) {
         val s=selection ?:return
         ++lookupGeneration
+        tutor=TutorSession(viewModelScope)
         lookupJob?.cancel(); lookupJob=null; selection=null; selectedEntry=null; lookupBusy=false
         if(restore) player?.engine?.let { if(it.currentPosition!=s.position) it.seekTo(s.position); if(s.playing) it.play() else it.pause() }
     }

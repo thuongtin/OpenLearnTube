@@ -31,5 +31,7 @@ class TutorTest {
         assertFalse(aiClient.followRedirects)
         assertFalse(aiClient.retryOnConnectionFailure)
         assertNull(aiClient.cache)
+        assertEquals(60000,aiClient.readTimeoutMillis)
+        assertEquals(60000,aiClient.callTimeoutMillis)
     }
 }

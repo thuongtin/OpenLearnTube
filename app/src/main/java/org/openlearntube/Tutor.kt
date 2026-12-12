@@ -46,7 +46,8 @@ internal enum class Tutor(val host:String,val path:String) {
 }
 
 internal val aiClient=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-    .retryOnConnectionFailure(false).callTimeout(60,TimeUnit.SECONDS).build()
+    .retryOnConnectionFailure(false).readTimeout(60,TimeUnit.SECONDS).writeTimeout(60,TimeUnit.SECONDS)
+    .callTimeout(60,TimeUnit.SECONDS).build()
 
 internal fun aiPost(builder:Request.Builder,payload:JSONObject):JSONObject {
     val req=builder.post(payload.toString().toRequestBody("application/json".toMediaType())).build()

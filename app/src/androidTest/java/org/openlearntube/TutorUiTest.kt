@@ -21,8 +21,26 @@ class TutorUiTest {
         } finally { vault.forget() }
         Assert.assertFalse(vault.exists())
     }
+    @Test fun retainedRequestSurvivesPanelRecreation() {
+        val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
+        val generation=androidx.compose.runtime.mutableIntStateOf(0)
+        val result=kotlinx.coroutines.CompletableDeferred<String>()
+        ui.setContent { androidx.compose.runtime.key(generation.intValue) { Column { TutorPanel("go","I go home.",session) } } }
+        ui.runOnIdle {
+            session.expanded=true
+            session.submit { result.await() }
+            session.submit { error("Duplicate") }
+            generation.intValue++
+        }
+        ui.onNodeWithText("Đang xử lý…").assertExists()
+        result.complete("Retained answer")
+        ui.waitUntil(5000) { session.answer=="Retained answer" }
+        ui.runOnIdle { generation.intValue++ }
+        ui.onNodeWithText("Retained answer").assertExists()
+    }
     @Test fun closedByDefaultAndDisclosesDestination() {
-        ui.setContent { Column { TutorPanel("go","I go home.") } }
+        val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
+        ui.setContent { Column { TutorPanel("go","I go home.",session) } }
         ui.onNodeWithText("Khóa API").assertDoesNotExist()
         ui.onNodeWithText("Trợ giảng AI").performClick()
         ui.onNodeWithText("Tới api.openai.com",substring=true).assertExists()
