@@ -299,7 +299,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             Column(Modifier.padding(horizontal=SIDE,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 notices()
                 if(withCard) card()
-                if(showTranscript) TranscriptHeader(v.en?.auto==true,device=v.en?.model!=null)
+                if(showTranscript) TranscriptHeader(v.en?.auto==true,device=v.en?.model!=null,gemini=v.en?.model==GEMINI_MODEL)
             }
         }
         val transcript=@Composable { modifier:Modifier,withCard:Boolean,follow:Boolean ->

@@ -117,7 +117,7 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 ## Quyền riêng tư
 
 - Không tài khoản, không telemetry, không quảng cáo do app chèn, không Google Play Services hay YouTube Official API.
-- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và xử lý phụ đề, `WAKE_LOCK`, và `POST_NOTIFICATIONS` (Android 13 trở lên, chỉ hỏi khi bạn bấm tạo phụ đề trên máy, để hiện tiến độ; từ chối thì job vẫn chạy). Chỉ xin RECORD_AUDIO khi bạn bấm ghi. Không xin vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
+- Quyền Android: `INTERNET`, `ACCESS_NETWORK_STATE`, dịch vụ nền phát media và xử lý phụ đề, `WAKE_LOCK`, và `POST_NOTIFICATIONS` (Android 13 trở lên, chỉ hỏi khi bạn bắt đầu tạo phụ đề trên máy hoặc bằng Gemini, để hiện tiến độ; từ chối thì job vẫn chạy). Chỉ xin RECORD_AUDIO khi bạn bấm ghi. Không xin vị trí, danh bạ hay quyền đọc toàn bộ bộ nhớ.
 - Tìm, phát và tải bài trực tuyến kết nối YouTube qua HTTPS; không cho phép cleartext. Tra từ cục bộ, lưu, ôn và quiz không gửi từ, câu hay âm thanh lên mạng. Trợ giảng AI tắt mặc định: chạm từ, mở Trợ giảng AI, chọn OpenAI hoặc Anthropic, nhập model ID và lưu khóa riêng mã hóa bằng Android Keystore. Chỉ khi bấm Gửi, app mới gửi từ/cụm, câu và yêu cầu giải thích tới api.openai.com hoặc api.anthropic.com. Dịch vụ có thể tính phí và lưu yêu cầu theo chính sách riêng. Xóa khóa tại cùng bảng. Phụ đề trên máy chỉ dùng mạng để tải model (mặc định chỉ qua mạng không tính phí) và lấy âm thanh của video như khi phát; nhận dạng chạy offline, âm thanh không rời khỏi máy và file tạm bị xóa sau mỗi job.
 - Thẻ, lịch ôn và lịch sử lưu trong bộ nhớ riêng của app. Android Auto Backup bị tắt. Gỡ app sẽ xóa toàn bộ dữ liệu này.
 - Màn **Quyền riêng tư và giấy phép** trong app đọc giấy phép từ APK, không cần mạng.
@@ -137,3 +137,7 @@ OLT_LIVE=1 ./gradlew testDebugUnitTest --tests '*SourceLiveTest' --rerun-tasks
 ## Test ngoại tuyến qua ranh giới tiến trình
 
 Trên AVD dành riêng, sau khi cài cả hai APK: đặt OLT_DISPOSABLE_AVD bằng đúng tên AVD và chạy tools/offline-emulator.sh emulator-PORT. Script tải HTTPS hai gói fixture do dự án sở hữu, bật máy bay, force-stop app rồi chạy kiểm phát/tra/lưu/ôn trong tiến trình mới. Script trả lại chế độ mạng ban đầu. Không chạy trên điện thoại thật.
+
+### Phụ đề Gemini tùy chọn
+
+Bật và tải model Cohere để căn từ. Với bài tối đa 60 phút thiếu lời EN, chọn Thử phụ đề Gemini và nhập khóa Google riêng. Chỉ khi xác nhận, âm thanh bài được gửi theo đoạn WAV tới generativelanguage.googleapis.com, có thể tính phí. Không gửi mic. Mốc câu do Gemini ước tính, căn từ bằng Cohere trên máy. Xóa khóa trong Cài đặt.
