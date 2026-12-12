@@ -12,6 +12,18 @@ class TutorTest {
         assertEquals(id,Tutor.OpenAI.request(id,"term","a term").getString("model"))
         for(invalid in listOf("","bad id","bad\n","a".repeat(513))) assertFalse(validModelId(invalid))
     }
+    @Test fun conversation() {
+        val turns=(1..8).map { Turn("q$it","a$it") }
+        val recent=decodeTurns(encodeTurns(turns))
+        assertEquals(turns.takeLast(5),recent)
+        for(provider in Tutor.entries) {
+            val messages=provider.request("model","go","I go",recent,"why?").getJSONArray("messages")
+            assertEquals(11,messages.length())
+            assertEquals("assistant",messages.getJSONObject(9).getString("role"))
+            assertEquals("a8",messages.getJSONObject(9).getString("content"))
+            assertTrue(messages.getJSONObject(10).getString("content").endsWith("why?"))
+        }
+    }
     @Test fun mapping() {
         val random=Random(409)
         for(provider in Tutor.entries) repeat(200) {
