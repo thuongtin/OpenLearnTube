@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -25,23 +27,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable internal fun ShadowPanel(source:String?,cue:Line) {
+@Composable internal fun ShadowPanel(source:String?,cue:Line,lesson:String?=source) {
     var expanded by remember { mutableStateOf(false) }
     StudyButton(if(expanded) "Đóng so giọng" else "So giọng theo câu"){ expanded=!expanded }
     if(!expanded) return
-    if(source==null || !source.startsWith("file://")) {
-        Text("Tải bài rồi mở bản đã tải để so giọng trên máy.")
-        return
-    }
-    if(cue.start<0 || cue.end-cue.start !in 100L..20000L) {
-        Text("Chọn câu dài từ 0,1 đến 20 giây.")
-        return
-    }
     val ctx=LocalContext.current
     var original by remember { mutableStateOf<List<VoiceFrame>?>(null) }
     var mine by remember { mutableStateOf(emptyList<VoiceFrame>()) }
     var message by remember { mutableStateOf("Đang đọc âm thanh…") }
     LaunchedEffect(source,cue) {
+        if(source==null || !source.startsWith("file://")) {
+            message="Tải bài rồi mở bản đã tải để so giọng trên máy."
+            return@LaunchedEffect
+        }
+        if(cue.start<0 || cue.end-cue.start !in 100L..20000L) {
+            message="Chọn câu dài từ 0,1 đến 20 giây."
+            return@LaunchedEffect
+        }
         try {
             original=withContext(Dispatchers.IO) {
                 val wav=File.createTempFile("reference",".wav",ctx.cacheDir)
@@ -60,20 +62,38 @@ import java.util.concurrent.atomic.AtomicBoolean
     val scope=rememberCoroutineScope()
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var job by remember { mutableStateOf<Job?>(null) }
+    val journal=remember(lesson,cue) { VoiceJournal(File(ctx.noBackupFilesDir,"practice"),lesson.orEmpty(),cue) }
+    var keep by remember(journal) { mutableStateOf(false) }
+    var clips by remember(journal) { mutableStateOf(emptyList<File>()) }
+    var playing by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    fun silence() { playing?.release(); playing=null }
+    LaunchedEffect(journal,job) {
+        if(job==null) clips=withContext(Dispatchers.IO) { journal.list() }
+    }
+    fun remove(clip:File?) {
+        silence()
+        job=scope.launch {
+            try {
+                if(!withContext(Dispatchers.IO) { journal.remove(clip) }) message="Chưa xóa được hết bản ghi."
+                else message="Đã xóa."
+            } finally { job=null }
+        }
+    }
     val stop=remember { AtomicBoolean() }
     DisposableEffect(lifecycle) {
         val observer=LifecycleEventObserver { _,event ->
-            if(event==Lifecycle.Event.ON_PAUSE) { stop.set(true); job?.cancel() }
+            if(event==Lifecycle.Event.ON_PAUSE) { silence(); stop.set(true); job?.cancel() }
         }
         lifecycle.addObserver(observer)
-        onDispose { stop.set(true); job?.cancel(); lifecycle.removeObserver(observer) }
+        onDispose { silence(); stop.set(true); job?.cancel(); lifecycle.removeObserver(observer) }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         message=if(it) "Bấm ghi để bắt đầu." else "Cần quyền mic để ghi giọng."
     }
     val ref=original
     if(ref!=null) {
-        Text("Biên độ và cao độ ước tính (70 tới 400 Hz), cùng thang thời gian. Nhạc nền và tiếng ồn có thể làm sai cao độ. Mic chỉ xử lý trong RAM, tối đa 20 giây.")
+        Text("Biên độ và cao độ ước tính (70 tới 400 Hz), cùng thang thời gian. Nhạc nền và tiếng ồn có thể làm sai cao độ. Tối đa 20 giây. Không gửi mic ra ngoài. Mặc định chỉ xử lý trong RAM.")
         val colors=MaterialTheme.colorScheme
         Text("Gốc: ${ref.size*20} ms",color=colors.primary)
         if(mine.isNotEmpty()) Text("Bạn: ${mine.size*20} ms",color=colors.tertiary)
@@ -94,30 +114,67 @@ import java.util.concurrent.atomic.AtomicBoolean
                 }
             }
         }
-        StudyButton(if(job==null) "Ghi giọng của tôi" else "Dừng ghi") {
+        var recording by remember { mutableStateOf(false) }
+        Text("Lưu bản ghi mới trên máy đến khi đóng bảng")
+        Switch(modifier=Modifier.semantics { contentDescription="Lưu bản ghi mới trên máy" },checked=keep,onCheckedChange={ keep=it },enabled=job==null)
+        StudyButton(if(recording) "Dừng ghi" else "Ghi giọng của tôi",enabled=job==null || recording) {
             if(job!=null) stop.set(true)
             else if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                 permission.launch(Manifest.permission.RECORD_AUDIO)
             else if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                silence()
+                recording=true
+                val save=keep
                 stop.set(false)
                 mine=emptyList()
                 message=""
                 job=scope.launch {
                     try {
-                        mine=withContext(Dispatchers.IO) { capture(stop) }
-                        if(mine.none { it.hz>0 }) message="Chưa nhận rõ giọng. Hãy thử lại."
+                        val samples=withContext(Dispatchers.IO) { capture(stop) }
+                        mine=withContext(Dispatchers.Default) { voiceCurve(samples) }
+                        if(save && samples.isNotEmpty()) {
+                            withContext(Dispatchers.IO) { journal.save(samples) }
+                            message="Đã lưu trên máy."
+                        }
+                        if(mine.none { it.hz>0 }) message=(message+" Chưa nhận rõ giọng. Hãy thử lại.").trim()
                     } catch(e:CancellationException) { throw e }
                     catch(_:Exception) { message="Không ghi được âm thanh." }
-                    finally { job=null }
+                    finally { recording=false; job=null }
                 }
             }
         }
     }
     if(message.isNotEmpty()) Text(message)
+    Text("Nhật ký câu này: ${clips.size}")
+    if(playing!=null) StudyButton("Dừng nghe") { silence() }
+    for(clip in clips) {
+        val stamp=remember(clip) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(clip.lastModified())) }
+        StudyButton("Nghe $stamp",enabled=job==null) {
+            silence()
+            try {
+                val player=android.media.MediaPlayer()
+                playing=player
+                player.setOnCompletionListener { if(playing===it) silence() }
+                player.setOnErrorListener { failed,_,_ ->
+                    if(playing===failed) { silence(); message="Không phát được bản ghi." }
+                    true
+                }
+                player.setOnPreparedListener { if(playing===it) it.start() }
+                player.setDataSource(clip.absolutePath)
+                player.prepareAsync()
+            } catch(_:Exception) { silence(); message="Không phát được bản ghi." }
+        }
+        StudyButton("Xóa $stamp",enabled=job==null) { remove(clip) }
+    }
+    StudyButton("Xóa nhật ký mọi bài",enabled=job==null) { confirm=true }
+    if(confirm) AlertDialog(onDismissRequest={ confirm=false },title={Text("Xóa bản ghi của tất cả bài?")},
+        confirmButton={TextButton(onClick={confirm=false; remove(null)}) {Text("Xóa tất cả")}},
+        dismissButton={TextButton(onClick={confirm=false}) {Text("Hủy")}})
+
 }
 
 @androidx.annotation.RequiresPermission(Manifest.permission.RECORD_AUDIO)
-private suspend fun capture(stop:AtomicBoolean):List<VoiceFrame> {
+private suspend fun capture(stop:AtomicBoolean):ShortArray {
     val format=AudioFormat.CHANNEL_IN_MONO
     val encoding=AudioFormat.ENCODING_PCM_16BIT
     val recorder=AudioRecord(MediaRecorder.AudioSource.MIC,16000,format,encoding,
@@ -135,5 +192,22 @@ private suspend fun capture(stop:AtomicBoolean):List<VoiceFrame> {
             if(count==0) delay(10) else n+=count
         }
     } finally { recorder.release() }
-    return voiceCurve(samples.copyOf(n))
+    return samples.copyOf(n)
+}
+
+@Composable internal fun ClearPractice() {
+    val ctx=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+    StudyButton("Xóa mọi bản ghi luyện nói") { confirm=true }
+    if(confirm) ConfirmDialog("Xóa nhật ký luyện nói?","Xóa tất cả bản ghi trên máy.","Xóa",true,
+        onConfirm={
+            confirm=false
+            scope.launch {
+                val ok=withContext(Dispatchers.IO) { VoiceJournal.clear(File(ctx.noBackupFilesDir,"practice")) }
+                result=if(ok) "Đã xóa nhật ký." else "Chưa xóa hết bản ghi."
+            }
+        },onDismiss={ confirm=false },detail="Không thể hoàn tác.")
+    if(result.isNotEmpty()) Text(result)
 }

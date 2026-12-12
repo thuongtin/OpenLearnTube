@@ -245,7 +245,7 @@ import kotlin.coroutines.EmptyCoroutineContext
             label={Text("Ghi chú riêng cho từ trong câu này")})
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,draftSession) { draftSession.proposal=it } }
-        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue) }
+        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id) }
         if(inlineActions) {
             HorizontalDivider()
             LookupActions(m,close)

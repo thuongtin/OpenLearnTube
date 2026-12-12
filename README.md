@@ -112,7 +112,7 @@ Chỉ cài khi cả hai hash khớp từng dòng tương ứng trong bảng **SH
 - **Phụ đề phụ thuộc video:** không phải video nào cũng có lời EN; thiếu EN thì vẫn xem được nhưng không học theo câu, trừ khi bạn bật và tự bấm tạo phụ đề trên máy. App không tự dịch và không tự chạy nhận dạng giọng nói. Lời do model viết có thể sai; tốc độ phụ thuộc CPU, và job tạm nghỉ khi máy nóng.
 - **Chưa nghiệm thu trọn PRD:** các gate G1, G2, G4, G5 còn phép đo trên máy thật và G6 còn nghiên cứu người học; xem [ma trận nghiệm thu](docs/ACCEPTANCE.md). Độ trễ tra từ và biên âm thanh chưa được đo trên thiết bị tham chiếu.
 - **Ghi chú và thẻ:** chạm từ, chọn Gợi ý thẻ ngoại tuyến hoặc mở Trợ giảng AI để xin gợi ý. Duyệt bản nháp, áp dụng, chỉnh nghĩa và ghi chú rồi chọn Lưu từ và câu. Tìm lại ghi chú ở sổ từ hoặc lật thẻ khi ôn.
-- **So giọng:** mở bài đã tải, chạm từ, chọn So giọng theo câu để xem biên độ và cao độ. Ghi tối đa 20 giây trong RAM, không lưu bản thu hoặc gửi đi. Đây không phải điểm phát âm. Không đồng bộ đám mây, không thông báo nhắc ôn. Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
+- **So giọng:** mở bài đã tải, chạm từ, chọn So giọng theo câu để xem biên độ và cao độ. Ghi tối đa 20 giây trong RAM. Bật lưu trong bảng so giọng để nghe lại theo câu, xóa từng bản hoặc mọi bài. Đóng bảng sẽ tắt lưu. Không gửi bản ghi đi. Đây không phải điểm phát âm. Không đồng bộ đám mây, không thông báo nhắc ôn. Dữ liệu chỉ nằm trên máy; khôi phục cục bộ không bao gồm gói media hay cài đặt.
 - **Chỉ từ điển Anh-Việt**, chạy hoàn toàn trong máy; không có VI→EN.
 
 ## Quyền riêng tư
