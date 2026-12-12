@@ -92,7 +92,7 @@ internal fun followIndex(row:Int,rowOffset:Int):Int = rowOffset+(row-1).coerceAt
         LazyColumn(Modifier.fillMaxSize().testTag("lesson-list"),state=state,contentPadding=PaddingValues(bottom=12.dp)) {
             item { header() }
             if(showLines) itemsIndexed(lines) { _,line ->
-                TranscriptRow(line,line==playing,if(screenReader) "Nghe câu này một lần" else "Phát từ câu này",spoken) {
+                TranscriptRow(line,line==playing,"Nghe câu này một lần",spoken) {
                     // Choosing a line is asking for it: the list follows from there.
                     hold.resume(); onChoose(line)
                 }

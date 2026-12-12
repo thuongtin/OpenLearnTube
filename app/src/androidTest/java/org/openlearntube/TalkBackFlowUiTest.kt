@@ -144,7 +144,7 @@ class TalkBackFlowUiTest {
         ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(row)
         await(row)
         val label=ui.onNode(row).fetchSemanticsNode().config[SemanticsActions.OnClick].label
-        assertEquals("Phát từ câu này",label)
+        assertEquals("Nghe câu này một lần",label)
         // Android exposes only the first entry of a Text list, so the real node must carry the sentence.
         A11yProbe().use { probe ->
             val nodes=probe.nodes { it.isClickable && it.label()==sentence }
@@ -156,16 +156,23 @@ class TalkBackFlowUiTest {
                 nodes.single().stateDescription?.toString()?.matches(Regex("0:03( · Câu hiện tại)?"))==true)
         }
 
-        // Without a screen reader a caption tap keeps PRD F2: seek and play on.
+        // A plain tap stops on the row. Continuous play is a separate explicit action.
         ui.onNode(row).performClick()
-        ui.waitUntil(5_000) { ui.runOnIdle { Playback.running.value!!.engine.playWhenReady } }
-        ui.runOnIdle {
-            val service=Playback.running.value!!
-            assertNull(service.cuePlayback)
-            service.engine.pause()
+        ui.waitUntil(15_000) {
+            ui.runOnIdle { Playback.running.value!!.let { it.cuePlayback==null && it.studied==line && !it.engine.playWhenReady } }
         }
+        val continuous=hasText("Liên tục") and isToggleable()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        await(continuous)
+        ui.onNode(continuous).assertIsOff().performClick()
+        ui.waitUntil(5000) {
+            ui.runOnIdle { Playback.running.value!!.let { it.cuePlayback==null && it.studied==null && it.engine.playWhenReady } }
+        }
+        ui.onNode(continuous).assertIsOn()
+        ui.runOnIdle { Playback.running.value!!.engine.pause() }
 
-        // With touch exploration the row plays its sentence once and stops on it.
+        // Touch exploration follows exactly the same single-sentence path.
+        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(row)
         ScreenReader.touchExplorationOverride=true
         await(row and hasClickActionLabel("Nghe câu này một lần"))
         ui.onNode(row).performClick()

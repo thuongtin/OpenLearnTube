@@ -226,14 +226,8 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         togglePlay={ m.togglePlay(pl) },
         canPlay=canPlay,
     )
-    // PRD F2: a caption tap seeks, then the learner picks once or loop. With touch exploration,
-    // continuous play would move the cue and word chips on before a screen reader user reaches
-    // them, so the caption plays once and stops.
-    val choose={ line:Line ->
-        if(screenReader) service?.listen(line,false)
-        else { service?.continuous();pl.seekTo(line.start);pl.play() }
-        Unit
-    }
+    // Caption taps always play one guarded sentence; continuous playback is explicit.
+    val choose:(Line)->Unit={ line -> service?.listen(line,false) }
     // Another lesson starts at its first line, also after leaving Watch and coming back.
     val listState=rememberLessonListState(v.id)
     LessonWithLookup(m,s,closeLookup) { width,height ->

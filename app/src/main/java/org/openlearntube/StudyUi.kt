@@ -301,8 +301,8 @@ internal const val DEVICE_TRACK_NOTE="Lời do model trên máy nghe và viết 
 internal const val SPOKEN_FADE_MS=120
 
 /**
- * One caption line: its start time and its text on one row. Tapping it plays from that line, or
- * plays it once with a screen reader. The playing line is tinted and marked with a bar.
+ * One caption line: its start time and its text on one row. Tapping it plays one sentence
+ * and stops, with or without touch exploration. The playing line is tinted and marked with a bar.
  */
 @Composable internal fun TranscriptRow(
     line:Line,

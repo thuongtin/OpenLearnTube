@@ -7,7 +7,7 @@
 ## Tính năng
 
 - **Xem và tiếp tục:** tìm video, mở liên kết hoặc nhận Android Share; phát nền với điều khiển hệ thống; mở lại đúng vị trí.
-- **Học theo câu:** chạm một câu để tua, nghe một lần hoặc lặp, đổi tốc độ, ẩn lời để tự nghe; dòng tiếng Việt khi có track phù hợp.
+- **Học theo câu:** chạm dòng phụ đề để nghe đúng một câu rồi dừng. Bật **Liên tục** để phát tiếp, hoặc chọn **Lặp câu**, đổi tốc độ, ẩn lời để tự nghe; dòng tiếng Việt khi có track phù hợp.
 - **Tra và lưu:** từ điển Anh-Việt đóng gói trong APK, tra ngay cả khi không có mạng; lưu từ hoặc cụm cùng câu, nguồn và mốc phát.
 - **Sổ từ và ôn:** lịch SM-2 (Quên/Khó/Nhớ), nút **Nghe nguồn** trở về đúng câu gốc; quiz điền từ không làm đổi lịch ôn.
 - **Gói bài offline:** tải chỉ âm thanh hoặc video có tiếng kèm lời EN (và VI nếu có), kiểm đủ thành phần trước khi báo sẵn sàng; học được sau khi khởi động lại ở chế độ máy bay.
