@@ -68,7 +68,8 @@ import java.util.concurrent.atomic.AtomicBoolean
     var playing by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     var confirm by remember { mutableStateOf(false) }
     fun silence() { playing?.release(); playing=null }
-    LaunchedEffect(journal,job) {
+    val revision by VoiceJournal.changes.collectAsState()
+    LaunchedEffect(journal,job,revision) {
         if(job==null) clips=withContext(Dispatchers.IO) { journal.list() }
     }
     fun remove(clip:File?) {
@@ -81,12 +82,20 @@ import java.util.concurrent.atomic.AtomicBoolean
         }
     }
     val stop=remember { AtomicBoolean() }
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle,ctx) {
+        val noisy=object:android.content.BroadcastReceiver() {
+            override fun onReceive(context:android.content.Context,intent:android.content.Intent) {
+                if(intent.action==android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) silence()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ctx,noisy,
+            android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         val observer=LifecycleEventObserver { _,event ->
-            if(event==Lifecycle.Event.ON_PAUSE) { silence(); stop.set(true); job?.cancel() }
+            if(event==Lifecycle.Event.ON_PAUSE) { silence(); job?.cancel() }
         }
         lifecycle.addObserver(observer)
-        onDispose { silence(); stop.set(true); job?.cancel(); lifecycle.removeObserver(observer) }
+        onDispose { silence(); job?.cancel(); lifecycle.removeObserver(observer); ctx.unregisterReceiver(noisy) }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         message=if(it) "Bấm ghi để bắt đầu." else "Cần quyền mic để ghi giọng."
@@ -124,16 +133,15 @@ import java.util.concurrent.atomic.AtomicBoolean
             else if(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 silence()
                 recording=true
-                val save=keep
+                val save=if(keep) journal.writer() else null
                 stop.set(false)
                 mine=emptyList()
                 message=""
                 job=scope.launch {
                     try {
-                        val samples=withContext(Dispatchers.IO) { capture(stop) }
+                        val samples=withContext(Dispatchers.IO) { capture(stop,save) }
                         mine=withContext(Dispatchers.Default) { voiceCurve(samples) }
-                        if(save && samples.isNotEmpty()) {
-                            withContext(Dispatchers.IO) { journal.save(samples) }
+                        if(save!=null && samples.isNotEmpty()) {
                             message="Đã lưu trên máy."
                         }
                         if(mine.none { it.hz>0 }) message=(message+" Chưa nhận rõ giọng. Hãy thử lại.").trim()
@@ -174,7 +182,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 }
 
 @androidx.annotation.RequiresPermission(Manifest.permission.RECORD_AUDIO)
-private suspend fun capture(stop:AtomicBoolean):ShortArray {
+private suspend fun capture(stop:AtomicBoolean,save:((ShortArray)->Unit)?):ShortArray {
     val format=AudioFormat.CHANNEL_IN_MONO
     val encoding=AudioFormat.ENCODING_PCM_16BIT
     val recorder=AudioRecord(MediaRecorder.AudioSource.MIC,16000,format,encoding,
@@ -191,7 +199,11 @@ private suspend fun capture(stop:AtomicBoolean):ShortArray {
             check(count>=0)
             if(count==0) delay(10) else n+=count
         }
+    } catch(e:CancellationException) {
+        // Only an explicit Stop commits a take interrupted by panel disposal.
+        if(!stop.get()) throw e
     } finally { recorder.release() }
+    if(n>0) save?.invoke(samples.copyOf(n))
     return samples.copyOf(n)
 }
 

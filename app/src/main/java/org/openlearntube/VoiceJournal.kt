@@ -14,7 +14,18 @@ internal class VoiceJournal(private val root:File,lesson:String,cue:Line) {
     fun list()=root.listFiles().orEmpty().filter { it.name.startsWith(prefix) && it.extension=="wav" }
         .sortedByDescending { it.lastModified() }
 
-    fun save(data:ShortArray) {
+    fun writer():(ShortArray)->Unit {
+        val epoch=generation.get()
+        return { data ->
+            synchronized(Companion) {
+                check(epoch==generation.get())
+                save(data)
+                changes.value++
+            }
+        }
+    }
+
+    private fun save(data:ShortArray) {
         require(data.size in 1..320000)
         check(root.mkdirs() || root.isDirectory)
         val id=prefix+UUID.randomUUID()
@@ -33,7 +44,11 @@ internal class VoiceJournal(private val root:File,lesson:String,cue:Line) {
     }
 
     companion object {
-        fun clear(root:File):Boolean {
+        val changes=kotlinx.coroutines.flow.MutableStateFlow(0L)
+        private val generation=java.util.concurrent.atomic.AtomicLong()
+        @Synchronized fun clear(root:File):Boolean {
+            generation.incrementAndGet()
+            changes.value++
             if(!root.exists()) return true
             val items=root.listFiles() ?: return false
             return items.map { it.delete() }.all { it }
