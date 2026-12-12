@@ -84,10 +84,11 @@ class PartialTransferUiTest {
     private fun click(t:String)=ui.onNodeWithText(t).scrollIntoView().performClick()
     // Today keeps the open lesson in a mini player under the scrolling page, so it needs no scroll.
     private fun backToPlayer()=ui.onNode(hasText("Về trình phát") and hasClickAction()).assertIsDisplayed().performClick()
-    // Toggling study mode recomposes the lesson list. Matching it before exactly one list
-    // exists sends fetchOneOrThrow into its error path, which prints the semantics tree off
-    // the UI thread and crashes with a SnapshotStateObserver error that hides the miss.
-    private fun lessonList():SemanticsNodeInteraction {
+    // Toggling study mode or changing tabs recomposes the scrolling list. Matching it before
+    // exactly one list exists sends fetchOneOrThrow into its error path, which prints the
+    // semantics tree off the UI thread and crashes with a SnapshotStateObserver error that
+    // hides the miss.
+    private fun soleList():SemanticsNodeInteraction {
         until{ui.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().size==1}
         return ui.onNode(hasScrollToIndexAction())
     }
@@ -175,7 +176,7 @@ class PartialTransferUiTest {
         localSample();tapPackRow("Tải video có tiếng");until{rows().size==1}
         if(present("Bật chế độ Học"))settledClick("Bật chế độ Học")
         until{present("Tắt chế độ Học")}
-        val watch=lessonList()
+        val watch=soleList()
         val cue=hasText("Can you pick up my ticket?") and hasClickAction()
         watch.performScrollToNode(cue)
         // A one-frame Compose click at the edge of the short lesson viewport is not delivered
@@ -242,7 +243,7 @@ class PartialTransferUiTest {
     }
     private fun libraryOnlyVideo(){
         nav("Thư viện")
-        val library=ui.onNode(hasScrollToIndexAction())
+        val library=soleList()
         val readyPack=hasTestTag("offline-pack-open-video-${Sample.id}")
         library.performScrollToNode(readyPack)
         until{ui.onAllNodes(readyPack and isEnabled()).fetchSemanticsNodes().size==1}
@@ -390,7 +391,7 @@ class PartialTransferUiTest {
             }
             until{ui.runOnIdle{ViewModelProvider(ui.activity)[Desk::class.java].video?.id=="g4_long_text"}}
             if(present("Bật chế độ Học"))click("Bật chế độ Học")
-            val transcript=ui.onNode(hasScrollToIndexAction())
+            val transcript=soleList()
             transcript.performScrollToIndex(50)
             ui.onNodeWithText("Transcript fixture cue 50").assertIsDisplayed()
             val shown=ui.onAllNodes(cancel).fetchSemanticsNodes().any { it.boundsInRoot.height>0 }

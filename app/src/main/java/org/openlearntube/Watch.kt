@@ -19,6 +19,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -241,22 +245,35 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                 spoken={ if(cue!=null && cue==heard) spoken else -1 })
             if(compact) PlaybackModes(actions,inline=true)
         }
-        val notices=@Composable {
-            if(problem!=null) {
-                InlineBanner(problem.message,error=true)
-                if(!m.refreshDenied(pl.currentMediaItem)) Actions {
-                    if(problem.canRetry) StudyButton("Thử phát lại",AppIcons.Replay,Emphasis.Tonal,!m.busy) {
-                        // Retry only the current MediaSource at its retained position.
-                        if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
-                            !m.refreshDenied(pl.currentMediaItem)) {
-                            pl.prepare();pl.play()
+        // Right under the player, never in the transcript's header: that scrolls away with the
+        // playing sentence, and a failed player would only show a black frame and a dimmed Play.
+        val playerNotice=@Composable {
+            if(problem!=null) Column(Modifier.fillMaxWidth().padding(horizontal=SIDE,vertical=6.dp)
+                .testTag("player-problem").semantics { liveRegion=LiveRegionMode.Polite },
+                verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                if(problem.refreshesOnItsOwn && m.refreshingLink) InlineBanner(REFRESHING_LINK,AppIcons.Autorenew)
+                else {
+                    InlineBanner(problem.message,error=true)
+                    if(!m.refreshDenied(pl.currentMediaItem)) Actions {
+                        if(problem.canRetry) StudyButton("Thử phát lại",AppIcons.Replay,Emphasis.Tonal,!m.busy) {
+                            // Retry only the current MediaSource at its retained position.
+                            if(!m.busy && shownError!=null && pl.playerError===shownError && service?.source===v &&
+                                !m.refreshDenied(pl.currentMediaItem)) {
+                                pl.prepare();pl.play()
+                            }
                         }
-                    }
-                    if(problem.canRefreshLink && shownError!=null) StudyButton("Lấy liên kết phát mới",AppIcons.Autorenew,Emphasis.Outlined,!m.busy) {
-                        m.refreshFailedLink(v,shownError)
+                        // A denied link: retrying asks the source for a fresh one, as the automatic attempts did.
+                        if(problem.refreshesOnItsOwn && shownError!=null) StudyButton("Thử lại",AppIcons.Replay,Emphasis.Tonal,!m.busy) {
+                            m.retryDeniedLink(v,shownError)
+                        }
+                        else if(problem.canRefreshLink && shownError!=null) StudyButton("Lấy liên kết phát mới",AppIcons.Autorenew,Emphasis.Outlined,!m.busy) {
+                            m.refreshFailedLink(v,shownError)
+                        }
                     }
                 }
             }
+        }
+        val notices=@Composable {
             if(m.learning) {
                 if("en" in v.savedCaptions) InlineBanner("Lời EN đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
                 if("vi" in v.savedCaptions) InlineBanner("Lời VI đã lưu trên máy (nguồn giới hạn HTTP 429).",AppIcons.WifiOff)
@@ -311,6 +328,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                 // One unconditional call: a call inside an if or a when branch is its own group.
                 val share=when { expanded -> .5f; studying -> STUDY_PLAYER_SHARE; else -> WATCH_PLAYER_SHARE }
                 PlayerFrame(pl,v,problem!=null,waiting,if(expanded) width*.58f else width,height*share)
+                playerNotice()
                 when {
                     // Enjoy's wide layout: the video, the sentence and its controls on the start
                     // side, the transcript beside them.

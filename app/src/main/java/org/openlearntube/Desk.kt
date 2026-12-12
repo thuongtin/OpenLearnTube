@@ -2,6 +2,7 @@ package org.openlearntube
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -40,6 +41,8 @@ class Desk internal constructor(
     channelSource:ChannelSource = YoutubeChannels,
     /** The image of an upload by video ID; null when the source has none. */
     thumbnailSource:(String)->ByteArray? = YoutubeThumbnails::fetch,
+    /** How often and how soon a denied stream link is resolved again on its own. */
+    private val linkRefresh:LinkRefreshPolicy = LinkRefreshPolicy(),
     private val lookupSource:suspend (Dictionary,String)->List<Entry>,
 ):AndroidViewModel(app) {
     constructor(app:Application):this(app,lookupSource={ dictionary,term ->
@@ -210,6 +213,8 @@ class Desk internal constructor(
         // Retire a pending source open, not the current media session or an offline transfer.
         if(busy || retryRequest!=null || resumeAsk!=null)message=""
         retireLoad()
+        // A link refresh still waiting out its backoff would reopen the lesson the learner just left.
+        cancelLinkRefresh()
         resumeAsk=null
     }
     /**
@@ -334,14 +339,17 @@ class Desk internal constructor(
             viSync.check(active,showVi).let { showVi=it.showVi; if(it.announce) message=VI_OUT_OF_STEP }
         } }
         // A card's sentence plays in place, but when it cannot play, the player opens to explain why
-        // and to offer a fresh link, as it does for a lesson.
+        // and to offer a fresh link, as it does for a lesson. A denied link is resolved again first.
         viewModelScope.launch { Playback.running.collectLatest { service ->
             if(service==null) return@collectLatest
             callbackFlow {
-                val failures=object:Player.Listener { override fun onPlayerError(error:PlaybackException) { trySend(Unit) } }
+                val failures=object:Player.Listener { override fun onPlayerError(error:PlaybackException) { trySend(error) } }
                 service.engine.addListener(failures)
                 awaitClose { service.engine.removeListener(failures) }
-            }.collect { if(service.cardSample!=null) watch() }
+            }.collect { error ->
+                if(service.cardSample!=null) watch()
+                refreshDeniedLink(service,error)
+            }
         } }
     }
     /**
@@ -355,10 +363,10 @@ class Desk internal constructor(
     fun work(task:suspend ()->Unit) = viewModelScope.launch {
         try { task() } catch(e:CancellationException) { throw e } catch(e:Exception) { fail(WORK_FAILED) }
     }
-    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,submittedQuery:String?=null,action:suspend (Long)->Unit) {
+    private fun load(retry:()->Unit,refreshItem:MediaItem?=null,submittedQuery:String?=null,action:suspend (Long)->Unit):Job {
         val generation=++loadGeneration
         loadJob?.cancel(); retryRequest=RetryRequest(submittedQuery,retry)
-        loadJob=viewModelScope.launch {
+        return viewModelScope.launch {
             busy=true; message=""; offline=false
             try {
                 action(generation)
@@ -378,7 +386,7 @@ class Desk internal constructor(
                 // A blocking extractor call may return after a newer request has started.
                 if(generation==loadGeneration)busy=false
             }
-        }
+        }.also { loadJob=it }
     }
     private class RetryRequest(val submittedQuery:String?,val run:()->Unit)
     private var retryRequest by mutableStateOf<RetryRequest?>(null)
@@ -397,6 +405,8 @@ class Desk internal constructor(
     internal fun receiveSharedText(text:String) {
         closeLookup()
         stopCardSample()
+        // A share takes the learner off the player, so a refresh waiting out its backoff must not reopen it.
+        cancelLinkRefresh()
         sharedChannel=null
         resumeAsk=null
         page="search"
@@ -485,7 +495,12 @@ class Desk internal constructor(
      * nothing is loading, and a refresh of this item was not denied. Otherwise the tap leaves it alone.
      */
     internal fun togglePlay(engine:Player) {
-        if(canTogglePlay(engine)) engine.togglePlay()
+        if(!canTogglePlay(engine))return
+        val error=engine.playerError
+        val source=player?.source
+        // The same denied URL stays denied: Play asks the source for a fresh link instead.
+        if(error!=null && source!=null && !playerProblem(app,source,error).canRetry) retryDeniedLink(source,error)
+        else engine.togglePlay()
     }
 
     /**
@@ -496,25 +511,84 @@ class Desk internal constructor(
         val service=player
         val source=service?.source
         return playTapAllowed(error!=null,busy,service?.engine===engine && source!=null,refreshDenied(item)) {
-            playerProblem(app,requireNotNull(source),requireNotNull(error)).canRetry
+            playerProblem(app,requireNotNull(source),requireNotNull(error)).let { it.canRetry || it.canRefreshLink }
         }
     }
 
-    internal fun refreshFailedLink(expected:Video,error:PlaybackException) {
-        val service=player ?: return
+    /** Resolves a fresh link for the failed [expected] lesson and plays it on from where it failed. */
+    internal fun refreshFailedLink(expected:Video,error:PlaybackException):Job? {
+        val service=player ?: return null
         val engine=service.engine
-        val item=engine.currentMediaItem ?: return
+        val item=engine.currentMediaItem ?: return null
         if(busy || service.source!==expected || engine.playerError!==error || refreshDenied(item) ||
-            !playerProblem(app,expected,error).canRefreshLink)return
-        openRequest(expected.id,null,null,true,true,false,item)
+            !playerProblem(app,expected,error).canRefreshLink)return null
+        return openRequest(expected.id,null,null,true,true,false,item)
+    }
+
+    private var linkRefreshJob:Job?=null
+    private var linkRefreshToken=0L
+    /** A denied link is being resolved again, waiting out its backoff or loading the fresh link. */
+    var refreshingLink by mutableStateOf(false); private set
+
+    /** Resolves a denied link again on its own, with backoff, until [linkRefresh] has no attempts left. */
+    private fun refreshDeniedLink(service:Playback,error:PlaybackException) {
+        val expected=service.source ?: return
+        val item=service.engine.currentMediaItem ?: return
+        // Only on the player: a refresh reopens the lesson there, so it must not pull the learner back.
+        if(page!="watch" || Playback.running.value!==service || service.engine.playerError!==error || refreshDenied(item) ||
+            !playerProblem(app,expected,error).refreshesOnItsOwn)return
+        val wait=linkRefresh.next(expected.id,SystemClock.elapsedRealtime())
+        if(wait==null) {
+            android.util.Log.i("OLT-Player","link refresh spent")
+            return
+        }
+        android.util.Log.i("OLT-Player","link refresh in ${wait}ms")
+        startLinkRefresh(wait,expected,error,automatic=true)
+    }
+
+    /** The learner's own retry of a denied link: at once, and outside the automatic attempts. */
+    internal fun retryDeniedLink(expected:Video,error:PlaybackException)=startLinkRefresh(0,expected,error,automatic=false)
+
+    /**
+     * Resolves [expected]'s failed item again after [wait]. An [automatic] attempt runs only while the player is
+     * shown; the learner's own tap may come from the mini-player on another page.
+     */
+    private fun startLinkRefresh(wait:Long,expected:Video,error:PlaybackException,automatic:Boolean) {
+        val service=player ?: return
+        val item=service.engine.currentMediaItem ?: return
+        linkRefreshJob?.cancel()
+        val token=++linkRefreshToken
+        refreshingLink=true
+        linkRefreshJob=viewModelScope.launch {
+            try {
+                delay(wait)
+                // Captions finishing meanwhile publish a new Video for the same failed item; the attempt
+                // belongs to that item and error, so it follows the lesson's current source.
+                // The learner may have left the player by a path that did not cancel this attempt.
+                if((automatic && page!="watch") || player!==service || service.engine.currentMediaItem!==item)return@launch
+                val current=service.source?.takeIf { it.id==expected.id } ?: return@launch
+                refreshFailedLink(current,error)?.join()
+            } finally {
+                // A newer attempt owns the flag; this one may finish before its job is even stored.
+                if(token==linkRefreshToken) refreshingLink=false
+            }
+        }
+    }
+
+    private fun cancelLinkRefresh() {
+        linkRefreshJob?.cancel();linkRefreshJob=null
+        ++linkRefreshToken;refreshingLink=false
+        linkRefresh.reset()
     }
 
     fun open(id:String, at:Long?=null,p:OfflinePack?=null, consent:Boolean=true,fresh:Boolean=false,retainActiveCue:Boolean=false) =
         openRequest(id,at,p,consent,fresh,retainActiveCue,null)
 
     private fun openRequest(id:String,at:Long?,p:OfflinePack?,consent:Boolean,fresh:Boolean,
-        retainActiveCue:Boolean,refreshItem:MediaItem?,cue:CuePlayback?=null) {
-        load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,cue)},refreshItem) { generation ->
+        retainActiveCue:Boolean,refreshItem:MediaItem?,cue:CuePlayback?=null):Job {
+        // An open the learner asked for supersedes an automatic refresh and its spent attempts.
+        if(refreshItem==null) cancelLinkRefresh()
+        return load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,cue)},refreshItem) { generation ->
             if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
                 return@load
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
@@ -611,7 +685,8 @@ class Desk internal constructor(
                         // Plain watching was chosen for one lesson, so another lesson opens for study again.
                         if(refreshItem==null && lastLesson!=id) studyAgain()
                         lastLesson=id
-                        if(generation==loadGeneration) { closeLookup(false); watch() }
+                        // A fresh link asked for from the mini-player plays on where the learner is.
+                        if(generation==loadGeneration) { closeLookup(false); if(refreshItem==null || page=="watch") watch() }
                     }
                 }
             }
