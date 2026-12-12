@@ -23,6 +23,7 @@ TABLES = [
 # uploads; those are not learning data (a subscription file restores them) and are not copied.
 # Version 4 adds word timing heard on the device, which the device can hear again.
 SCHEMAS = {
+    5: ("c850c7157a908ee61fd7c33b12f985fc", {"Channel", "FeedVideo", "WordTiming"}),
     2: ("ae459a6d96fea250671f0e1f0f18642f", set()),
     3: ("84df4c3c824f0bc91888f35f9195e148", {"Channel", "FeedVideo"}),
     4: ("6d5252c3cbb949b9131d8a052d13cc11", {"Channel", "FeedVideo", "WordTiming"}),
@@ -70,10 +71,16 @@ def convert(root, output):
         models = {t[0] for t in TABLES}
         require(models | ignored <= names <= models | ignored | {"android_metadata", "room_master_table", "sqlite_sequence"})
         require(db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('view','trigger') LIMIT 1").fetchone() is None)
+        notes = version == 5 and db.execute("SELECT 1 FROM Card WHERE note<>'' LIMIT 1").fetchone() is not None
         body = bytearray()
         counts = []
         for table, cols, types, order in TABLES:
-            require([c[1] for c in db.execute("PRAGMA table_info("+table+")")] == cols.split(","))
+            columns = cols
+            if table == "Card" and version == 5:
+                columns += ",note"
+                if notes:
+                    cols, types = columns, types+"s"
+            require([c[1] for c in db.execute("PRAGMA table_info("+table+")")] == columns.split(","))
             n, = db.execute("SELECT count(*) FROM "+table).fetchone()
             counts.append(n)
             require(sum(counts) <= 20000 and (table != "OfflinePack" or n == 0))
@@ -98,7 +105,7 @@ def convert(root, output):
     fd = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
         with os.fdopen(fd, "wb") as f:
-            f.write(HEADER + digest + body)
+            f.write((b"OLTR\x01\x05" if notes else HEADER) + digest + body)
     except BaseException:
         output.unlink()
         raise

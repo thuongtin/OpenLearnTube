@@ -30,7 +30,7 @@ class LookupOutsideTest {
             desk.pick(Line(3000,6000,"Can you pick up my ticket?"),5)
         }
         ui.waitUntil(15000) {ui.runOnIdle {!desk.lookupBusy && desk.selection!=null}}
-        val field=ui.onNode(hasSetTextAction())
+        val field=ui.onNode(hasSetTextAction() and hasText("Nghĩa đã chọn hoặc ghi riêng"))
         field.performScrollTo().performTextReplacement("fixture draft")
         val panel=ui.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle,"Bảng tra từ"))
         val root=(panel.fetchSemanticsNode().root as ViewRootForTest).view.rootView

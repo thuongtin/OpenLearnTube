@@ -39,11 +39,15 @@ internal object LocalRestore {
     // Offline packs are device-local media state that an OLT v1 document never carries, so the
     // digest always encodes them as zero rows. Import stays strict; inspecting a library that
     // has downloaded packs reports their count beside a digest that still matches the document.
+    private val notesHeader=byteArrayOf(79,76,84,82,1,5)
+    private fun layout(notes:Boolean)=if(!notes) tables else tables.map {
+        if(it.name=="Card") it.copy(columns=it.columns+",note",types=it.types+"s") else it
+    }
     private fun receipt(db: SupportSQLiteDatabase, allowPacks: Boolean = false): Receipt {
         val ns=counts(db); require(ns.dropLast(1).sum() <= MAX_ROWS && (allowPacks || ns.last()==0))
         val bytes=ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
-            for ((k,t) in tables.withIndex()) {
+            for ((k,t) in layout(first(db,"SELECT 1 FROM Card WHERE note<>'' LIMIT 1")).withIndex()) {
                 if (t.name=="OfflinePack") { out.writeInt(0); continue }
                 out.writeInt(ns[k])
                 db.query("SELECT ${t.columns} FROM ${t.name} ORDER BY ${t.order}").use { c ->
@@ -87,7 +91,10 @@ internal object LocalRestore {
         })
     }
     fun import(room:StudyDb,input:InputStream):Receipt {
-        val wire=readBounded(input);require(wire.size>=38 && wire.copyOfRange(0,6).contentEquals(header))
+        val wire=readBounded(input)
+        require(wire.size>=38)
+        val notes=wire.copyOfRange(0,6).contentEquals(notesHeader)
+        require(notes || wire.copyOfRange(0,6).contentEquals(header))
         val body=wire.copyOfRange(38,wire.size);val expected=hash(body)
         require(MessageDigest.isEqual(wire.copyOfRange(6,38),expected))
         return room.runInTransaction(Callable {
@@ -95,7 +102,7 @@ internal object LocalRestore {
             if(tables.any { first(db,"SELECT 1 FROM ${it.name} LIMIT 1") })throw Occupied()
             var total=0
             DataInputStream(ByteArrayInputStream(body)).use { data ->
-                for(t in tables){
+                for(t in layout(notes)){
                     val count=data.readInt();require(count in 0..MAX_ROWS-total && (t.name!="OfflinePack" || count==0));total+=count
                     val insert="INSERT INTO ${t.name} (${t.columns}) VALUES ("+t.types.map{"?"}.joinToString(",")+")"
                     repeat(count){

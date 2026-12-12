@@ -226,6 +226,8 @@ import kotlin.coroutines.EmptyCoroutineContext
             val details=listOf(entry.source,entry.note).filter(String::isNotBlank)
             if(details.isNotEmpty()) Text(details.joinToString("\n"),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         }
+        OutlinedTextField(m.cardNote,{ m.cardNote=it },Modifier.fillMaxWidth(),enabled=!m.lookupBusy,
+            label={Text("Ghi chú riêng cho từ trong câu này")})
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,m.tutor) }
         key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue) }

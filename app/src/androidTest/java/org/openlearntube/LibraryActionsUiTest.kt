@@ -132,12 +132,12 @@ class LibraryActionsUiTest {
     }
     @Test fun edit() {
         val before=resume("seeded");vocab();filter("platform");action("Sửa")
-        contextLabel(A);inDialog(hasSetTextAction()).performTextReplacement("discard this");answer("Hủy")
+        contextLabel(A);inDialog(hasSetTextAction() and hasText("Nghĩa")).performTextReplacement("discard this");answer("Hủy")
         assertEquals(before,snapshot())
-        action("Sửa");contextLabel(A);inDialog(hasSetTextAction()).performTextReplacement(EDITED);answer("Lưu")
+        action("Sửa");contextLabel(A);inDialog(hasSetTextAction() and hasText("Nghĩa")).performTextReplacement(EDITED);answer("Lưu")
         val expected=before.transform("Card"){rs->rs.map{r->if(r[5]==A)r.toMutableList().apply{set(8,EDITED)} else r}}
         until{snapshot()==expected}
-        filter("concert");action("Sửa");contextLabel(B);inDialog(hasSetTextAction()).assertTextContains(INITIAL);answer("Hủy")
+        filter("concert");action("Sửa");contextLabel(B);inDialog(hasSetTextAction() and hasText("Nghĩa")).assertTextContains(INITIAL);answer("Hủy")
         action("Xóa thẻ");contextLabel(B);dialogText("các lượt ôn");answer("Hủy")
         library();action("Xóa lịch sử");dialogText(HISTORY);answer("Hủy")
         vocab();action(BULK_ACTION);dialogText(BULK);answer("Hủy")
