@@ -14,6 +14,7 @@ import kotlinx.coroutines.*
 internal class TutorSession(private val scope:CoroutineScope) {
     var expanded by mutableStateOf(false)
     var provider by mutableStateOf(Tutor.OpenAI)
+    var draft by mutableStateOf("")
     var model by mutableStateOf("")
     var answer by mutableStateOf("")
     var loading by mutableStateOf(false)
@@ -39,7 +40,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
     val provider=session.provider
     Text("Tắt mặc định. Chỉ gửi khi bạn xác nhận từng lần. Dịch vụ có thể tính phí.")
     for(option in Tutor.entries) {
-        StudyButton(option.name,enabled=option!=provider && !session.loading){ session.provider=option; session.model=""; session.answer="" }
+        StudyButton(option.name,enabled=option!=provider && !session.loading){ session.draft=""; session.provider=option; session.model=""; session.answer="" }
     }
     key(provider,term,line) {
         val model=session.model
@@ -64,7 +65,6 @@ internal class TutorSession(private val scope:CoroutineScope) {
             ready=true
         }
         val history=remember(raw) { decodeTurns(raw) }
-        var draft by remember { mutableStateOf("") }
         Text("Lưu trên máy tối đa 5 lượt cho từ và câu này theo nhà cung cấp. Khi xác nhận, gửi cả các lượt hiển thị và câu hỏi mới. AI có thể sai.")
         for(turn in history) {
             Text("Bạn: "+turn.question.ifBlank { "Giải nghĩa, dịch và ngữ pháp" })
@@ -73,13 +73,13 @@ internal class TutorSession(private val scope:CoroutineScope) {
         if(history.isNotEmpty()) StudyButton("Xóa hội thoại",enabled=!session.loading) {
             synchronized(prefs) { prefs.edit().remove(id).apply() }
             session.answer=""
-            draft=""
+            session.draft=""
         }
         NoSuggestions {
-            OutlinedTextField(draft,{ if(it.length<=800) draft=it },Modifier.fillMaxWidth(),
+            OutlinedTextField(session.draft,{ if(it.length<=800) session.draft=it },Modifier.fillMaxWidth(),
                 enabled=!session.loading,label={Text("Hỏi thêm (tối đa 800 ký tự)")})
         }
-        val question=draft.trim()
+        val question=session.draft.trim()
         val snapshot=raw
         val selected=provider
         val requestedModel=model
@@ -90,7 +90,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
                     if((prefs.getString(id,null) ?: "[]")!=snapshot) "Hội thoại đã thay đổi. Vui lòng thử lại."
                     else {
                         prefs.edit().putString(id,encodeTurns(history+Turn(question,reply))).apply()
-                        draft=""
+                        session.draft=""
                         ""
                     }
                 }

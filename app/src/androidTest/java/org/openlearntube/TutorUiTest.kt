@@ -28,6 +28,7 @@ class TutorUiTest {
         ui.setContent { androidx.compose.runtime.key(generation.intValue) { Column { TutorPanel("go","I go home.",session) } } }
         ui.runOnIdle {
             session.expanded=true
+            session.draft="Explain the verb"
             session.submit { result.await() }
             session.submit { error("Duplicate") }
             generation.intValue++
@@ -36,6 +37,7 @@ class TutorUiTest {
         result.complete("Retained answer")
         ui.waitUntil(5000) { session.answer=="Retained answer" }
         ui.runOnIdle { generation.intValue++ }
+        ui.onNodeWithText("Explain the verb").assertExists()
         ui.onNodeWithText("Retained answer").assertExists()
     }
     @Test fun closedByDefaultAndDisclosesDestination() {
