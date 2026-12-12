@@ -305,7 +305,7 @@ class CaptionService:Service() {
     private fun channel() {
         if(Build.VERSION.SDK_INT<Build.VERSION_CODES.O) return
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL,"Phụ đề trên máy",NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+            NotificationChannel(CHANNEL,"Tạo phụ đề",NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
     }
 
     private fun notification(title:String,p:CaptionProgress?):Notification {
@@ -323,7 +323,7 @@ class CaptionService:Service() {
         }
         return NotificationCompat.Builder(this,CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_captions)
-            .setContentTitle(title.ifBlank { "Tạo phụ đề trên máy" })
+            .setContentTitle(title.ifBlank { "Tạo phụ đề" })
             .setContentText(text)
             .setProgress(100,((p?.done ?: 0f)*100).toInt(),p==null)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)

@@ -70,13 +70,17 @@ internal fun readGeminiResponse(response:JSONObject,offset:Long,duration:Long):L
     StudyButton(if(open) "Đóng Gemini" else "Thử phụ đề Gemini"){ open=!open }
     if(!open) return
     val ctx=LocalContext.current
+    val permission=rememberCaptionPermission()
     Text("Tắt mặc định. Khi xác nhận, âm thanh của cả bài «${v.title}» được chia đoạn gửi đến Google ($GEMINI_HOST), không gửi mic. Tối đa 60 phút. Có thể mất phí và Google có thể lưu nội dung theo điều khoản tài khoản. Gemini tạo lời EN ước tính, Cohere căn từ trên máy. Hủy sẽ dừng các đoạn tiếp theo.")
     AiConsent(GEMINI_HOST,"Gửi âm thanh bài này đến Google",!CaptionJobs.running) {
         withContext(Dispatchers.Main) {
-            val audio=v.audio ?: v.video
-            if(m.video==v && audio!=null && v.en==null && m.captions.ready &&
-                CaptionJobs.start(ctx,CaptionRequest(v.id,v.title,audio,null,gemini=true))) "Đã bắt đầu."
-            else "Bài đã thay đổi hoặc đang bận."
+            permission {
+                val audio=v.audio ?: v.video
+                if(m.video!=v || audio==null || v.en!=null || !m.captions.ready || CaptionJobs.running ||
+                    !CaptionJobs.start(ctx,CaptionRequest(v.id,v.title,audio,null,gemini=true)))
+                    m.message="Bài đã thay đổi hoặc đang bận."
+            }
+            ""
         }
     }
 }

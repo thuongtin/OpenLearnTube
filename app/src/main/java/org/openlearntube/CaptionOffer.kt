@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -70,17 +73,8 @@ internal fun stageText(p:CaptionProgress)=when {
         return
     }
     if(offer==HeardOffer.CAPTIONS && v.en==null && p==null) key(v.id) { GeminiOffer(m,v) }
-    val ctx=LocalContext.current
-    val start={ m.hearCaptions(); Unit }
-    // The job shows its progress and a cancel action in a notification; ask once on Android 13+,
-    // and start either way, since the job also runs without it.
-    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
-    val begin={
-        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else start()
-    }
+    val permission=rememberCaptionPermission()
+    val begin={ permission { if(m.video?.id==v.id && !CaptionJobs.running) m.hearCaptions() } }
     val busy=p!=null
     Column(Modifier.fillMaxWidth().testTag("heard-offer"),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Text(when {
@@ -91,6 +85,29 @@ internal fun stageText(p:CaptionProgress)=when {
         Actions {
             StudyButton(if(offer==HeardOffer.CAPTIONS) "Tạo phụ đề trên máy" else "Highlight từng từ",AppIcons.ClosedCaption,
                 Emphasis.Tonal,enabled=!busy,onClick=begin)
+        }
+    }
+}
+
+
+// Denial hides the notification, not the in-app progress or cancel action.
+// Bind the callback at confirmation time; losing the composition discards it.
+@Composable internal fun rememberCaptionPermission():((()->Unit)->Unit) {
+    val ctx=LocalContext.current
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val confirmed=pending
+        pending=null
+        confirmed?.invoke()
+    }
+    return { start ->
+        if(pending==null) {
+            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+                pending=start
+                try { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                catch(e:Exception) { pending=null; throw e }
+            } else start()
         }
     }
 }
