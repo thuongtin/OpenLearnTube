@@ -46,10 +46,55 @@ internal class TutorSession(private val scope:CoroutineScope) {
         Text("Tới ${provider.host}: từ hoặc cụm «$term» và câu sau, kèm yêu cầu giải nghĩa, dịch và giải thích ngữ pháp. Không gửi âm thanh.")
         Text(line)
         OutlinedTextField(model,{ session.model=it; session.answer="" },Modifier.fillMaxWidth(),enabled=!session.loading,singleLine=true,label={Text("Model ID")})
+        val context=LocalContext.current.applicationContext
+        val prefs=remember { context.getSharedPreferences("tutor_dialogs",0) }
+        val id=remember { org.json.JSONArray().put(provider.name).put(term).put(line).toString() }
+        var raw by remember { mutableStateOf("[]") }
+        var ready by remember { mutableStateOf(false) }
+        DisposableEffect(id) {
+            val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { store, changed ->
+                if(changed==id) raw=store.getString(id,null) ?: "[]"
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        LaunchedEffect(id) {
+            withContext(Dispatchers.IO) { prefs.contains(id) }
+            raw=prefs.getString(id,null) ?: "[]"
+            ready=true
+        }
+        val history=remember(raw) { decodeTurns(raw) }
+        var draft by remember { mutableStateOf("") }
+        Text("Lưu trên máy tối đa 5 lượt cho từ và câu này theo nhà cung cấp. Khi xác nhận, gửi cả các lượt hiển thị và câu hỏi mới. AI có thể sai.")
+        for(turn in history) {
+            Text("Bạn: "+turn.question.ifBlank { "Giải nghĩa, dịch và ngữ pháp" })
+            Text("AI: "+turn.reply)
+        }
+        if(history.isNotEmpty()) StudyButton("Xóa hội thoại",enabled=!session.loading) {
+            synchronized(prefs) { prefs.edit().remove(id).apply() }
+            session.answer=""
+            draft=""
+        }
+        NoSuggestions {
+            OutlinedTextField(draft,{ if(it.length<=800) draft=it },Modifier.fillMaxWidth(),
+                enabled=!session.loading,label={Text("Hỏi thêm (tối đa 800 ký tự)")})
+        }
+        val question=draft.trim()
+        val snapshot=raw
         val selected=provider
         val requestedModel=model
-        AiConsent(provider.host,"Gửi tới ${provider.name}",validModelId(model),session) { secret ->
-            "AI có thể sai.\n"+selected.ask(secret,selected.request(requestedModel,term,line))
+        AiConsent(provider.host,"Gửi tới ${provider.name}",ready && validModelId(model),session) { secret ->
+            val reply=selected.ask(secret,selected.request(requestedModel,term,line,history,question))
+            withContext(Dispatchers.Main) {
+                synchronized(prefs) {
+                    if((prefs.getString(id,null) ?: "[]")!=snapshot) "Hội thoại đã thay đổi. Vui lòng thử lại."
+                    else {
+                        prefs.edit().putString(id,encodeTurns(history+Turn(question,reply))).apply()
+                        draft=""
+                        ""
+                    }
+                }
+            }
         }
     }
 }
