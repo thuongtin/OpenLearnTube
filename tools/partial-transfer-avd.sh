@@ -209,6 +209,8 @@ if [[ "$mode" == player-errors ]]; then
     player_phase deniedLinkRefreshFollowsCaptionsPublishedMeanwhile
     a shell am force-stop --user 0 "$pkg"
     player_phase leavingDuringDeniedLinkBackoffStopsTheRefresh
+    a shell am force-stop --user 0 "$pkg"
+    player_phase sharingDuringDeniedLinkBackoffStopsTheRefresh
     a logcat -d -s 'OLT-F1:I' '*:S'
     exit 0
   fi
@@ -238,6 +240,8 @@ if [[ "$mode" == player-errors ]]; then
   player_phase leavingDuringDeniedLinkBackoffStopsTheRefresh
   a logcat -d -s 'OLT-F1:I' '*:S' |
     grep -E 'deniedLeft page=[a-z]+ resolves=1 retryResolves=2 firstPlayingMs=[0-9]+'
+  a shell am force-stop --user 0 "$pkg"
+  player_phase sharingDuringDeniedLinkBackoffStopsTheRefresh
   a shell am force-stop --user 0 "$pkg"
   player_phase refreshExpiredQuizSampleKeepsTheSavedEnd
   a logcat -d -s 'OLT-F1:I' '*:S' |

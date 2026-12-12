@@ -351,6 +351,28 @@ class PlayerFailureUiTest {
         }
     }
 
+    /** Text shared into the app while a denied link waits out its backoff keeps the learner on the share. */
+    @Test fun sharingDuringDeniedLinkBackoffStopsTheRefresh(){
+        val id="fixture_dd10"
+        PlayerFixtureOrigin(ctx).use { denied ->
+            PlayerFixtureOrigin(ctx).use { healthy ->
+                denied.mode=403
+                val (desk,resolves)=deniedLesson(id,LinkRefreshPolicy(listOf(3_000L,4_000L))){ n -> if(n==1) denied.url else healthy.url }
+                until{present(REFRESHING_LINK)}
+                val shared=ui.runOnIdle { desk.receiveSharedText("not a video link"); desk.page }
+                assertTrue("A share leaves the player",shared!="watch")
+                // Longer than the first backoff: a pending refresh would reopen the lesson by now.
+                Thread.sleep(5000)
+                assertEquals(shared,ui.runOnIdle{desk.page})
+                assertEquals("No fresh link after the share",1,resolves.get())
+                assertEquals(1,denied.requests.get())
+                assertFalse(ui.runOnIdle{Playback.running.value!!.engine.isPlaying})
+                log("deniedShared page=$shared resolves=1")
+                denied.healthy();healthy.healthy()
+            }
+        }
+    }
+
     @Test fun refreshExpiredQuizSampleKeepsTheSavedEnd(){
         val id="fixture_dd3"
         val end=6000L
