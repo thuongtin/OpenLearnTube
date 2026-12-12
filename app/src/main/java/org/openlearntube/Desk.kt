@@ -543,13 +543,17 @@ class Desk internal constructor(
             return
         }
         android.util.Log.i("OLT-Player","link refresh in ${wait}ms")
-        startLinkRefresh(wait,expected,error)
+        startLinkRefresh(wait,expected,error,automatic=true)
     }
 
     /** The learner's own retry of a denied link: at once, and outside the automatic attempts. */
-    internal fun retryDeniedLink(expected:Video,error:PlaybackException)=startLinkRefresh(0,expected,error)
+    internal fun retryDeniedLink(expected:Video,error:PlaybackException)=startLinkRefresh(0,expected,error,automatic=false)
 
-    private fun startLinkRefresh(wait:Long,expected:Video,error:PlaybackException) {
+    /**
+     * Resolves [expected]'s failed item again after [wait]. An [automatic] attempt runs only while the player is
+     * shown; the learner's own tap may come from the mini-player on another page.
+     */
+    private fun startLinkRefresh(wait:Long,expected:Video,error:PlaybackException,automatic:Boolean) {
         val service=player ?: return
         val item=service.engine.currentMediaItem ?: return
         linkRefreshJob?.cancel()
@@ -561,7 +565,7 @@ class Desk internal constructor(
                 // Captions finishing meanwhile publish a new Video for the same failed item; the attempt
                 // belongs to that item and error, so it follows the lesson's current source.
                 // The learner may have left the player by a path that did not cancel this attempt.
-                if(page!="watch" || player!==service || service.engine.currentMediaItem!==item)return@launch
+                if((automatic && page!="watch") || player!==service || service.engine.currentMediaItem!==item)return@launch
                 val current=service.source?.takeIf { it.id==expected.id } ?: return@launch
                 refreshFailedLink(current,error)?.join()
             } finally {
@@ -681,7 +685,8 @@ class Desk internal constructor(
                         // Plain watching was chosen for one lesson, so another lesson opens for study again.
                         if(refreshItem==null && lastLesson!=id) studyAgain()
                         lastLesson=id
-                        if(generation==loadGeneration) { closeLookup(false); watch() }
+                        // A fresh link asked for from the mini-player plays on where the learner is.
+                        if(generation==loadGeneration) { closeLookup(false); if(refreshItem==null || page=="watch") watch() }
                     }
                 }
             }
