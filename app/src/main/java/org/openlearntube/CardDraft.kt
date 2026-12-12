@@ -4,12 +4,12 @@ import org.json.JSONObject
 
 internal const val CARD_REQUEST="Return only a JSON object with three nonempty string fields: meaning (Vietnamese meaning in context), example (new English example), note (Vietnamese usage tip)."
 
-internal data class CardDraft(val meaning:String,val example:String,val note:String) {
+internal data class CardDraft(val meaning:String,val example:String,val note:String,val sense:Entry?=null) {
     fun details()=listOf("Ví dụ: $example",note).filter(String::isNotBlank).joinToString("\n")
 }
 
 internal fun offlineDraft(entry:Entry,line:String)=CardDraft(entry.gloss,line,
-    listOf(entry.pos,entry.ipa,entry.note,entry.source).filter(String::isNotBlank).joinToString(" · "))
+    listOf(entry.pos,entry.ipa,entry.note,entry.source).filter(String::isNotBlank).joinToString(" · "),entry)
 
 internal fun parseDraft(raw:String):CardDraft {
     val obj=JSONObject(raw.trim().removePrefix("```json").removeSuffix("```").trim())

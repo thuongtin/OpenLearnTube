@@ -28,6 +28,7 @@ class TutorTest {
         val draft=offlineDraft(Entry("đi","ɡəʊ","dictionary","verb"),"I go")
         assertTrue(draft.details().contains("I go"))
         assertTrue(draft.details().contains("verb"))
+        assertEquals("đi",draft.sense?.gloss)
         assertTrue(runCatching { parseDraft("{}") }.isFailure)
         assertEquals("đi",parseDraft("""{"meaning":"đi","example":"Go now","note":"verb"}""").meaning)
     }

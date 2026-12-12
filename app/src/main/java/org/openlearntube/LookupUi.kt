@@ -235,7 +235,7 @@ import kotlin.coroutines.EmptyCoroutineContext
             Text("Bản nháp: ${draft.meaning}")
             Text(draft.details())
             StudyButton("Dùng nghĩa và thêm vào ghi chú",enabled=!m.lookupBusy) {
-                m.editGloss(draft.meaning)
+                if(draft.sense!=null && draft.sense in m.entries) m.chooseEntry(draft.sense) else m.editGloss(draft.meaning)
                 m.cardNote=listOf(m.cardNote,draft.details()).filter(String::isNotBlank).joinToString("\n")
                 draftSession.proposal=null
             }
