@@ -226,10 +226,25 @@ import kotlin.coroutines.EmptyCoroutineContext
             val details=listOf(entry.source,entry.note).filter(String::isNotBlank)
             if(details.isNotEmpty()) Text(details.joinToString("\n"),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         }
+        val draftSession=m.tutor
+        val entry=active ?: m.entries.firstOrNull()
+        StudyButton("Gợi ý thẻ ngoại tuyến",enabled=!m.lookupBusy && !draftSession.loading && entry!=null) {
+            if(entry!=null) draftSession.proposal=offlineDraft(entry,s.cue.text)
+        }
+        draftSession.proposal?.let { draft ->
+            Text("Bản nháp: ${draft.meaning}")
+            Text(draft.details())
+            StudyButton("Dùng nghĩa và thêm vào ghi chú",enabled=!m.lookupBusy) {
+                m.editGloss(draft.meaning)
+                m.cardNote=listOf(m.cardNote,draft.details()).filter(String::isNotBlank).joinToString("\n")
+                draftSession.proposal=null
+            }
+            StudyButton("Bỏ gợi ý") { draftSession.proposal=null }
+        }
         OutlinedTextField(m.cardNote,{ m.cardNote=it },Modifier.fillMaxWidth(),enabled=!m.lookupBusy,
             label={Text("Ghi chú riêng cho từ trong câu này")})
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
-        key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,m.tutor) }
+        key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,draftSession) { draftSession.proposal=it } }
         key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue) }
         if(inlineActions) {
             HorizontalDivider()

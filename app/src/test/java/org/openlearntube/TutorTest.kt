@@ -24,6 +24,13 @@ class TutorTest {
             assertTrue(messages.getJSONObject(10).getString("content").endsWith("why?"))
         }
     }
+    @Test fun suggestions() {
+        val draft=offlineDraft(Entry("đi","ɡəʊ","dictionary","verb"),"I go")
+        assertTrue(draft.details().contains("I go"))
+        assertTrue(draft.details().contains("verb"))
+        assertTrue(runCatching { parseDraft("{}") }.isFailure)
+        assertEquals("đi",parseDraft("""{"meaning":"đi","example":"Go now","note":"verb"}""").meaning)
+    }
     @Test fun mapping() {
         val random=Random(409)
         for(provider in Tutor.entries) repeat(200) {
