@@ -227,6 +227,7 @@ import kotlin.coroutines.EmptyCoroutineContext
             if(details.isNotEmpty()) Text(details.joinToString("\n"),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
         }
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
+        key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,m.tutor) }
         key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue) }
         if(inlineActions) {
             HorizontalDivider()
