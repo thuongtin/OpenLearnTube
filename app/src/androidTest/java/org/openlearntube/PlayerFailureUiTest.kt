@@ -339,13 +339,15 @@ class PlayerFailureUiTest {
                 assertEquals("No fresh link after leaving",1,resolves.get())
                 assertEquals(1,denied.requests.get())
                 assertFalse(ui.runOnIdle{engine.isPlaying})
-                ui.runOnIdle{desk.navigate("watch")}
-                expect(DENIED_SPENT,false)
-                assertFalse(present(REFRESHING_LINK))
-                val first=firstPlaying(engine,id,healthy.url) { click("Thử lại") }
+                // The mini-player's Play is the learner's own request: it fetches a fresh link where they are.
+                val first=firstPlaying(engine,id,healthy.url) {
+                    ui.onAllNodes((hasText(PLAY_LABEL) or hasContentDescription(PLAY_LABEL)) and hasClickAction() and isEnabled())
+                        .onFirst().performClick()
+                }
                 assertTrue("First playing position $first",first in start-100..start+500)
                 assertEquals(2,resolves.get())
-                log("deniedLeft page=$left resolves=1 retryResolves=2 firstPlayingMs=$first")
+                assertEquals("Play from the mini-player keeps the learner's page",left,ui.runOnIdle{desk.page})
+                log("deniedLeft page=$left resolves=1 miniPlayResolves=2 firstPlayingMs=$first")
                 denied.healthy();healthy.healthy()
             }
         }

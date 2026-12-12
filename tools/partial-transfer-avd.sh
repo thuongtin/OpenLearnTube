@@ -239,7 +239,7 @@ if [[ "$mode" == player-errors ]]; then
   a shell am force-stop --user 0 "$pkg"
   player_phase leavingDuringDeniedLinkBackoffStopsTheRefresh
   a logcat -d -s 'OLT-F1:I' '*:S' |
-    grep -E 'deniedLeft page=[a-z]+ resolves=1 retryResolves=2 firstPlayingMs=[0-9]+'
+    grep -E 'deniedLeft page=[a-z]+ resolves=1 miniPlayResolves=2 firstPlayingMs=[0-9]+'
   a shell am force-stop --user 0 "$pkg"
   player_phase sharingDuringDeniedLinkBackoffStopsTheRefresh
   a shell am force-stop --user 0 "$pkg"
