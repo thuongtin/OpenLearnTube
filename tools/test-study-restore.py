@@ -102,7 +102,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert output.read_bytes() == gold.read_bytes()
     # A version this converter does not know is refused, even with a matching identity.
     db = sqlite3.connect(source/'databases/study.db')
+    db.execute("ALTER TABLE Card ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+    db.execute("UPDATE room_master_table SET identity_hash='c850c7157a908ee61fd7c33b12f985fc' WHERE id=42")
     db.execute('PRAGMA user_version=5')
+    db.commit()
+    convert(source,p/'empty.bin')
+    assert (p/'empty.bin').read_bytes() == gold.read_bytes()
+    db.execute("UPDATE Card SET note='Ghi chú'")
+    db.commit()
+    convert(source,p/'notes.bin')
+    wire=(p/'notes.bin').read_bytes()
+    assert wire.startswith(b"OLTR\x01\x05") and "Ghi chú".encode() in wire
+    db.execute('PRAGMA user_version=6')
     db.commit()
     db.close()
     try:

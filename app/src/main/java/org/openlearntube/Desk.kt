@@ -782,13 +782,13 @@ class Desk internal constructor(
                 if(generation!=lookupGeneration) return@work
                 cardNote=old?.note.orEmpty()
                 noteLoaded=true
-                if(old!=null && !glossEdited) editGloss(old.gloss)
+                if(old!=null && !glossEdited) gloss=old.gloss
                 val found=rankSenses(lookupSource(dictionary,term),expected,next)
                 if(generation==lookupGeneration) {
                     entries=found
                     if(!glossEdited) {
-                        selectedEntry=found.firstOrNull()
-                        gloss=selectedEntry?.gloss.orEmpty()
+                        selectedEntry=if(old==null) found.firstOrNull() else found.firstOrNull { it.gloss==old.gloss }
+                        gloss=old?.gloss ?: selectedEntry?.gloss.orEmpty()
                     }
                 }
             } catch(e:Exception) {

@@ -420,12 +420,12 @@ internal val CARD_ACTIONS_NEED=280.dp
     val normalizedFilter=remember(filter){normalizeStudyText(filter)}
     val searchIndex by remember(cards) {
         lazy(LazyThreadSafetyMode.NONE) {
-            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss+" "+it.note)) }
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss) to normalizeStudyText(it.note)) }
         }
     }
     val shownCards=remember(cards,normalizedFilter) {
-        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,gloss) ->
-            card.takeIf { sentence.contains(normalizedFilter) || gloss.contains(normalizedFilter) }
+        if(normalizedFilter.isEmpty()) cards else searchIndex.mapNotNull { (card,sentence,details) ->
+            card.takeIf { sentence.contains(normalizedFilter) || details.first.contains(normalizedFilter) || details.second.contains(normalizedFilter) }
         }
     }
     LaunchedEffect(shownCards,m.showIpa) { if(m.showIpa) m.requestCardIpa(shownCards) }
