@@ -26,7 +26,7 @@ import kotlinx.coroutines.*
         OutlinedTextField(model,{ model=it },Modifier.fillMaxWidth(),singleLine=true,label={Text("Model ID")})
         val selected=provider
         val requestedModel=model
-        AiConsent(provider.host,"Gửi tới ${provider.name}",model.matches(Regex("[A-Za-z0-9._-]{1,100}"))) { secret ->
+        AiConsent(provider.host,"Gửi tới ${provider.name}",validModelId(model)) { secret ->
             "AI có thể sai.\n"+selected.ask(secret,selected.request(requestedModel,term,line))
         }
     }

@@ -6,6 +6,12 @@ import org.junit.Test
 import kotlin.random.Random
 
 class TutorTest {
+    @Test fun providerModelId() {
+        val id="ft:gpt-4o-mini:org::suffix"
+        assertTrue(validModelId(id))
+        assertEquals(id,Tutor.OpenAI.request(id,"term","a term").getString("model"))
+        for(invalid in listOf("","bad id","bad\n","a".repeat(513))) assertFalse(validModelId(invalid))
+    }
     @Test fun mapping() {
         val random=Random(409)
         for(provider in Tutor.entries) repeat(200) {
