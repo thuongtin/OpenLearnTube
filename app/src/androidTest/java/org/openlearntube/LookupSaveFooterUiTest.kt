@@ -120,7 +120,7 @@ class LookupSaveFooterUiTest {
             }
             // A frame can look correct just before an auto-focused editor opens the IME.
             // Typing has not been requested: keep the initial definition visible.
-            if(ui.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused){false}) {
+            if(ui.onNode(hasSetTextAction() and hasText("Nghĩa đã chọn hoặc ghi riêng")).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused){false}) {
                 throw AssertionError("Untouched lookup unexpectedly focused its editor: "+footerReceipt(desk,meaning))
             }
             primary.assertIsDisplayed()

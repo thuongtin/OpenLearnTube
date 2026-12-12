@@ -387,6 +387,7 @@ internal val CARD_ACTIONS_NEED=280.dp
                         if(beside) actions()
                     }
                     Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
+                    if(c.note.isNotBlank()) Text("Ghi chú: ${c.note}")
                 }
                 Text(highlighted(c),style=StudyType.sourceCard)
                 Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
@@ -419,7 +420,7 @@ internal val CARD_ACTIONS_NEED=280.dp
     val normalizedFilter=remember(filter){normalizeStudyText(filter)}
     val searchIndex by remember(cards) {
         lazy(LazyThreadSafetyMode.NONE) {
-            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss)) }
+            cards.map { Triple(it,normalizeStudyText(it.sentence),normalizeStudyText(it.gloss+" "+it.note)) }
         }
     }
     val shownCards=remember(cards,normalizedFilter) {
@@ -470,11 +471,13 @@ internal val CARD_ACTIONS_NEED=280.dp
         }
     }
     editing?.let { c -> var g by remember(c){mutableStateOf(c.gloss)}
+        var note by remember(c){mutableStateOf(c.note)}
         AppDialog(c.word(),{ editing=null },actions={
             StudyButton("Hủy",emphasis=Emphasis.Text) { editing=null }
-            StudyButton("Lưu",emphasis=Emphasis.Filled) { m.work {m.dao.edit(c.id,g)}; editing=null }
+            StudyButton("Lưu",emphasis=Emphasis.Filled) { m.work {m.dao.editDetails(c.id,g,note.trim())}; editing=null }
         }) {
             Text(c.contextLabel(),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(note,{note=it},Modifier.fillMaxWidth(),label={Text("Ghi chú")})
             OutlinedTextField(g,{g=it},Modifier.fillMaxWidth(),label={Text("Nghĩa")})
         }
     }
@@ -534,6 +537,7 @@ internal val CARD_ACTIONS_NEED=280.dp
                 Text(c.word(),style=StudyType.term)
                 if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
                 Text(c.gloss,style=MaterialTheme.typography.titleMedium)
+                if(c.note.isNotBlank()) Text("Ghi chú: ${c.note}")
             }
         }
         val source:@Composable (Modifier)->Unit={ mod ->

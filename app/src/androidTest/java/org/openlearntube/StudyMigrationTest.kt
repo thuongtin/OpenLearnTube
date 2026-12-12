@@ -14,6 +14,29 @@ class StudyMigrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     @get:Rule val helper = MigrationTestHelper(instrumentation, StudyDb::class.java)
 
+    @Test fun versionFourPreservesCardAndReview() {
+        val name="notes-${UUID.randomUUID()}.db"
+        try {
+            helper.createDatabase(name,4).use { db ->
+                db.execSQL("INSERT INTO Card VALUES (31,'lesson','Fixture',3000,6000,'A ticket',2,8,'fare',100)")
+                db.execSQL("INSERT INTO ReviewState VALUES (31,101,1,1,2.6,1)")
+            }
+            helper.runMigrationsAndValidate(name,5,true,StudyDb.migration4to5).use { db ->
+                db.query("SELECT gloss,note,due FROM Card JOIN ReviewState ON card=id WHERE id=31").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("fare",it.getString(0))
+                    assertEquals("",it.getString(1))
+                    assertEquals(101,it.getInt(2))
+                }
+                db.execSQL("UPDATE Card SET note='Vé' WHERE id=31")
+                db.query("SELECT note FROM Card").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("Vé",it.getString(0))
+                }
+            }
+        } finally { instrumentation.targetContext.deleteDatabase(name) }
+    }
+
     @Test fun versionOneRowsSurviveAddingBookmarks() {
         val name = "migration-${UUID.randomUUID()}.db"
         val tables = listOf("Lesson", "CaptionTrack", "Cue", "Card", "ReviewState", "ReviewEvent", "OfflinePack")

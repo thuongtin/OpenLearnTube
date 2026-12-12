@@ -76,7 +76,7 @@ class LookupDraftUiTest {
             }.also { model -> ui.activity.setContent { App(model) } }
         }
         fun click(text:String)=ui.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
-        val field=ui.onNode(hasSetTextAction())
+        val field=ui.onNode(hasSetTextAction() and hasText("Nghĩa đã chọn hoặc ghi riêng"))
         val pending=hasText("Đang mở từ điển…")
         val save=hasText("Lưu từ và câu") and hasClickAction()
         fun awaitPendingLookup(stage:String) {

@@ -295,6 +295,8 @@ class Desk internal constructor(
     internal var tutor by mutableStateOf(TutorSession(viewModelScope)); private set
     var selection by mutableStateOf<Selection?>(null)
     internal var resumeAsk by mutableStateOf<ResumeRequest?>(null); private set
+    var cardNote by mutableStateOf("")
+    private var noteLoaded=false
     var gloss by mutableStateOf(""); private set
     private var glossEdited=false
     internal var selectedEntry by mutableStateOf<Entry?>(null); private set
@@ -770,9 +772,17 @@ class Desk internal constructor(
         val next=around?.let { (words,i) -> complementAt(words,i) }
         val generation=++lookupGeneration
         lookupJob?.cancel()
+        cardNote=""
+        noteLoaded=false
+        val source=video?.id ?: return
         gloss=""; glossEdited=false; selectedEntry=null; entries=emptyList(); lookupBusy=true
         lookupJob=work {
             try {
+                val old=dao.savedSelection(source,s.cue.start,s.cue.end,s.cue.text,s.lo,s.hi)
+                if(generation!=lookupGeneration) return@work
+                cardNote=old?.note.orEmpty()
+                noteLoaded=true
+                if(old!=null && !glossEdited) editGloss(old.gloss)
                 val found=rankSenses(lookupSource(dictionary,term),expected,next)
                 if(generation==lookupGeneration) {
                     entries=found
@@ -798,8 +808,10 @@ class Desk internal constructor(
     }
     fun save() {
         val s=selection ?:return; val v=video ?:return; val value=gloss
+        if(!noteLoaded) { message="Chưa đọc được ghi chú. Hãy mở lại từ."; return }
+        val note=cardNote.trim()
         work {
-            dao.save(Card(source=v.id,title=v.title,start=s.cue.start,end=s.cue.end,sentence=s.cue.text,lo=s.lo,hi=s.hi,gloss=value,createdDay=today()))
+            dao.save(Card(source=v.id,title=v.title,start=s.cue.start,end=s.cue.end,sentence=s.cue.text,lo=s.lo,hi=s.hi,gloss=value,createdDay=today(),note=note))
             if(selection==s) closeLookup(); message="Đã lưu vào sổ từ."
         }
     }

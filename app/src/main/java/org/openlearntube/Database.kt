@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.Flow
 @Entity(primaryKeys=["source","language","ordinal"]) data class Cue(val source:String,val language:String,val ordinal:Int,val start:Long,val end:Long,val text:String)
 @Entity(indices=[Index(value=["source","start","end","sentence","lo","hi"], unique=true)])
 data class Card(@PrimaryKey(autoGenerate=true) val id:Long=0,val source:String,val title:String,val start:Long,val end:Long,val sentence:String,
-                val lo:Int,val hi:Int,val gloss:String,val createdDay:Long) {
+                val lo:Int,val hi:Int,val gloss:String,val createdDay:Long,
+                @ColumnInfo(defaultValue="''") val note:String="") {
     fun word() = sentence.substring(lo,hi)
     fun cloze() = clozePrompt(sentence,lo,hi)
     /** The cloze with the answers of [cards] saved from this same sentence covered as well. */
@@ -70,8 +71,11 @@ data class Due(val id:Long,val revision:Int)
     @Query("SELECT * FROM Card ORDER BY id DESC") abstract fun cards():Flow<List<Card>>
     @Query("SELECT * FROM Card WHERE id=:id") abstract suspend fun card(id:Long):Card?
     @Query("SELECT id FROM Card WHERE source=:source AND start=:start AND end=:end AND sentence=:sentence AND lo=:lo AND hi=:hi") abstract suspend fun existing(source:String,start:Long,end:Long,sentence:String,lo:Int,hi:Int):Long
+    @Query("SELECT * FROM Card WHERE source=:source AND start=:start AND end=:end AND sentence=:sentence AND lo=:lo AND hi=:hi") abstract suspend fun savedSelection(source:String,start:Long,end:Long,sentence:String,lo:Int,hi:Int):Card?
     @Insert(onConflict=OnConflictStrategy.IGNORE) abstract suspend fun insert(c:Card):Long
     @Query("UPDATE Card SET gloss=:gloss WHERE id=:id") abstract suspend fun edit(id:Long,gloss:String)
+    @Query("UPDATE Card SET gloss=:gloss,note=:note WHERE id=:id")
+    abstract suspend fun editDetails(id:Long,gloss:String,note:String)
     @Query("DELETE FROM Card WHERE id=:id") abstract suspend fun delete(id:Long)
     @Query("DELETE FROM Card") abstract suspend fun clearCards()
     @Insert abstract suspend fun state(s:ReviewState)
@@ -80,7 +84,7 @@ data class Due(val id:Long,val revision:Int)
         val id=insert(c)
         if(id!=-1L) { state(ReviewState(id,c.createdDay)); return id }
         val old=existing(c.source,c.start,c.end,c.sentence,c.lo,c.hi)
-        edit(old,c.gloss); return old
+        editDetails(old,c.gloss,c.note); return old
     }
     @Query("SELECT card AS id,revision FROM ReviewState WHERE due<=:day ORDER BY due, revision=0, card")
     abstract fun due(day:Long):Flow<List<Due>>
@@ -103,7 +107,7 @@ data class Due(val id:Long,val revision:Int)
     @Query("SELECT directory FROM OfflinePack") abstract suspend fun directories():List<String>
 }
 @Database(entities=[Bookmark::class,Lesson::class,CaptionTrack::class,Cue::class,Card::class,ReviewState::class,ReviewEvent::class,OfflinePack::class,
-    Channel::class,FeedVideo::class,WordTiming::class],version=4)
+    Channel::class,FeedVideo::class,WordTiming::class],version=5)
 abstract class StudyDb:RoomDatabase() {
     abstract fun dao():StudyDao
     abstract fun channels():ChannelDao
@@ -126,9 +130,14 @@ abstract class StudyDb:RoomDatabase() {
                     "`model` TEXT NOT NULL, `created` INTEGER NOT NULL, `cues` TEXT NOT NULL, `body` TEXT NOT NULL, PRIMARY KEY(`source`, `language`, `origin`))")
             }
         }
+        val migration4to5=object:androidx.room.migration.Migration(4,5) {
+            override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Card ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+            }
+        }
         @Volatile private var instance:StudyDb?=null
         fun get(c:Context):StudyDb = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2,migration2to3,migration3to4).build().also { instance=it }
+            instance ?: Room.databaseBuilder(c.applicationContext,StudyDb::class.java,"study.db").addMigrations(migration1to2,migration2to3,migration3to4,migration4to5).build().also { instance=it }
         }
     }
 }
