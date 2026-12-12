@@ -11,6 +11,8 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
       - run: python3 tools/test-study-restore.py
+      # process-loss applies this lab patch to the test and Library.kt; fail here, not after an emulator boot.
+      - run: git apply --check tools/g4-readiness-probe/trace.patch
       # The on-device caption runner is built from pinned CrispASR sources; reuse the output when the recipe is unchanged.
       - name: Provide the NDK and build tools for the caption runner
         run: |
