@@ -14,6 +14,8 @@ import kotlinx.coroutines.*
 internal class TutorSession(private val scope:CoroutineScope) {
     var expanded by mutableStateOf(false)
     var provider by mutableStateOf(Tutor.OpenAI)
+    var suggest by mutableStateOf(false)
+    var proposal by mutableStateOf<CardDraft?>(null)
     var draft by mutableStateOf("")
     var model by mutableStateOf("")
     var answer by mutableStateOf("")
@@ -33,7 +35,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
     }
 }
 
-@Composable internal fun TutorPanel(term:String,line:String,session:TutorSession) {
+@Composable internal fun TutorPanel(term:String,line:String,session:TutorSession,onSuggestion:((CardDraft)->Unit)?=null) {
     val expanded=session.expanded
     StudyButton(if(expanded) "Đóng trợ giảng" else "Trợ giảng AI"){ session.expanded=!expanded }
     if(!expanded) return
@@ -44,9 +46,29 @@ internal class TutorSession(private val scope:CoroutineScope) {
     }
     key(provider,term,line) {
         val model=session.model
-        Text("Tới ${provider.host}: từ hoặc cụm «$term» và câu sau, kèm yêu cầu giải nghĩa, dịch và giải thích ngữ pháp. Không gửi âm thanh.")
+        Text("Tới ${provider.host}: từ hoặc cụm «$term» và câu sau, theo tác vụ đã chọn. Không gửi âm thanh.")
         Text(line)
         OutlinedTextField(model,{ session.model=it; session.answer="" },Modifier.fillMaxWidth(),enabled=!session.loading,singleLine=true,label={Text("Model ID")})
+        val suggest=session.suggest
+        if(onSuggestion!=null) StudyButton(if(suggest) "Quay lại hội thoại" else "Gợi ý thẻ bằng AI",enabled=!session.loading) {
+            session.suggest=!suggest
+            session.answer=""
+        }
+        if(suggest && onSuggestion!=null) {
+            Text("Chỉ gửi từ và câu trên để xin nghĩa, ví dụ và ghi chú. Không gửi hội thoại hoặc ghi chú riêng. AI có thể sai.")
+            AiConsent(provider.host,"Xác nhận gửi tới ${provider.name}",validModelId(model),session) { secret ->
+                val body=provider.request(model,term,line,question=CARD_REQUEST)
+                val proposal=parseDraft(provider.ask(secret,body))
+                withContext(Dispatchers.Main) { onSuggestion(proposal) }
+                "Xem bản nháp ở trên. Chưa lưu."
+            }
+        } else {
+            Conversation(term,line,session,provider,model)
+        }
+    }
+}
+
+@Composable private fun Conversation(term:String,line:String,session:TutorSession,provider:Tutor,model:String) {
         val context=LocalContext.current.applicationContext
         val prefs=remember { context.getSharedPreferences("tutor_dialogs",0) }
         val id=remember { org.json.JSONArray().put(provider.name).put(term).put(line).toString() }
@@ -96,7 +118,6 @@ internal class TutorSession(private val scope:CoroutineScope) {
                 }
             }
         }
-    }
 }
 
 @Composable internal fun AiConsent(host:String,label:String,enabled:Boolean,session:TutorSession?=null,send:suspend (String)->String) {
