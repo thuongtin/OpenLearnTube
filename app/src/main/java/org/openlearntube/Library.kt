@@ -731,7 +731,7 @@ private val dependencyNotices=listOf(
                 KindTile(AppIcons.Shield)
                 SectionTitle("Quyền riêng tư")
             }
-            BodyText("Không tài khoản, không telemetry. Chỉ xin quyền micro khi bạn chọn ghi so giọng. Mỗi lượt ghi tối đa 20 giây. Bản ghi mặc định chỉ xử lý trong RAM; khi bạn bật tự lưu trong bảng so giọng, bản ghi mới nằm trên máy để nghe lại và có thể xóa từng bản hoặc tất cả. Không gửi âm thanh micro hay bản ghi đi.")
+            BodyText("Không tài khoản, không telemetry. Chỉ xin quyền micro khi bạn chọn ghi so giọng. Mỗi lượt ghi tối đa 20 giây. Bản ghi mặc định chỉ xử lý trong RAM; khi bạn bật tùy chọn tự động lưu trong bảng so giọng, bản ghi mới nằm trên máy để nghe lại và có thể xóa từng bản hoặc tất cả. Không gửi âm thanh micro hay bản ghi đi.")
             BodyText("Tìm kiếm, phát và tải bài trực tuyến gửi yêu cầu đến nhà cung cấp. Lịch ôn ở trên máy. Trợ giảng AI tắt mặc định. Khi xác nhận gửi, từ và câu đến OpenAI hoặc Anthropic bằng khóa API riêng của bạn. Gemini chỉ nhận âm thanh video khi bạn chọn gửi tới Google để tạo phụ đề. Các yêu cầu AI không gửi mic hay lịch sử.")
         }
         SectionCard {

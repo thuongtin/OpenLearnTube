@@ -10,6 +10,13 @@ import org.junit.*
 
 class ShadowPanelTest {
     @get:Rule val ui=createComposeRule()
+    @Test fun onlineClipExplainsOfflineDownload() {
+        ui.setContent { Column { ShadowPanel("https://example.com/video",Line(1000,2000,"test")) } }
+        ui.onNodeWithText("So giọng theo câu").performClick()
+        ui.waitUntil(10000) { ui.onAllNodesWithText("chọn Tải chỉ âm thanh",substring=true).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("mở gói đã tải trong Thư viện",substring=true).assertExists()
+    }
+
     @Test fun offlineClipWithoutMic() {
         val ctx=InstrumentationRegistry.getInstrumentation().targetContext
         val file=File.createTempFile("clip",".m4a",ctx.cacheDir)
@@ -24,6 +31,12 @@ class ShadowPanelTest {
             ui.onNodeWithText("Bản đã lưu vẫn nằm trên máy.",substring=true).assertExists()
             ui.waitUntil(10000) { ui.onAllNodesWithText("Chưa có bản ghi nào được lưu cho câu này.").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Chưa có bản ghi nào được lưu cho câu này.").assertExists()
+            ui.onNodeWithContentDescription("Tự động lưu bản ghi mới trên máy").performClick()
+            ui.onNodeWithContentDescription("Tự động lưu bản ghi mới trên máy").assertIsOn()
+            ui.onNodeWithText("Đóng so giọng").performClick()
+            ui.onNodeWithText("So giọng theo câu").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Gốc:",substring=true).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription("Tự động lưu bản ghi mới trên máy").assertIsOff()
             ui.onNodeWithText("Đóng so giọng").performClick()
             ui.onNodeWithText("Ghi giọng của tôi").assertDoesNotExist()
         } finally { file.delete() }
@@ -44,6 +57,14 @@ class ShadowPanelTest {
             ui.waitUntil(10000) { ui.onAllNodesWithText("Bản ghi đã lưu cho câu này: 1").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Nghe bản ghi",substring=true).assertExists()
             ui.onNodeWithText("Xóa bản ghi",substring=true).assertExists()
+            ui.onNodeWithText("Xóa bản ghi",substring=true).performClick()
+            ui.onNodeWithText("Xóa bản ghi này?").assertExists()
+            ui.onNodeWithText("Không thể hoàn tác.").assertExists()
+            ui.onNodeWithText("Hủy").performClick()
+            ui.onNodeWithText("Xóa bản ghi này?").assertDoesNotExist()
+            ui.onNodeWithText("Xóa bản ghi",substring=true).performClick()
+            ui.onNodeWithText("Xóa").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Chưa có bản ghi nào được lưu cho câu này.").fetchSemanticsNodes().isNotEmpty() }
         } finally { VoiceJournal.clear(root); file.delete() }
     }
 }

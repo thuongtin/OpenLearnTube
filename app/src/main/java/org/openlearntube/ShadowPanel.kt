@@ -47,7 +47,7 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
     var message by remember { mutableStateOf("Đang đọc âm thanh…") }
     LaunchedEffect(source,cue) {
         if(source==null || !source.startsWith("file://")) {
-            message="Tải bài rồi mở bản đã tải để so giọng trên máy."
+            message="Chạm biểu tượng tải ở thanh trên cùng, chọn Tải chỉ âm thanh, rồi mở gói đã tải trong Thư viện để so giọng trên máy."
             return@LaunchedEffect
         }
         if(cue.start<0 || cue.end-cue.start !in 100L..SHADOW_RECORD_LIMIT_MS) {
@@ -78,6 +78,7 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
     var clipsLoaded by remember(journal) { mutableStateOf(false) }
     var playing by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     var confirm by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<File?>(null) }
     fun silence() { playing?.release(); playing=null }
     val revision by VoiceJournal.changes.collectAsState()
     LaunchedEffect(journal,job,revision) {
@@ -175,14 +176,27 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
                 job=scope.launch {
                     try {
                         val samples=withContext(Dispatchers.IO) { capture(stop,save) }
+                        recording=false
+                        recordingStartedAt=null
+                        elapsedMs=0L
+                        message="Đang xử lý bản ghi…"
                         mine=withContext(Dispatchers.Default) { voiceCurve(samples) }
+                        message=""
                         if(save!=null && samples.isNotEmpty()) {
                             message="Đã lưu trên máy."
                         }
-                        if(mine.none { it.hz>0 }) message=(message+" Chưa nhận rõ giọng. Hãy thử lại.").trim()
+                        if(mine.none { it.hz>0 }) {
+                            message=(message+" Chưa nhận rõ giọng. Hãy thử lại.").trim()
+                        }
                     } catch(e:CancellationException) { throw e }
                     catch(_:Exception) { message="Không ghi được âm thanh." }
-                    finally { recording=false; recordingStartedAt=null; elapsedMs=0L; job=null }
+                    finally {
+                        recording=false
+                        recordingStartedAt=null
+                        elapsedMs=0L
+                        if(message=="Đang xử lý bản ghi…") message=""
+                        job=null
+                    }
                 }
             }
         }
@@ -203,8 +217,8 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
         style=MaterialTheme.typography.titleSmall)
     if(playing!=null) StudyButton("Dừng nghe") { silence() }
     for(clip in clips) {
-        val stamp=remember(clip) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(clip.lastModified())) }
-        Surface(shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surfaceContainerLow) {
+        val stamp=remember(clip) { practiceStamp(clip) }
+        Surface(shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Bản ghi $stamp",style=MaterialTheme.typography.bodyLarge)
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -224,17 +238,25 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
                         } catch(_:Exception) { silence(); message="Không phát được bản ghi." }
                     }
                     StudyButton("Xóa",AppIcons.DeleteOutline,Emphasis.Text,enabled=job==null,danger=true,
-                        semantic="Xóa bản ghi $stamp") { remove(clip) }
+                        semantic="Xóa bản ghi $stamp") { pendingDelete=clip }
                 }
             }
         }
     }
+    pendingDelete?.let { clip ->
+        val stamp=remember(clip) { practiceStamp(clip) }
+        ConfirmDialog("Xóa bản ghi này?","Bản ghi $stamp sẽ bị xóa khỏi máy.","Xóa",true,
+            onConfirm={ remove(clip) },onDismiss={ pendingDelete=null },detail="Không thể hoàn tác.")
+    }
     StudyButton("Xóa mọi bản ghi so giọng",AppIcons.DeleteOutline,Emphasis.Text,enabled=job==null,danger=true) { confirm=true }
-    if(confirm) AlertDialog(onDismissRequest={ confirm=false },title={Text("Xóa bản ghi của tất cả bài?")},
-        confirmButton={TextButton(onClick={confirm=false; remove(null)}) {Text("Xóa tất cả")}},
-        dismissButton={TextButton(onClick={confirm=false}) {Text("Hủy")}})
+    if(confirm) ConfirmDialog("Xóa mọi bản ghi so giọng?","Tất cả bản ghi so giọng của mọi bài đã lưu trên máy sẽ bị xóa.",
+        "Xóa tất cả",true,onConfirm={ remove(null) },onDismiss={ confirm=false },detail="Không thể hoàn tác.")
 
 }
+
+private fun practiceStamp(clip:File):String =
+    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,APP_LOCALE)
+        .format(java.util.Date(clip.lastModified()))
 
 @androidx.annotation.RequiresPermission(Manifest.permission.RECORD_AUDIO)
 private suspend fun capture(stop:AtomicBoolean,save:((ShortArray)->Unit)?):ShortArray {
@@ -252,7 +274,9 @@ private suspend fun capture(stop:AtomicBoolean,save:((ShortArray)->Unit)?):Short
             currentCoroutineContext().ensureActive()
             val count=recorder.read(samples,n,minOf(640,samples.size-n),AudioRecord.READ_NON_BLOCKING)
             check(count>=0)
-            if(count==0) delay(10) else n+=count
+            if(count==0) {
+                delay(10)
+            } else n+=count
         }
     } catch(e:CancellationException) {
         // Only an explicit Stop commits a take interrupted by panel disposal.
@@ -267,13 +291,13 @@ private suspend fun capture(stop:AtomicBoolean,save:((ShortArray)->Unit)?):Short
     val scope=rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
-    StudyButton("Xóa mọi bản ghi luyện nói") { confirm=true }
-    if(confirm) ConfirmDialog("Xóa nhật ký luyện nói?","Xóa tất cả bản ghi trên máy.","Xóa",true,
+    StudyButton("Xóa mọi bản ghi so giọng",AppIcons.DeleteOutline,Emphasis.Text,danger=true) { confirm=true }
+    if(confirm) ConfirmDialog("Xóa mọi bản ghi so giọng?","Tất cả bản ghi so giọng của mọi bài đã lưu trên máy sẽ bị xóa.","Xóa",true,
         onConfirm={
             confirm=false
             scope.launch {
                 val ok=withContext(Dispatchers.IO) { VoiceJournal.clear(File(ctx.noBackupFilesDir,"practice")) }
-                result=if(ok) "Đã xóa nhật ký." else "Chưa xóa hết bản ghi."
+                result=if(ok) "Đã xóa mọi bản ghi so giọng." else "Chưa xóa hết bản ghi."
             }
         },onDismiss={ confirm=false },detail="Không thể hoàn tác.")
     if(result.isNotEmpty()) Text(result)
