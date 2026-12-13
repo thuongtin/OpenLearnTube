@@ -47,7 +47,7 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
     var message by remember { mutableStateOf("Đang đọc âm thanh…") }
     LaunchedEffect(source,cue) {
         if(source==null || !source.startsWith("file://")) {
-            message="Chạm biểu tượng tải ở thanh trên cùng, chọn Tải chỉ âm thanh, rồi mở gói đã tải trong Thư viện để so giọng trên máy."
+            message="So giọng cần bản đã tải trên máy. Nếu bài có gói tải, chạm biểu tượng tải ở thanh trên cùng và chọn gói có âm thanh; sau đó mở gói đó trong Thư viện."
             return@LaunchedEffect
         }
         if(cue.start<0 || cue.end-cue.start !in 100L..SHADOW_RECORD_LIMIT_MS) {

@@ -13,8 +13,9 @@ class ShadowPanelTest {
     @Test fun onlineClipExplainsOfflineDownload() {
         ui.setContent { Column { ShadowPanel("https://example.com/video",Line(1000,2000,"test")) } }
         ui.onNodeWithText("So giọng theo câu").performClick()
-        ui.waitUntil(10000) { ui.onAllNodesWithText("chọn Tải chỉ âm thanh",substring=true).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("mở gói đã tải trong Thư viện",substring=true).assertExists()
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Nếu bài có gói tải",substring=true).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("chọn gói có âm thanh",substring=true).assertExists()
+        ui.onNodeWithText("mở gói đó trong Thư viện",substring=true).assertExists()
     }
 
     @Test fun offlineClipWithoutMic() {
