@@ -14,8 +14,12 @@ class VoiceJournalTest {
             a.writer()(shortArrayOf(1,2))
             b.writer()(shortArrayOf(3))
             assertEquals(48L,a.list().single().length())
+            val beforeFailedRemove=VoiceJournal.changes.value
             assertFalse(a.remove(b.list().single()))
+            assertEquals(beforeFailedRemove,VoiceJournal.changes.value)
+            val beforeRemove=VoiceJournal.changes.value
             assertTrue(a.remove(a.list().single()))
+            assertEquals(beforeRemove+1,VoiceJournal.changes.value)
             assertTrue(a.list().isEmpty())
             assertTrue(b.list().isNotEmpty())
             val pending=a.writer()

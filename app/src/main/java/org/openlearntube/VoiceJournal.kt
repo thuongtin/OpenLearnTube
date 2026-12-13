@@ -39,7 +39,11 @@ internal class VoiceJournal(private val root:File,lesson:String,cue:Line) {
     }
 
     fun remove(clip:File?):Boolean {
-        if(clip!=null) return clip in list() && clip.delete()
+        if(clip!=null) {
+            val removed=clip in list() && clip.delete()
+            if(removed) changes.value++
+            return removed
+        }
         return clear(root)
     }
 
