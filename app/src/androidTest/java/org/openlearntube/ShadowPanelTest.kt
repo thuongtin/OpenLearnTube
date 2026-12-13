@@ -19,8 +19,31 @@ class ShadowPanelTest {
             ui.onNodeWithText("So giọng theo câu").performClick()
             ui.waitUntil(10000) { ui.onAllNodesWithText("Gốc:",substring=true).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Ghi giọng của tôi").assertExists()
+            ui.onNodeWithText("So sánh giọng của bạn",substring=true).assertExists()
+            ui.onNodeWithText("Tự động lưu bản ghi mới trên máy").assertExists()
+            ui.onNodeWithText("Bản đã lưu vẫn nằm trên máy.",substring=true).assertExists()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Chưa có bản ghi nào được lưu cho câu này.").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Chưa có bản ghi nào được lưu cho câu này.").assertExists()
             ui.onNodeWithText("Đóng so giọng").performClick()
             ui.onNodeWithText("Ghi giọng của tôi").assertDoesNotExist()
         } finally { file.delete() }
+    }
+
+    @Test fun savedClipActionsNameTheirClip() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=File.createTempFile("clip",".m4a",ctx.cacheDir)
+        val cue=Line(1000,2000,"test")
+        val lesson="shadow-panel-test"
+        val root=File(ctx.noBackupFilesDir,"practice")
+        VoiceJournal.clear(root)
+        try {
+            ctx.assets.open("sample/audio.m4a").use { input -> file.outputStream().use { input.copyTo(it) } }
+            VoiceJournal(root,lesson,cue).writer()(ShortArray(1600))
+            ui.setContent { Column { ShadowPanel(Uri.fromFile(file).toString(),cue,lesson) } }
+            ui.onNodeWithText("So giọng theo câu").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Bản ghi đã lưu cho câu này: 1").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Nghe bản ghi",substring=true).assertExists()
+            ui.onNodeWithText("Xóa bản ghi",substring=true).assertExists()
+        } finally { VoiceJournal.clear(root); file.delete() }
     }
 }

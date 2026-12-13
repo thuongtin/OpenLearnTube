@@ -7,11 +7,12 @@ OpenLearnTube helps Vietnamese learners study English one sentence at a time fro
 <li>Tap a word or extend the selection to a phrase and look it up in the bundled English-Vietnamese dictionary, which works without a network connection.</li>
 <li>Save the word with its sentence, source and timestamp. Review due cards with SM-2 scheduling and jump back to the original sentence with Listen to source.</li>
 <li>Short fill-in quizzes from saved sentences that never change the review schedule.</li>
+<li>Shadow a sentence in a downloaded lesson: inspect amplitude and pitch, record up to 20 seconds only when you tap record, keep it in RAM by default, and optionally save recordings on the device to replay or delete.</li>
 <li>Download a lesson as audio only or video with sound plus captions, then study it offline after a restart in airplane mode.</li>
 <li>Restore study data from a local document through the Android file picker.</li>
 </ul>
 
-<b>Privacy</b>: no account, advertising SDK, analytics or Google Play Services. Lookups, saving, review and quizzes stay on the device. Network requests only happen when you search, play or download online content. Android Auto Backup is disabled.
+<b>Privacy</b>: no account, advertising SDK, analytics or Google Play Services. Lookups, saving, review, quizzes and shadowing recordings stay on the device, and microphone audio is never sent. Network requests happen when you search, play or download online content, when you choose to download a caption model, and when you confirm content being sent to OpenAI, Anthropic or Google. Android Auto Backup is disabled.
 
 <b>Limitations</b>: this is an alpha. Online search and playback depend on YouTube through NewPipeExtractor and can break when YouTube changes. Not every video has English captions. The dictionary is English to Vietnamese only.
 

@@ -39,6 +39,8 @@ class NoticesUiTest {
             click("Cài đặt")
             click("Quyền riêng tư và giấy phép")
             ui.onNodeWithText("Giấy phép").assertIsDisplayed()
+            ui.onNodeWithText("Bản ghi mặc định chỉ xử lý trong RAM",substring=true).performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Không gửi âm thanh micro hay bản ghi đi.",substring=true).assertIsDisplayed()
             ui.onNodeWithText("en-vi.archive",substring=true).performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("các sửa chữa biên tập",substring=true).performScrollTo().assertIsDisplayed()
             ui.onNodeWithText(notice).assertExists()

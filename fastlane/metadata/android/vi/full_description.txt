@@ -7,11 +7,12 @@ OpenLearnTube giúp người Việt học tiếng Anh theo từng câu từ vide
 <li>Chạm một từ hoặc mở rộng thành cụm để tra từ điển Anh-Việt đóng gói sẵn, dùng được khi không có mạng.</li>
 <li>Lưu từ cùng câu, nguồn và mốc phát. Ôn thẻ đến hạn theo lịch SM-2 và bấm Nghe nguồn để trở về đúng câu gốc.</li>
 <li>Quiz điền từ ngắn từ câu đã lưu, không làm thay đổi lịch ôn.</li>
+<li>So giọng theo câu trong bài đã tải: xem biên độ và cao độ, ghi tối đa 20 giây khi bạn bấm, mặc định chỉ trong RAM; có thể chọn lưu bản ghi trên máy để nghe lại hoặc xóa.</li>
 <li>Tải bài dạng chỉ âm thanh hoặc video có tiếng kèm phụ đề, học ngoại tuyến cả sau khi khởi động lại ở chế độ máy bay.</li>
 <li>Khôi phục dữ liệu học từ tài liệu cục bộ qua trình chọn tệp Android.</li>
 </ul>
 
-<b>Quyền riêng tư</b>: không tài khoản, không SDK quảng cáo, analytics hay Google Play Services. Tra từ, lưu, ôn và quiz chỉ diễn ra trên máy. Ứng dụng chỉ kết nối mạng khi bạn tìm, phát hoặc tải nội dung trực tuyến. Android Auto Backup bị tắt.
+<b>Quyền riêng tư</b>: không tài khoản, không SDK quảng cáo, analytics hay Google Play Services. Tra từ, lưu, ôn, quiz và bản ghi so giọng nằm trên máy. Âm thanh micro và bản ghi không rời khỏi máy. Ứng dụng kết nối mạng khi bạn tìm, phát hoặc tải nội dung trực tuyến, khi bạn chọn tải model phụ đề, và khi bạn xác nhận gửi nội dung tới OpenAI, Anthropic hoặc Google. Android Auto Backup bị tắt.
 
 <b>Giới hạn</b>: đây là bản alpha. Tìm kiếm và phát trực tuyến dựa vào YouTube qua NewPipeExtractor, có thể lỗi khi YouTube thay đổi. Không phải video nào cũng có phụ đề tiếng Anh. Từ điển chỉ có chiều Anh-Việt.
 

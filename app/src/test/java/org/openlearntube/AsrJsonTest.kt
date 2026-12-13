@@ -85,11 +85,11 @@ class AsrJsonTest {
     @Test fun runnerAlwaysPassesNoGpuAndTheThreadCount() {
         val asr=CrispAsr(File("/lib"),threads=4)
         val command=asr.command(File("/m.gguf"),File("/a.wav"),File("/w/asr"))
-        assertEquals("/lib/libcrispasr_cli.so",command.first())
+        assertEquals(File("/lib","libcrispasr_cli.so").path,command.first())
         assertTrue("-ng" in command)
         assertEquals("4",command[command.indexOf("-t")+1])
         assertEquals("en",command[command.indexOf("-l")+1])
-        assertEquals("/w/asr",command[command.indexOf("-of")+1])
+        assertEquals(File("/w/asr").path,command[command.indexOf("-of")+1])
         assertTrue("-ojf" in command)
     }
 
