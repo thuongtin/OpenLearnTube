@@ -64,6 +64,7 @@ class ShadowPanelTest {
             ui.onNodeWithText("Hủy").performClick()
             ui.onNodeWithText("Xóa bản ghi này?").assertDoesNotExist()
             ui.onNodeWithText("Xóa bản ghi",substring=true).performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Xóa bản ghi này?").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Xóa").performClick()
             ui.waitUntil(10000) { ui.onAllNodesWithText("Chưa có bản ghi nào được lưu cho câu này.").fetchSemanticsNodes().isNotEmpty() }
         } finally { VoiceJournal.clear(root); file.delete() }
