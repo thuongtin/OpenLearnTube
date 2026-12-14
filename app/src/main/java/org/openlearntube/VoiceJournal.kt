@@ -52,10 +52,12 @@ internal class VoiceJournal(private val root:File,lesson:String,cue:Line) {
         private val generation=java.util.concurrent.atomic.AtomicLong()
         @Synchronized fun clear(root:File):Boolean {
             generation.incrementAndGet()
+            val cleared=if(!root.exists()) true else {
+                val items=root.listFiles()
+                items!=null && items.map { it.delete() }.all { it }
+            }
             changes.value++
-            if(!root.exists()) return true
-            val items=root.listFiles() ?: return false
-            return items.map { it.delete() }.all { it }
+            return cleared
         }
     }
 }
