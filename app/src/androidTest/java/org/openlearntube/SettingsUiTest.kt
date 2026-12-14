@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 /** Today keeps only the study; the occasional tools sit on Settings, and Back retraces the way in. */
 class SettingsUiTest {
@@ -32,5 +33,28 @@ class SettingsUiTest {
         }
         back()
         assertEquals("home",page())
+    }
+
+    @Test fun settingsDeleteAllPracticeRequiresConfirmation() {
+        val root=File(ui.activity.noBackupFilesDir,"practice")
+        val cue=Line(0,1000,"hello")
+        val journal=VoiceJournal(root,"settings-delete-all",cue)
+        VoiceJournal.clear(root)
+        try {
+            journal.writer()(shortArrayOf(1))
+            assertEquals(1,journal.list().size)
+            click("Cài đặt")
+            ui.onNodeWithText("Xóa mọi bản ghi so giọng").performScrollTo().performClick()
+            ui.waitUntil(10_000) { ui.onAllNodesWithText("Xóa mọi bản ghi so giọng?").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Không thể hoàn tác.").assertExists()
+            ui.onNodeWithText("Hủy").performClick()
+            ui.waitUntil(10_000) { ui.onAllNodesWithText("Xóa mọi bản ghi so giọng?").fetchSemanticsNodes().isEmpty() }
+            assertEquals(1,journal.list().size)
+            ui.onNodeWithText("Xóa mọi bản ghi so giọng").performScrollTo().performClick()
+            ui.waitUntil(10_000) { ui.onAllNodesWithText("Xóa mọi bản ghi so giọng?").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Xóa").performClick()
+            ui.waitUntil(10_000) { ui.onAllNodesWithText("Đã xóa mọi bản ghi so giọng.").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(0,journal.list().size)
+        } finally { VoiceJournal.clear(root) }
     }
 }
