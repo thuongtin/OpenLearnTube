@@ -81,11 +81,9 @@ internal const val SHADOW_RECORD_LIMIT_MS=20_000L
     var pendingDelete by remember { mutableStateOf<File?>(null) }
     fun silence() { playing?.release(); playing=null }
     val revision by VoiceJournal.changes.collectAsState()
-    LaunchedEffect(journal,job,revision) {
-        if(job==null) {
-            clips=withContext(Dispatchers.IO) { journal.list() }
-            clipsLoaded=true
-        }
+    LaunchedEffect(journal,revision) {
+        clips=withContext(Dispatchers.IO) { journal.list() }
+        clipsLoaded=true
     }
     fun remove(clip:File?) {
         silence()
