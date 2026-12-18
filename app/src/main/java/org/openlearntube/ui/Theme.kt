@@ -178,8 +178,8 @@ internal val AppTypography: Typography = Typography().let { base ->
     val lyricActive = lit(16.sp, 1.4f, FontWeight.SemiBold)
 
     /** Vietnamese translation under the studied sentence. */
-    val translation = ui(15.sp, 1.45f, FontWeight.Normal)
-    val translationLarge = ui(18.sp, 1.45f, FontWeight.Normal)
+    val translation = ui(16.sp, 1.35f, FontWeight.Medium)
+    val translationLarge = ui(18.sp, 1.35f, FontWeight.Medium)
 
     /** IPA line in lookup, vocab and review. */
     val ipa = TextStyle(fontFamily = IpaFamily, fontSize = 14.sp, lineHeight = 1.4.em)

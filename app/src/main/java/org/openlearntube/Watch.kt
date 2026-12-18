@@ -119,7 +119,13 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
     }
     val shownError=error
     val problem=remember(v,shownError){shownError?.let{playerProblem(ctx,v,it)}}
-    LaunchedEffect(v,m.learning) { if(m.learning) m.prepareCaptions(v) }
+    var requestedCaptions by remember(v,m.learning) { mutableStateOf(false) }
+    LaunchedEffect(v,m.learning) {
+        if(m.learning) {
+            m.prepareCaptions(v)
+            requestedCaptions=true
+        }
+    }
     val lines=v.en?.lines.orEmpty()
     val enFailure=when {
         "en" in v.rateLimitedCaptions -> "Nguồn đang giới hạn tải lời EN (HTTP 429). Bạn vẫn có thể xem và đánh dấu bài."
@@ -276,11 +282,18 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
                     InlineBanner(if("vi" in v.rateLimitedCaptions) "Nguồn đang giới hạn tải lời VI (HTTP 429)." else "Chưa tải được lời VI.",
                         AppIcons.WarningAmber)
                 }
-                if(v.pendingCaptions.isNotEmpty()) Text("Đang nạp lời bài học…")
+                if(v.pendingCaptions.isNotEmpty()) {
+                    if(!requestedCaptions || m.captionLoading) Text("Đang tải phụ đề " + v.pendingCaptions.joinToString(" và ") {
+                        if(it.language=="vi") "tiếng Việt" else "tiếng Anh"
+                    } + "…",Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+                    else Action("Thử tải lại phụ đề"){ m.prepareCaptions(v) }
+                }
                 else if(lines.isEmpty()) InlineBanner(
                     enFailure ?: "Video không có lời EN khả dụng. Bạn vẫn có thể xem và tìm lại trong lịch sử.",
                     AppIcons.WarningAmber,
                 )
+                if(v.unloadedCaptions.any { it !in v.savedCaptions })
+                    Text("Mở lại video sau để thử tải lại phụ đề.",style=MaterialTheme.typography.bodySmall)
                 if(v.pendingCaptions.isEmpty()) HeardCaptions(m,v,lines)
             } else {
                 // The app bar names the channel; following it is a watching action, kept out of study.

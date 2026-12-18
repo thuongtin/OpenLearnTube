@@ -27,3 +27,11 @@ Khả thi cho bản nháp, không thay timing từ trực tiếp. Chưa có key 
 - P0: waveform câu gốc và ghi so giọng cục bộ, không lưu mic.
 - P1: giải thích từ/cụm, dịch và ngữ pháp trong bảng tra qua OpenAI/Anthropic tự chọn; Gemini tạo lời nháp có xác nhận riêng.
 - P2: hội thoại, ghi chú, gợi ý thẻ trước khi lưu; chỉ chấm phát âm khi có đánh giá đối chiếu người thật.
+
+## Mở video và đọc bản dịch (18/12/2026)
+
+Thiết kế dựa theo Enjoy: [use-transcribe.tsx tại 3d79913](https://github.com/zuodaotech/everyone-can-use-english/blob/3d799132046993eade5a364ddd1e557906854eda/enjoy/src/renderer/hooks/use-transcribe.tsx#L238-L330) dùng `setOutput` để gọi tên công việc đang chạy và báo lỗi theo thao tác. OpenLearnTube dùng tên bước thật thay vì phần trăm ước lượng. Không mô phỏng một lần chạy Whisper khi người học chỉ mở video.
+
+- `Desk.openRequest` kiểm tra gói trên máy khi cần. Nếu không dùng được nguồn cục bộ hoặc luồng đang phát, ứng dụng mở bài mẫu hoặc lấy liên kết phát và danh sách phụ đề từ YouTube. Sau đó ứng dụng đọc dữ liệu bài, đợi trình phát, lưu lời có sẵn, cập nhật vị trí xem và phát. Bước nhanh có thể hoàn tất trong một khung hình.
+- Sau khi mở, Media3 có thể đang đệm trong lúc chế độ Học tải các phụ đề được liệt kê. VI là phụ đề có sẵn, không phải yêu cầu dịch tự động. Tạo phụ đề trên máy là thao tác riêng. Lỗi nguồn bị giới hạn không kích hoạt yêu cầu lại ngay.
+- `Transcript.translation` chọn một cue theo thời gian trùng, không ghép hai cue. `Transcript.parse` giữ ngắt dòng của TTML. Thẻ học dùng `oneLine` khi hiển thị VI, kể cả dữ liệu cũ, để chiều rộng thật quyết định ngắt dòng. Danh sách lời chỉ hiển thị EN. Màu secondary trên surfaceContainerLow đạt 5,90:1 ở giao diện sáng và 9,98:1 ở giao diện tối.

@@ -29,6 +29,37 @@ class SourceRequestOwnershipTest {
         assertTrue(message,condition())
     }
 
+    @Test fun openingReportsStreamFailureAndResetsOnRetryAndCancellation() {
+        val started=CountDownLatch(1)
+        val release=CountDownLatch(1)
+        val desk=main { Desk(app,resolveSource={
+            started.countDown()
+            check(release.await(10,TimeUnit.SECONDS))
+            throw java.net.UnknownHostException()
+        }) { _,_->emptyList() } }
+        try {
+            main { desk.open("TestLoad001") }
+            assertTrue(started.await(5,TimeUnit.SECONDS))
+            assertEquals(Opening.STREAM,main { desk.opening })
+            release.countDown()
+            waitUntil("Failed request ends") { main { !desk.busy } }
+            main {
+                assertNull(desk.opening)
+                assertEquals(Opening.STREAM.failure,desk.failureHeading)
+                checkNotNull(desk.retry).invoke()
+                assertNull(desk.failureHeading)
+                assertEquals(Opening.LOCAL,desk.opening)
+                desk.receiveSharedText("https://example.invalid/watch")
+                assertNull(desk.opening)
+                assertNull(desk.failureHeading)
+                assertNull(desk.retry)
+            }
+        } finally {
+            release.countDown()
+            main { desk.viewModelScope.cancel() }
+        }
+    }
+
     @Test fun lateCanceledSuccessCannotEndReplacement() = overlapSearches(false)
 
     @Test fun lateCanceledFailureCannotEndOrReplaceStatus() = overlapSearches(true)
