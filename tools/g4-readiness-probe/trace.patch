@@ -1,9 +1,9 @@
 diff --git a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
-index 33fa4f0..3fb0c3c 100644
+index 479a0d5..3500be8 100644
 --- a/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
 +++ b/app/src/androidTest/java/org/openlearntube/PartialTransferUiTest.kt
-@@ -565,8 +565,16 @@ class PartialTransferUiTest {
-         val list=ui.onNode(hasScrollAction())
+@@ -557,8 +557,16 @@ class PartialTransferUiTest {
+         assertTrue(packs.all{it.source==Sample.id})
          fun readyPack(kind:String):SemanticsNodeInteraction {
              val open=hasTestTag("offline-pack-open-$kind-${Sample.id}") and hasText("Học gói")
 +            fun traceRow(stage:String) {
@@ -14,12 +14,12 @@ index 33fa4f0..3fb0c3c 100644
 +                Log.i("OLT-PackReady","stage=$stage kind=$kind matches=${nodes.size} enabled=$enabled displayed=$displayed bounds=$bounds")
 +            }
              // A lazy viewport need not show or compose both packs at once.
-             list.performScrollToNode(open)
+             ui.scrollListTo(libraryList,open)
 +            traceRow("after-scroll")
              try {
                  until {ui.onAllNodes(open and isEnabled()).fetchSemanticsNodes().size==1}
              } catch (timeout: ComposeTimeoutException) {
-@@ -577,10 +585,12 @@ class PartialTransferUiTest {
+@@ -569,10 +577,12 @@ class PartialTransferUiTest {
                  val desk=ui.runOnIdle { ViewModelProvider(ui.activity)[Desk::class.java] }
                  val validation=runBlocking(Dispatchers.IO) { runCatching { desk.downloads.open(pack) } }
                  val reason=validation.exceptionOrNull()?.javaClass?.simpleName ?: "valid"
@@ -33,7 +33,7 @@ index 33fa4f0..3fb0c3c 100644
          }
          readyPack("video")
 diff --git a/app/src/main/java/org/openlearntube/Library.kt b/app/src/main/java/org/openlearntube/Library.kt
-index 8f5ae2e..1245d5d 100644
+index d66a301..e8ac0e1 100644
 --- a/app/src/main/java/org/openlearntube/Library.kt
 +++ b/app/src/main/java/org/openlearntube/Library.kt
 @@ -1,6 +1,7 @@
@@ -44,7 +44,7 @@ index 8f5ae2e..1245d5d 100644
  import android.content.Intent
  import android.net.Uri
  import androidx.compose.foundation.ExperimentalFoundationApi
-@@ -84,13 +85,20 @@ internal class PackChecks(
+@@ -86,13 +87,20 @@ internal class PackChecks(
      private val visits=mutableMapOf<OfflinePack,Visit>()
      private val verdict=MutableStateFlow<Map<OfflinePack,Boolean>>(emptyMap())
      val ready=verdict.asStateFlow()
@@ -66,7 +66,7 @@ index 8f5ae2e..1245d5d 100644
              if(removed.isNotEmpty()) verdict.value=verdict.value-removed
              for(pack in packs) if(pack !in visits) startLocked(pack)
          }
-@@ -98,6 +106,7 @@ internal class PackChecks(
+@@ -100,6 +108,7 @@ internal class PackChecks(
  
      fun invalidate(pack:OfflinePack) {
          synchronized(lock) {
@@ -74,7 +74,7 @@ index 8f5ae2e..1245d5d 100644
              val visible=visits.remove(pack)
              visible?.job?.cancel()
              validations.remove(pack)?.result?.cancel()
-@@ -108,6 +117,7 @@ internal class PackChecks(
+@@ -110,6 +119,7 @@ internal class PackChecks(
  
      fun close() {
          synchronized(lock) {
@@ -82,7 +82,7 @@ index 8f5ae2e..1245d5d 100644
              visits.values.forEach { it.job?.cancel() }
              visits.clear()
              validations.values.forEach { it.result.cancel() }
-@@ -120,32 +130,45 @@ internal class PackChecks(
+@@ -122,32 +132,45 @@ internal class PackChecks(
          val visit=Visit()
          visits[pack]=visit
          visit.job=scope.launch {
@@ -135,7 +135,7 @@ index 8f5ae2e..1245d5d 100644
              }
          }
      }
-@@ -267,7 +290,14 @@ internal fun packSize(bytes:Long):String {
+@@ -267,7 +290,14 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
      LaunchedEffect(checks,list,packsByKey) {
          snapshotFlow {
              list.layoutInfo.visibleItemsInfo.mapNotNull { packsByKey[it.key] }.toSet()
