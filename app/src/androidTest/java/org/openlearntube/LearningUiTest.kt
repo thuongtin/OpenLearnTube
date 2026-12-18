@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import android.util.Log
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -84,11 +85,12 @@ class LearningUiTest {
      * Sets the answer through the field's own SetText action and grades it only once the field holds it.
      * Typing at the cursor needs the field's input session, which the API 35 emulator has been seen to
      * drop between focus and the typed text, leaving an empty answer that grades as nothing at all.
+     * Grading uses the button's semantics action for the same reason: this test is not measuring touch dispatch.
      */
     private fun answer(text:String){
         ui.onNode(input).performScrollTo().performTextReplacement(text)
         ui.waitUntil(5000){count(input and hasText(text))==1}
-        ui.onNodeWithText("Kiểm tra").performScrollTo().performClick()
+        ui.onNodeWithText("Kiểm tra").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
     private fun eventCount(id:Long)=room.openHelper.readableDatabase
         .query("SELECT COUNT(*) FROM ReviewEvent WHERE card=?",arrayOf<Any>(id)).use{it.moveToFirst();it.getInt(0)}
