@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -172,6 +173,13 @@ internal const val SAVED_WORD_STATE="đã lưu"
     }
 }
 
+@Composable internal fun TranslationLine(raw:String,large:Boolean) {
+    // TTML breaks describe the original video frame, not the available width of this card.
+    val style=if(large) StudyType.translationLarge else StudyType.translation
+    Text(remember(raw) { oneLine(raw).trim() },Modifier.fillMaxWidth(),
+        style=style.copy(lineBreak=LineBreak.Heading),color=MaterialTheme.colorScheme.secondary)
+}
+
 /** The studied sentence with its words, translation and text toggles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun StudyCard(
@@ -243,7 +251,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
                         }
                     }
                     if(m.showVi) Transcript.translation(cue,v.vi?.lines.orEmpty())?.let {
-                        Text(it.text,style=if(large) StudyType.translationLarge else StudyType.translation,color=scheme.onSurfaceVariant)
+                        TranslationLine(it.text,large)
                     }
                     // The hint teaches the gesture; once a lookup has opened it only takes room.
                     if(!m.lookupHintSeen) Text("Chạm từ để tra hoặc mở rộng thành cụm",style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)

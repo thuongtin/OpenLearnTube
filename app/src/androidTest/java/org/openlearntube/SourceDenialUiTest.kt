@@ -17,6 +17,8 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -131,13 +133,21 @@ class SourceDenialUiTest {
     @Test fun resolutionRateLimitLeavesNoHistory() {
         val calls=AtomicInteger()
         val id="FixtureOL01"
+        val release=CountDownLatch(1)
         show(search={error("Unexpected fixture search")},resolve={
             assertEquals(id,it)
             calls.incrementAndGet()
+            check(release.await(15,TimeUnit.SECONDS))
             throw SourceDenied(429)
         })
-        query(id)
+        try {
+            query(id)
+            ui.waitUntil(10000) { ui.onAllNodesWithText(Opening.STREAM.progress).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText(Opening.STREAM.progress).assertIsDisplayed()
+        } finally { release.countDown() }
         denial(limits,calls)
+        ui.onNodeWithText(Opening.STREAM.failure).assertIsDisplayed()
+        ui.onNodeWithText(Opening.STREAM.progress).assertDoesNotExist()
         assertNull(runBlocking { desk.dao.lesson(id) })
         Log.i("OLT-F1Source","route=resolve HTTP=429 calls=1 retry=false history=false")
     }

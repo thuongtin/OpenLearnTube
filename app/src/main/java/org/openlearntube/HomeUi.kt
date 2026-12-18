@@ -305,7 +305,7 @@ import org.openlearntube.ui.rememberKeptScrollState
  * offered only when the request may be sent again.
  */
 @Composable internal fun StatusBanner(
-    text:String,error:Boolean,offline:Boolean,retry:(()->Unit)?,dismiss:()->Unit,modifier:Modifier=Modifier,elevation:Dp=0.dp,
+    text:String,error:Boolean,offline:Boolean,retry:(()->Unit)?,dismiss:()->Unit,modifier:Modifier=Modifier,elevation:Dp=0.dp,heading:String?=null,
 ) {
     val scheme=MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,shadowElevation=elevation,
@@ -318,18 +318,24 @@ import org.openlearntube.ui.rememberKeptScrollState
             }
             InlineAction("Đóng",onClick=dismiss)
         }
+        val description=@Composable {
+            Column {
+                if(heading!=null) Text(heading,style=MaterialTheme.typography.titleSmall)
+                Text(text,style=MaterialTheme.typography.bodyMedium)
+            }
+        }
         // Wider windows keep the actions on the message's own line; a phone gives the words the width.
         if(LocalWidthClass.current!=WidthClass.Compact && LocalDensity.current.fontScale<LARGE_TEXT_SCALE)
             Row(Modifier.padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 icon()
-                Text(text,Modifier.weight(1f).padding(vertical=10.dp),style=MaterialTheme.typography.bodyMedium)
+                Box(Modifier.weight(1f).padding(vertical=10.dp)) { description() }
                 Row { actions() }
             }
         else Column(Modifier.padding(start=12.dp,end=4.dp,top=10.dp)) {
             Row(Modifier.padding(end=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 icon()
-                Text(text,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                Box(Modifier.weight(1f)) { description() }
             }
             Row(Modifier.align(Alignment.End)) { actions() }
         }

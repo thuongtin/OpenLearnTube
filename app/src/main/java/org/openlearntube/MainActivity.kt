@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -262,7 +264,15 @@ internal val freshPages=setOf("review","quiz")
                 }
             }
         }
-        if(m.busy) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(m.busy) {
+            m.opening?.let { step ->
+                Text(step.progress,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)
+                    .semantics { liveRegion=LiveRegionMode.Polite },
+                    style=androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                    color=androidx.compose.material3.MaterialTheme.colorScheme.primary)
+            }
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
         // Keep the running transfer outside every scrollable destination.
         m.activeDownload?.let { download ->
             Box(Modifier.padding(horizontal=12.dp)) { DownloadProgress(download,m::cancelDownload) }
@@ -272,7 +282,7 @@ internal val freshPages=setOf("review","quiz")
         val shown=m.message.isNotBlank() && !searchOwnsMessage
         val floating=shown && floatsOverPage(m.page,m.messageIsError,m.offline,m.retry!=null)
         if(shown && !floating)
-            StatusBanner(m.message,m.messageIsError,m.offline,m.retry,{ m.message="" },Modifier.padding(horizontal=12.dp,vertical=4.dp))
+            StatusBanner(m.message,m.messageIsError,m.offline,m.retry,{ m.message="" },Modifier.padding(horizontal=12.dp,vertical=4.dp),heading=m.failureHeading)
         val max=contentMax(m.page)?.takeIf { width!=WidthClass.Compact }
         Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.TopCenter) {
             Box(if(max!=null) Modifier.widthIn(max=max).fillMaxWidth() else Modifier.fillMaxWidth()) {

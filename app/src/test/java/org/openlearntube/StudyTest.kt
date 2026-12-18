@@ -3,6 +3,13 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.time.*
 class StudyTest {
+    @Test fun vietnameseFrameBreaksAreNotSentenceBreaks() {
+        val vi=Transcript.parse("""<tt><p begin="183s" end="187s">trong khi cùng một <br/><br/> chẩn đoán có thể biểu hiện khác nhau</p></tt>""")
+        val cue=checkNotNull(Transcript.translation(Line(183000,187000,"English"),vi))
+        assertTrue(cue.text.contains("\n\n"))
+        assertEquals("trong khi cùng một chẩn đoán có thể biểu hiện khác nhau",oneLine(cue.text))
+    }
+
     @Test fun twentyTtmlBoundaries() {
         val l=Transcript.parse("""<tt><p begin="2s" end="4s">B</p><p begin="00:00:01.000" dur="1500ms">A</p><p begin="4s" end="4s">bad</p><p begin="5s" end="6s"> </p><p begin="5s" end="5.5s"><span>C</span></p></tt>""")
         val times=listOf(0,1,998,999,1000,1001,1999,2000,2001,2499,2500,2501,3999,4000,4001,4999,5000,5499,5500,9000)

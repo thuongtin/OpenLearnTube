@@ -97,7 +97,13 @@ class Desk internal constructor(
     /** Counts status assignments, so a repeat of the same text starts its own notice timer. */
     internal var messageSerial by mutableIntStateOf(0); private set
     /** Reports a failure: it keeps the banner row in the error colours until the learner closes it. */
-    private fun fail(text:String) { status=Status(text,error=true); messageSerial++; spoken.post(text) }
+    private fun fail(text:String,heading:String?=null) {
+        status=Status(text,error=true,heading=heading)
+        messageSerial++
+        spoken.post(listOfNotNull(heading,text).joinToString(" "))
+    }
+    internal val failureHeading get()=status.heading
+    internal var opening by mutableStateOf<Opening?>(null); private set
     /** The last source request failed for lack of a network route, not because the source refused it. */
     var offline by mutableStateOf(false); private set
     /** The submitted search has run and the source returned nothing for it. */
@@ -370,7 +376,7 @@ class Desk internal constructor(
         val generation=++loadGeneration
         loadJob?.cancel(); retryRequest=RetryRequest(submittedQuery,retry)
         return viewModelScope.launch {
-            busy=true; message=""; offline=false
+            opening=null; busy=true; message=""; offline=false
             try {
                 action(generation)
                 if(generation==loadGeneration)retryRequest=null
@@ -384,10 +390,12 @@ class Desk internal constructor(
                     retryRequest=null
                 }
                 offline=SourceFailure.network(e) && !hasNetwork()
-                fail(SourceFailure.text(e))
+                val reason=if(opening in setOf(Opening.PLAYER,Opening.SAVE,Opening.POSITION,Opening.PLAY))
+                    "Hãy thử lại. Các thẻ đã lưu vẫn còn." else SourceFailure.text(e)
+                fail(reason,opening?.failure)
             } finally {
                 // A blocking extractor call may return after a newer request has started.
-                if(generation==loadGeneration)busy=false
+                if(generation==loadGeneration) { busy=false; opening=null }
             }
         }.also { loadJob=it }
     }
@@ -403,7 +411,7 @@ class Desk internal constructor(
     private fun retireLoad() {
         ++loadGeneration
         loadJob?.cancel();loadJob=null
-        busy=false;retryRequest=null;offline=false
+        opening=null;busy=false;retryRequest=null;offline=false
     }
     internal fun receiveSharedText(text:String) {
         closeLookup()
@@ -594,6 +602,10 @@ class Desk internal constructor(
         return load({openRequest(id,at,p,consent,fresh,retainActiveCue,refreshItem,cue)},refreshItem) { generation ->
             if(refreshItem!=null && (player?.engine?.currentMediaItem!==refreshItem || refreshDenied(refreshItem)))
                 return@load
+            fun stage(step:Opening) {
+                if(generation==loadGeneration) opening=step
+            }
+            if(!fresh || p!=null) stage(Opening.LOCAL)
             val candidates=if(fresh || p!=null) emptyList() else dao.forId(id)
             val local=withContext(Dispatchers.IO) {
                 if(p!=null) openExplicitPack(p)
@@ -617,9 +629,11 @@ class Desk internal constructor(
                     }
             }
             val item=retained?.engine?.currentMediaItem
+            if(local==null && retained==null) stage(if(id==Sample.id) Opening.SAMPLE else Opening.STREAM)
             val resolved=local ?: retained?.source ?: withContext(Dispatchers.IO) {
                 if(id==Sample.id) Sample.read(app) else if(resolveSource!=null) resolveSource.invoke(id) else YoutubeSource.resolve(id)
             }
+            stage(Opening.LESSON)
             // A fresh resolve already lists the captions, so the channel lists learn them for free.
             if(resolved!==local && resolved!==retained?.source) channels.learn(resolved)
             // Word timing heard on this device earlier, or captions made here for a video without them.
@@ -627,7 +641,9 @@ class Desk internal constructor(
             // A sentence asked for here, a card's or one kept across a resume prompt, stops where its
             // speech ends. Its track may still be loading, so the cues cached for the lesson count too.
             val askedCue=cue?.let { c -> c.copy(stop=CueStop.of(cueLines(id,v,c.line),c.line)) }
-            val service=retained ?: withTimeout(8000) { Playback.running.filterNotNull().first() }
+            stage(Opening.PLAYER)
+            val service=retained ?: withTimeoutOrNull(8000) { Playback.running.filterNotNull().first() }
+                ?: throw IOException("Player startup timed out")
             fun retainedStillUsable()=service.engine.let { e ->
                 service.source?.id==id && e.currentMediaItem===item && e.playerError==null &&
                     e.playbackState in Player.STATE_BUFFERING..Player.STATE_READY && e.isCurrentMediaItemSeekable
@@ -635,8 +651,10 @@ class Desk internal constructor(
             // A retained item already owns its captions. For a new source, let a superseding
             // request cancel this cache write before touching the resume point.
             if(retained==null) listOfNotNull(v.en,v.vi).takeIf { it.isNotEmpty() }?.let { tracks ->
+                stage(Opening.SAVE)
                 db.withTransaction { tracks.forEach { persistTranscript(dao,id,it) } }
             }
+            stage(Opening.POSITION)
             service.withCheckpointBarrier {
                 val previous=service.source?.id
                 // A card's sentence is heard in place and is no lesson session: the position it
@@ -673,6 +691,7 @@ class Desk internal constructor(
                             withContext(Dispatchers.Main.immediate) {
                                 if(Playback.running.value!==service || !retainedStillUsable())
                                     throw IOException("Playback changed before seek")
+                                stage(Opening.PLAY)
                                 if(activeCue!=null) service.listenCue(activeCue)
                                 else {
                                     service.continuous()
@@ -682,7 +701,10 @@ class Desk internal constructor(
                             }
                         }
                     }
-                    if(retained==null) service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
+                    if(retained==null) {
+                        stage(Opening.PLAY)
+                        service.open(v,pos,resumeFromHistory=saved!=null && !completed,cue=activeCue,sample=sample)
+                    }
                     if(!sample) {
                         hidden=false
                         // Plain watching was chosen for one lesson, so another lesson opens for study again.
@@ -838,7 +860,7 @@ class Desk internal constructor(
     }
 }
 
-private data class Status(val text:String,val error:Boolean=false)
+private data class Status(val text:String,val error:Boolean=false,val heading:String?=null)
 /** The search result message, which the search page shows as its empty state. */
 internal const val NO_HITS="Không tìm thấy video phù hợp."
 
