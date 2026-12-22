@@ -68,6 +68,23 @@ import java.util.concurrent.atomic.AtomicBoolean
     var playing by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     var confirm by remember { mutableStateOf(false) }
     fun silence() { playing?.release(); playing=null }
+    fun play(clip:File) {
+        silence()
+        try {
+            val player=android.media.MediaPlayer()
+            playing=player
+            player.setOnCompletionListener { if(playing===it) silence() }
+            player.setOnErrorListener { failed,_,_ ->
+                if(playing===failed) { silence(); message="Không phát được bản ghi." }
+                true
+            }
+            player.setOnPreparedListener { if(playing===it) it.start() }
+            player.setDataSource(clip.absolutePath)
+            player.prepareAsync()
+        } catch(_:Exception) { silence(); message="Không phát được bản ghi." }
+    }
+    var take by remember(cue) { mutableStateOf<ShortArray?>(null) }
+    var recording by remember { mutableStateOf(false) }
     val revision by VoiceJournal.changes.collectAsState()
     LaunchedEffect(journal,job,revision) {
         if(job==null) clips=withContext(Dispatchers.IO) { journal.list() }
@@ -102,7 +119,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
     val ref=original
     if(ref!=null) {
-        Text("Biên độ và cao độ ước tính (70 tới 400 Hz), cùng thang thời gian. Nhạc nền và tiếng ồn có thể làm sai cao độ. Tối đa 20 giây. Không gửi mic ra ngoài. Mặc định chỉ xử lý trong RAM.")
+        Text("Biên độ và cao độ ước tính (70 tới 400 Hz), cùng thang thời gian. Nhạc nền và tiếng ồn có thể làm sai cao độ. Tối đa 20 giây. Phần này không gửi mic ra ngoài. Mặc định chỉ xử lý trong RAM.")
         val colors=MaterialTheme.colorScheme
         Text("Gốc: ${ref.size*20} ms",color=colors.primary)
         if(mine.isNotEmpty()) Text("Bạn: ${mine.size*20} ms",color=colors.tertiary)
@@ -123,7 +140,6 @@ import java.util.concurrent.atomic.AtomicBoolean
                 }
             }
         }
-        var recording by remember { mutableStateOf(false) }
         Text("Lưu bản ghi mới trên máy đến khi đóng bảng")
         Switch(modifier=Modifier.semantics { contentDescription="Lưu bản ghi mới trên máy" },checked=keep,onCheckedChange={ keep=it },enabled=job==null)
         StudyButton(if(recording) "Dừng ghi" else "Ghi giọng của tôi",enabled=job==null || recording) {
@@ -136,11 +152,13 @@ import java.util.concurrent.atomic.AtomicBoolean
                 val save=if(keep) journal.writer() else null
                 stop.set(false)
                 mine=emptyList()
+                take=null
                 message=""
                 job=scope.launch {
                     try {
                         val samples=withContext(Dispatchers.IO) { capture(stop,save) }
                         mine=withContext(Dispatchers.Default) { voiceCurve(samples) }
+                        if(mine.any { it.hz>0 }) take=samples
                         if(save!=null && samples.isNotEmpty()) {
                             message="Đã lưu trên máy."
                         }
@@ -153,25 +171,13 @@ import java.util.concurrent.atomic.AtomicBoolean
         }
     }
     if(message.isNotEmpty()) Text(message)
+    // A sample can arrive after recording has started or the screen was left; it then only stays cached.
+    GeminiVoice(cue.text,take,recording) { if(!recording && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) play(it) }
     Text("Nhật ký câu này: ${clips.size}")
     if(playing!=null) StudyButton("Dừng nghe") { silence() }
     for(clip in clips) {
         val stamp=remember(clip) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(clip.lastModified())) }
-        StudyButton("Nghe $stamp",enabled=job==null) {
-            silence()
-            try {
-                val player=android.media.MediaPlayer()
-                playing=player
-                player.setOnCompletionListener { if(playing===it) silence() }
-                player.setOnErrorListener { failed,_,_ ->
-                    if(playing===failed) { silence(); message="Không phát được bản ghi." }
-                    true
-                }
-                player.setOnPreparedListener { if(playing===it) it.start() }
-                player.setDataSource(clip.absolutePath)
-                player.prepareAsync()
-            } catch(_:Exception) { silence(); message="Không phát được bản ghi." }
-        }
+        StudyButton("Nghe $stamp",enabled=job==null) { play(clip) }
         StudyButton("Xóa $stamp",enabled=job==null) { remove(clip) }
     }
     StudyButton("Xóa nhật ký mọi bài",enabled=job==null) { confirm=true }
