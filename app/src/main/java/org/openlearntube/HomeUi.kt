@@ -232,6 +232,9 @@ import org.openlearntube.ui.rememberKeptScrollState
         }
     }
 
+/** Pages with their own single task, where a paused lesson's strip would take room from it. */
+private val focusPages=setOf("review","quiz","settings")+settingsPages
+
 /**
  * The open lesson under every page but the player, so leaving the player while it plays keeps a
  * way to pause it and to go back. A card's sentence heard in place leaves no lesson to show.
@@ -248,6 +251,8 @@ import org.openlearntube.ui.rememberKeptScrollState
     val loaded by Playback.activeSource.collectAsState()
     val engine=service?.takeIf { loaded?.id==video.id }?.engine
     val pause=rememberOffersPause(engine)
+    // On a focused page a paused lesson is only in the way; while it plays, the strip is how to pause it.
+    if(m.page in focusPages && !(engine!=null && pause)) return
     val canPlay=rememberCanTogglePlay(m,engine)
     var position by remember(video.id,engine) { mutableLongStateOf(engine?.let { runCatching { it.currentPosition }.getOrNull() } ?: -1L) }
     LaunchedEffect(video.id,engine) {

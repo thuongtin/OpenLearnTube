@@ -56,8 +56,9 @@ class StudyPromptViewportTest {
         ui.waitUntil(10_000) { ui.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         button(label).performScrollTo().performClick()
     }
-    private fun offset() = ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-        .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+    private fun offset(tag: String? = null) = ui.onNode(
+        if (tag == null) SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) else hasTestTag(tag)
+    ).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
     private fun waitForCard(card: Card) = ui.waitUntil(12000) {
         ui.onAllNodesWithText(card.cloze()).fetchSemanticsNodes().size == 1
     }
@@ -67,12 +68,13 @@ class StudyPromptViewportTest {
         press("Ôn thẻ đến hạn")
         waitForCard(old)
         press("Lật thẻ")
-        button("Nhớ").performScrollTo().assertIsDisplayed()
-        val before = offset()
-        assertTrue("The grade button must require scrolling in this fixture", before > 0f)
+        button("Nghe lại đoạn gốc").performScrollTo()
+        button("Nhớ").assertIsDisplayed()
+        val before = offset("review-content")
+        assertTrue("The sentence must require scrolling in this fixture", before > 0f)
         button("Nhớ").performClick()
         waitForCard(next)
-        val after = offset()
+        val after = offset("review-content")
         Log.i("OLT-PromptViewport", "review oldOffset=$before nextOffset=$after")
         assertEquals(1, runBlocking { checkNotNull(dao.schedule(old.id)).revision })
         assertEquals(0, runBlocking { checkNotNull(dao.schedule(next.id)).revision })
@@ -86,12 +88,13 @@ class StudyPromptViewportTest {
         press("Ôn thẻ đến hạn")
         waitForCard(card)
         press("Lật thẻ")
-        button("Nhớ").performScrollTo().assertIsDisplayed()
-        val before = offset()
-        assertTrue("The grade button must require scrolling in this fixture", before > 0f)
+        button("Nghe lại đoạn gốc").performScrollTo()
+        button("Nhớ").assertIsDisplayed()
+        val before = offset("review-content")
+        assertTrue("The sentence must require scrolling in this fixture", before > 0f)
         ui.activityRule.scenario.recreate()
         waitForCard(card)
-        val after = offset()
+        val after = offset("review-content")
         Log.i("OLT-PromptViewport", "recreated oldOffset=$before sameCardOffset=$after")
         assertEquals("Recreating keeps scroll for the same flipped card", before, after, 1f)
         button("Nhớ").assertIsDisplayed()
