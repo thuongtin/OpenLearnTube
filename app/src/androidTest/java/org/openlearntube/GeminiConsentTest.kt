@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.*
@@ -12,5 +13,17 @@ class GeminiConsentTest {
         ui.onNodeWithText(GEMINI_HOST,substring=true).assertExists()
         ui.onNodeWithText("Gửi đến Google").assertDoesNotExist()
         ui.onNodeWithText("Lưu khóa trên máy").assertIsNotEnabled()
+    }
+    @Test fun offersTheSettingsEntryOnlyWhenAGeminiKeyIsMissing() {
+        var opened=0
+        ui.setContent {
+            CompositionLocalProvider(LocalOpenSettings provides { opened++ }) {
+                Column { AiConsent(GEMINI_HOST,"Gửi đến Google",true){ error("Unexpected send") } }
+            }
+        }
+        ui.waitForIdle()
+        ui.onNodeWithText("Khóa API").assertExists()
+        ui.onNodeWithText("Quản lý khóa Gemini trong Cài đặt").performClick()
+        ui.runOnIdle { Assert.assertEquals(1,opened) }
     }
 }

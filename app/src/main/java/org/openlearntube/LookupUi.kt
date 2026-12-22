@@ -92,7 +92,8 @@ import kotlin.coroutines.EmptyCoroutineContext
                             // A short keyboard-resized window must still have room to edit and scroll.
                             val inlineActions=maxHeight<160.dp
                             Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.padding(top=8.dp).size(width=32.dp,height=4.dp).align(Alignment.CenterHorizontally)
+                                // The gap below the handle stays outside the scroll, so content never clips against it.
+                                Box(Modifier.padding(top=8.dp,bottom=12.dp).size(width=32.dp,height=4.dp).align(Alignment.CenterHorizontally)
                                     .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)
                                     .clearAndSetSemantics { })
                                 Box(Modifier.weight(1f)) { Lookup(m,s,inlineActions,close) }
@@ -183,7 +184,7 @@ import kotlin.coroutines.EmptyCoroutineContext
     // A live conversation owns the microphone: nothing else in this sheet plays or records then.
     var talking by remember(s.cue,m.video?.id) { mutableStateOf(false) }
     LaunchedEffect(talking) { if(talking) tts?.let { withContext(voiceIo) { it.stop() } } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,bottom=12.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text("Đã tạm dừng ở ${clock(s.position)}",style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
         // Give a newly opened dialog a non-editing input-focus target before the editor.

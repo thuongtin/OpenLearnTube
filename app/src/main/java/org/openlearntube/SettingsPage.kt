@@ -20,7 +20,7 @@ internal val settingsPages=setOf("restore","captions","licenses")
     // Grouped by what the learner came to change; a clearing button sits under the data it clears.
     SettingsGroup("Phụ đề và AI") {
         ListRow("Phụ đề trên máy","Tạo phụ đề cho video không có phụ đề tiếng Anh.",AppIcons.ClosedCaption) { m.openCaptions() }
-        Inset { ForgetAiKeys() }
+        Inset { GeminiKeySetting(); ForgetAiKeys() }
     }
     SettingsGroup("Dữ liệu học") {
         ListRow("Khôi phục dữ liệu học","Nhập lại sổ từ và lịch ôn từ bản sao lưu.",AppIcons.History) { m.navigate("restore") }

@@ -143,7 +143,8 @@ private fun contentMax(page:String)=when(page) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val window=maxWidth
             val width=WidthClass.of(window)
-            CompositionLocalProvider(LocalWidthClass provides width) {
+            val openSettings:()->Unit={ m.closeLookup(false); m.message=""; m.openSettings() }
+            CompositionLocalProvider(LocalWidthClass provides width,LocalOpenSettings provides openSettings) {
                 androidx.compose.material3.Surface(Modifier.fillMaxSize(),color=androidx.compose.material3.MaterialTheme.colorScheme.background) {
                     val topLevel=isTopLevel(m.page)
                     val insets=WindowInsets.safeDrawing
