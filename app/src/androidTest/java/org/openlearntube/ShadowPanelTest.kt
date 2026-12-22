@@ -33,4 +33,14 @@ class ShadowPanelTest {
             ui.onNodeWithText("Ghi giọng của tôi").assertDoesNotExist()
         } finally { file.delete() }
     }
+
+    @Test fun liveTalkIsClosedAndWithoutConsentByDefault() {
+        ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { GeminiLive("How are you?") } }
+        ui.onNodeWithContentDescription("Đồng ý gửi giọng nói trực tiếp của tôi").assertDoesNotExist()
+        ui.onNodeWithText("Luyện nói trực tiếp (Gemini)").performClick()
+        ui.onNodeWithContentDescription("Đồng ý gửi giọng nói trực tiếp của tôi").assertIsOff()
+        ui.onNodeWithText("Bắt đầu nói chuyện").assertDoesNotExist()
+        ui.onNodeWithText("Đóng luyện nói trực tiếp").performScrollTo().performClick()
+        ui.onNodeWithText("How are you?").assertDoesNotExist()
+    }
 }

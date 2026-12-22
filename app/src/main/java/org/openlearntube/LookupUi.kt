@@ -255,6 +255,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,draftSession) { draftSession.proposal=it } }
         key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id) }
+        key(s.cue,m.video?.id) { GeminiLive(s.cue.text) }
         if(inlineActions) {
             HorizontalDivider()
             LookupActions(m,close)

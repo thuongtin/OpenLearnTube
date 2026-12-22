@@ -10,6 +10,7 @@ internal object GeminiModels {
     const val BETTER="gemini-helium"
     const val TRANSCRIBE="gemini-transcribe-1"
     const val SPEECH="gemini-3.8-flash-lite-tts"
+    const val LIVE="gemini-live-1"
 }
 internal const val GEMINI_HOST="generativelanguage.googleapis.com"
 internal const val GEMINI_API_REVISION="2026-05-20"
@@ -90,6 +91,7 @@ internal fun aiFailureMessage(e:Exception)=when(e) {
         in 500..599 -> "Dịch vụ AI đang lỗi. Thử lại sau."
         else -> "Không hoàn tất (mã ${e.code})."
     }
+    is LiveRefused -> "Gemini không mở phiên nói. Kiểm tra khóa API và hạn mức."
     is AiIncomplete -> "AI không trả lời trọn vẹn, có thể nội dung bị chặn."
     is org.json.JSONException,is IllegalArgumentException -> "Câu trả lời hoặc yêu cầu không đúng định dạng."
     is IOException -> "Không kết nối được hoặc quá thời gian. Kiểm tra mạng."
