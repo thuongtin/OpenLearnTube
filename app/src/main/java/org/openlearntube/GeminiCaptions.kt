@@ -10,7 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-internal const val GEMINI_HOST="generativelanguage.googleapis.com"
 internal const val GEMINI_MODEL="gemini-3.1-flash-lite"
 
 internal fun parseSegments(raw:String,offset:Long,duration:Long):List<Line> {
@@ -71,7 +70,7 @@ internal fun readGeminiResponse(response:JSONObject,offset:Long,duration:Long):L
     if(!open) return
     val ctx=LocalContext.current
     val permission=rememberCaptionPermission()
-    Text("Tắt mặc định. Khi xác nhận, âm thanh của cả bài «${v.title}» được chia đoạn gửi đến Google ($GEMINI_HOST), không gửi mic. Tối đa 60 phút. Có thể mất phí và Google có thể lưu nội dung theo điều khoản tài khoản. Gemini tạo lời EN ước tính, Cohere căn từ trên máy. Hủy sẽ dừng các đoạn tiếp theo.")
+    Text("Tắt mặc định. Khi xác nhận, âm thanh của cả bài «${v.title}» được chia đoạn gửi đến Google ($GEMINI_HOST), không gửi mic. Tối đa 60 phút. Có thể mất phí và Google có thể lưu nội dung theo điều khoản tài khoản. Gemini tạo lời EN ước tính, Cohere căn từ trên máy. Hủy sẽ dừng các đoạn tiếp theo. $GEMINI_DATA_USE")
     AiConsent(GEMINI_HOST,"Gửi âm thanh bài này đến Google",!CaptionJobs.running) {
         withContext(Dispatchers.Main) {
             permission {
@@ -98,7 +97,7 @@ internal fun readGeminiResponse(response:JSONObject,offset:Long,duration:Long):L
         if(!CaptionJobs.running) scope.launch {
             message=try {
                 withContext(Dispatchers.IO) {
-                    (Tutor.entries.map { it.host }+GEMINI_HOST).forEach { AiVault(ctx,it).forget() }
+                    (Tutor.entries.map { it.host }+GEMINI_HOST).distinct().forEach { AiVault(ctx,it).forget() }
                 }
                 "Đã xóa các khóa AI."
             } catch(_:Exception) { "Chưa xóa hết khóa." }

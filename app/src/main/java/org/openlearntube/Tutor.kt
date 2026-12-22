@@ -4,12 +4,18 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import java.io.IOException
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
@@ -21,10 +27,12 @@ import org.json.JSONObject
 internal fun validModelId(value:String)=value.length in 1..512 && value.all { it.code in 33..126 }
 
 internal enum class Tutor(val host:String,val path:String) {
+    Gemini(GEMINI_HOST,"v1beta/interactions"),
     OpenAI("api.openai.com","v1/chat/completions"),
     Anthropic("api.anthropic.com","v1/messages");
 
-    fun request(model:String,term:String,line:String,history:List<Turn> = emptyList(),question:String=""):JSONObject {
+    fun request(model:String,term:String,line:String,history:List<Turn> = emptyList(),question:String="",
+        schema:JSONObject?=null):JSONObject {
         require(validModelId(model))
         require(term.isNotBlank() && line.length<=4000 && line.contains(term))
         val data=JSONObject().put("term",term).put("sentence",line)
@@ -38,6 +46,10 @@ internal enum class Tutor(val host:String,val path:String) {
             add("assistant",turn.reply)
         }
         add("user",user(question))
+        if(this==Gemini) return interactionRequest(model,List(messages.length()) {
+            val message=messages.getJSONObject(it)
+            message.getString("role") to message.getString("content")
+        },schema)
         val body=JSONObject().put("model",model).put("messages",messages)
         if(this==Anthropic) body.put("max_tokens",800) else body.put("max_completion_tokens",1000)
         return body
@@ -45,6 +57,7 @@ internal enum class Tutor(val host:String,val path:String) {
 
     fun answer(body:JSONObject):String {
         val value=when(this) {
+            Gemini -> interactionText(body)
             OpenAI -> body.getJSONArray("choices").getJSONObject(0).getJSONObject("message").get("content")
             Anthropic -> body.getJSONArray("content").getJSONObject(0).also { require(it.getString("type")=="text") }.get("text")
         }
@@ -57,23 +70,39 @@ internal val aiClient=OkHttpClient.Builder().followRedirects(false).followSslRed
     .retryOnConnectionFailure(false).readTimeout(60,TimeUnit.SECONDS).writeTimeout(60,TimeUnit.SECONDS)
     .callTimeout(60,TimeUnit.SECONDS).build()
 
-internal fun aiPost(builder:Request.Builder,payload:JSONObject):JSONObject {
-    val req=builder.post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-    return aiClient.newCall(req).execute().use {
-        check(it.isSuccessful)
-        val src=requireNotNull(it.body).source()
-        require(!src.request(512L*1024))
-        JSONObject(src.readUtf8())
-    }
+private fun Request.Builder.json(payload:JSONObject)=
+    post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+
+private fun readJson(response:Response):JSONObject=response.use {
+    if(!it.isSuccessful) throw AiHttpError(it.code)
+    val src=requireNotNull(it.body).source()
+    require(!src.request(512L*1024))
+    JSONObject(src.readUtf8())
 }
 
-internal fun Tutor.ask(key:String,body:JSONObject):String {
+internal fun aiPost(builder:Request.Builder,payload:JSONObject)=readJson(aiClient.newCall(builder.json(payload)).execute())
+
+/** Like [aiPost], but cancelling the coroutine also cancels the request in flight. */
+internal suspend fun aiCall(builder:Request.Builder,payload:JSONObject,client:OkHttpClient=aiClient):JSONObject =
+    suspendCancellableCoroutine { continuation ->
+        val call=client.newCall(builder.json(payload))
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object:Callback {
+            override fun onFailure(call:Call,e:IOException) { continuation.resumeWithException(e) }
+            override fun onResponse(call:Call,response:Response) {
+                continuation.resumeWith(runCatching { readJson(response) })
+            }
+        })
+    }
+
+internal suspend fun Tutor.ask(key:String,body:JSONObject):String {
     val req=Request.Builder().url("https://$host/$path")
     when(this) {
+        Tutor.Gemini -> req.header("x-goog-api-key",key).header("Api-Revision",GEMINI_API_REVISION)
         Tutor.OpenAI -> req.header("Authorization","Bearer $key")
         Tutor.Anthropic -> req.header("x-api-key",key).header("anthropic-version","2023-06-01")
     }
-    return answer(aiPost(req,body))
+    return answer(aiCall(req,body))
 }
 
 // One AES key per fixed destination. Only ciphertext and IV enter app-private preferences.

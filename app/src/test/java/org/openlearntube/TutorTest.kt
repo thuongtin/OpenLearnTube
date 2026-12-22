@@ -16,7 +16,7 @@ class TutorTest {
         val turns=(1..8).map { Turn("q$it","a$it") }
         val recent=decodeTurns(encodeTurns(turns))
         assertEquals(turns.takeLast(5),recent)
-        for(provider in Tutor.entries) {
+        for(provider in Tutor.entries-Tutor.Gemini) {
             val messages=provider.request("model","go","I go",recent,"why?").getJSONArray("messages")
             assertEquals(11,messages.length())
             assertEquals("assistant",messages.getJSONObject(9).getString("role"))
@@ -34,7 +34,7 @@ class TutorTest {
     }
     @Test fun mapping() {
         val random=Random(409)
-        for(provider in Tutor.entries) repeat(200) {
+        for(provider in Tutor.entries-Tutor.Gemini) repeat(200) {
             val word="term"+random.nextInt()
             val line="He said \"$word\".\nXin chào!"
             val req=provider.request("model",word,line)
