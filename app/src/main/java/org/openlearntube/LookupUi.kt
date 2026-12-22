@@ -2,7 +2,9 @@ package org.openlearntube
 
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
+import android.os.Build
 import android.view.Gravity
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,7 +67,14 @@ import kotlin.coroutines.EmptyCoroutineContext
             // The dialog decor can report the entire display, including the clipped system-bar area.
             Dialog(onDismissRequest=close,properties=DialogProperties(dismissOnClickOutside=false,usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
                 val window=(LocalView.current.parent as? DialogWindowProvider)?.window
-                SideEffect { window?.setGravity(Gravity.BOTTOM) }
+                // Cover a side cutout as the activity window does. Otherwise the window starts after the
+                // cutout while keeping the display width, which clips the end of the sheet.
+                SideEffect {
+                    window?.setGravity(Gravity.BOTTOM)
+                    if(window!=null && Build.VERSION.SDK_INT>=Build.VERSION_CODES.P) window.attributes=window.attributes.apply {
+                        layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
                 // The bottom-anchored window stays under the keyboard and the sheet pads the keyboard
                 // away, so the sheet grows by the keyboard height to keep its room above it. While
                 // typing it takes the whole lesson height, which leaves room to edit with the save
