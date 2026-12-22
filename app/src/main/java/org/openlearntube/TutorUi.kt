@@ -8,59 +8,97 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 // Kept by Desk for one lookup only. Never put API credentials in saved state.
 internal class TutorSession(private val scope:CoroutineScope) {
     var expanded by mutableStateOf(false)
-    var provider by mutableStateOf(Tutor.OpenAI)
+    var provider by mutableStateOf(Tutor.Gemini)
     var suggest by mutableStateOf(false)
+    var quiz by mutableStateOf(false)
+    var question by mutableStateOf<AiQuestion?>(null)
+    var picked by mutableStateOf<Int?>(null)
     var proposal by mutableStateOf<CardDraft?>(null)
     var draft by mutableStateOf("")
-    var model by mutableStateOf("")
+    var model by mutableStateOf(GeminiModels.FAST)
     var answer by mutableStateOf("")
     var loading by mutableStateOf(false)
         private set
+
+    private var job:Job?=null
+
+    fun cancel() { job?.cancel() }
+
+    fun clearResult() {
+        answer=""
+        question=null
+        picked=null
+    }
 
     fun submit(block:suspend ()->String) {
         if(loading) return
         loading=true
         answer=""
-        scope.launch {
+        job=scope.launch {
             try { answer=withContext(Dispatchers.IO) { block() } }
             catch(e:CancellationException) { throw e }
-            catch(_:Exception) { answer="Không hoàn tất. Kiểm tra khóa, model và kết nối." }
+            catch(e:Exception) { answer=aiFailureMessage(e) }
             finally { loading=false }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun TutorPanel(term:String,line:String,session:TutorSession,onSuggestion:((CardDraft)->Unit)?=null) {
     val expanded=session.expanded
     StudyButton(if(expanded) "Đóng trợ giảng" else "Trợ giảng AI"){ session.expanded=!expanded }
     if(!expanded) return
     val provider=session.provider
     Text("Tắt mặc định. Chỉ gửi khi bạn xác nhận từng lần. Dịch vụ có thể tính phí.")
-    for(option in Tutor.entries) {
-        StudyButton(option.name,enabled=option!=provider && !session.loading){ session.draft=""; session.provider=option; session.model=""; session.answer="" }
-    }
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { for(option in Tutor.entries) {
+        StudyButton(option.name,enabled=option!=provider && !session.loading){ session.draft=""; session.provider=option; session.clearResult()
+            session.model=if(option==Tutor.Gemini) GeminiModels.FAST else "" }
+    } }
     key(provider,term,line) {
         val model=session.model
         Text("Tới ${provider.host}: từ hoặc cụm «$term» và câu sau, theo tác vụ đã chọn. Không gửi âm thanh.")
         Text(line)
-        OutlinedTextField(model,{ session.model=it; session.answer="" },Modifier.fillMaxWidth(),enabled=!session.loading,singleLine=true,label={Text("Model ID")})
-        val suggest=session.suggest
-        if(onSuggestion!=null) StudyButton(if(suggest) "Quay lại hội thoại" else "Gợi ý thẻ bằng AI",enabled=!session.loading) {
+        if(provider==Tutor.Gemini) {
+            Text(GEMINI_DATA_USE)
+            val better=model==GeminiModels.BETTER
+            StudyButton(if(better) "Dùng model nhanh, rẻ hơn" else "Chất lượng cao hơn (tốn phí hơn)",enabled=!session.loading) {
+                session.model=if(better) GeminiModels.FAST else GeminiModels.BETTER
+                session.clearResult()
+            }
+        }
+        OutlinedTextField(model,{ session.model=it; session.clearResult() },Modifier.fillMaxWidth(),enabled=!session.loading,singleLine=true,label={Text("Model ID")})
+        val suggest=session.suggest && onSuggestion!=null
+        val quiz=session.quiz && !suggest
+        if(onSuggestion!=null && !quiz) StudyButton(if(suggest) "Quay lại hội thoại" else "Gợi ý thẻ bằng AI",enabled=!session.loading) {
             session.suggest=!suggest
-            session.answer=""
+            session.clearResult()
+        }
+        if(!suggest) StudyButton(if(quiz) "Quay lại hội thoại" else "Câu hỏi luyện tập bằng AI",enabled=!session.loading) {
+            session.quiz=!quiz
+            session.clearResult()
         }
         if(suggest && onSuggestion!=null) {
             Text("Chỉ gửi từ và câu trên để xin nghĩa, ví dụ và ghi chú. Không gửi hội thoại hoặc ghi chú riêng. AI có thể sai.")
             AiConsent(provider.host,"Xác nhận gửi tới ${provider.name}",validModelId(model),session) { secret ->
-                val body=provider.request(model,term,line,question=CARD_REQUEST)
+                val body=provider.request(model,term,line,question=CARD_REQUEST,schema=cardSchema())
                 val proposal=parseDraft(provider.ask(secret,body))
                 withContext(Dispatchers.Main) { onSuggestion(proposal) }
                 "Xem bản nháp ở trên. Chưa lưu."
+            }
+        } else if(quiz) {
+            Text("Chỉ gửi từ và câu trên để tạo một câu hỏi. Không ghi vào sổ từ hay lịch ôn. AI có thể sai.")
+            session.question?.let { AiQuestionView(it,session.picked) { choice -> session.picked=choice } }
+            AiConsent(provider.host,"Tạo câu hỏi với ${provider.name}",validModelId(model),session) { secret ->
+                val body=provider.request(model,term,line,question=QUIZ_REQUEST,schema=questionSchema())
+                val question=parseQuestion(provider.ask(secret,body))
+                withContext(Dispatchers.Main) { session.picked=null; session.question=question }
+                ""
             }
         } else {
             Conversation(term,line,session,provider,model)
@@ -106,12 +144,12 @@ internal class TutorSession(private val scope:CoroutineScope) {
         val selected=provider
         val requestedModel=model
         AiConsent(provider.host,"Gửi tới ${provider.name}",ready && validModelId(model),session) { secret ->
-            val reply=selected.ask(secret,selected.request(requestedModel,term,line,history,question))
+            val turn=selected.turn(secret,selected.request(requestedModel,term,line,history,question),question)
             withContext(Dispatchers.Main) {
                 synchronized(prefs) {
                     if((prefs.getString(id,null) ?: "[]")!=snapshot) "Hội thoại đã thay đổi. Vui lòng thử lại."
                     else {
-                        prefs.edit().putString(id,encodeTurns(history+Turn(question,reply))).apply()
+                        prefs.edit().putString(id,encodeTurns(history+turn)).apply()
                         session.draft=""
                         ""
                     }
@@ -140,7 +178,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
         scope.launch {
             try { result=withContext(Dispatchers.IO){ block() } }
             catch(e:CancellationException) { throw e }
-            catch(_:Exception) { result="Không hoàn tất. Kiểm tra khóa, model và kết nối." }
+            catch(e:Exception) { result=aiFailureMessage(e) }
             finally { working=false }
         }
     }
@@ -164,6 +202,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
         StudyButton("Xóa khóa",enabled=!busy){ session?.answer=""; runTask { vault.forget(); saved=false; "Đã xóa khóa." } }
     }
     if(busy) Text("Đang xử lý…")
+    if(session?.loading==true) StudyButton("Hủy yêu cầu") { session.cancel() }
     if(result.isNotEmpty()) Text(result)
     session?.answer?.takeIf { it.isNotEmpty() }?.let { Text(it) }
 }

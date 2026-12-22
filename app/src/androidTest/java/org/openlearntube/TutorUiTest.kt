@@ -40,11 +40,23 @@ class TutorUiTest {
         ui.onNodeWithText("Explain the verb").assertExists()
         ui.onNodeWithText("Retained answer").assertExists()
     }
+    @Test fun aiQuestionRevealsTheAnswerAfterOnePick() {
+        val picked=androidx.compose.runtime.mutableStateOf<Int?>(null)
+        ui.setContent { Column { AiQuestionView(AiQuestion("Chọn nghĩa",listOf("a","b","c","d"),1,"Vì vậy"),picked.value) { picked.value=it } } }
+        ui.onNodeWithText("Vì vậy").assertDoesNotExist()
+        ui.onNodeWithText("c").performClick()
+        ui.onNodeWithText("Chưa đúng.").assertExists()
+        ui.onNodeWithText("b (đáp án đúng)").assertExists()
+        ui.onNodeWithText("d").assertIsNotEnabled()
+    }
     @Test fun closedByDefaultAndDisclosesDestination() {
         val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
         ui.setContent { Column { TutorPanel("go","I go home.",session) } }
         ui.onNodeWithText("Khóa API").assertDoesNotExist()
         ui.onNodeWithText("Trợ giảng AI").performClick()
+        ui.onNodeWithText("Tới generativelanguage.googleapis.com",substring=true).assertExists()
+        ui.onNodeWithText(GEMINI_DATA_USE).assertExists()
+        ui.onNodeWithText("OpenAI").performClick()
         ui.onNodeWithText("Tới api.openai.com",substring=true).assertExists()
         ui.onNodeWithText("Anthropic").performClick()
         ui.onNodeWithText("Tới api.anthropic.com",substring=true).assertExists()
