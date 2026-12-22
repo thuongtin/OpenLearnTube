@@ -254,8 +254,10 @@ import kotlin.coroutines.EmptyCoroutineContext
             label={Text("Ghi chú riêng cho từ trong câu này")})
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,draftSession) { draftSession.proposal=it } }
-        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id) }
-        key(s.cue,m.video?.id) { GeminiLive(s.cue.text) }
+        // A live conversation owns the microphone: the shadowing panel neither plays nor records then.
+        var talking by remember(s.cue,m.video?.id) { mutableStateOf(false) }
+        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id,talking) }
+        key(s.cue,m.video?.id) { GeminiLive(s.cue.text) { talking=it } }
         if(inlineActions) {
             HorizontalDivider()
             LookupActions(m,close)

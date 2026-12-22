@@ -27,7 +27,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable internal fun ShadowPanel(source:String?,cue:Line,lesson:String?=source) {
+/** [blocked] is true while something else holds the microphone; the panel then neither plays nor records. */
+@Composable internal fun ShadowPanel(source:String?,cue:Line,lesson:String?=source,blocked:Boolean=false) {
     var expanded by remember { mutableStateOf(false) }
     StudyButton(if(expanded) "Đóng so giọng" else "So giọng theo câu"){ expanded=!expanded }
     if(!expanded) return
@@ -68,8 +69,10 @@ import java.util.concurrent.atomic.AtomicBoolean
     var playing by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     var confirm by remember { mutableStateOf(false) }
     fun silence() { playing?.release(); playing=null }
+    val held by rememberUpdatedState(blocked)
     fun play(clip:File) {
         silence()
+        if(held) return
         try {
             val player=android.media.MediaPlayer()
             playing=player
@@ -99,6 +102,7 @@ import java.util.concurrent.atomic.AtomicBoolean
         }
     }
     val stop=remember { AtomicBoolean() }
+    LaunchedEffect(blocked) { if(blocked) { silence(); job?.cancel() } }
     DisposableEffect(lifecycle,ctx) {
         val noisy=object:android.content.BroadcastReceiver() {
             override fun onReceive(context:android.content.Context,intent:android.content.Intent) {
@@ -142,7 +146,7 @@ import java.util.concurrent.atomic.AtomicBoolean
         }
         Text("Lưu bản ghi mới trên máy đến khi đóng bảng")
         Switch(modifier=Modifier.semantics { contentDescription="Lưu bản ghi mới trên máy" },checked=keep,onCheckedChange={ keep=it },enabled=job==null)
-        StudyButton(if(recording) "Dừng ghi" else "Ghi giọng của tôi",enabled=job==null || recording) {
+        StudyButton(if(recording) "Dừng ghi" else "Ghi giọng của tôi",enabled=!blocked && (job==null || recording)) {
             if(job!=null) stop.set(true)
             else if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                 permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -172,12 +176,12 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
     if(message.isNotEmpty()) Text(message)
     // A sample can arrive after recording has started or the screen was left; it then only stays cached.
-    GeminiVoice(cue.text,take,recording) { if(!recording && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) play(it) }
+    GeminiVoice(cue.text,take,recording || blocked) { if(!recording && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) play(it) }
     Text("Nhật ký câu này: ${clips.size}")
     if(playing!=null) StudyButton("Dừng nghe") { silence() }
     for(clip in clips) {
         val stamp=remember(clip) { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(clip.lastModified())) }
-        StudyButton("Nghe $stamp",enabled=job==null) { play(clip) }
+        StudyButton("Nghe $stamp",enabled=job==null && !blocked) { play(clip) }
         StudyButton("Xóa $stamp",enabled=job==null) { remove(clip) }
     }
     StudyButton("Xóa nhật ký mọi bài",enabled=job==null) { confirm=true }

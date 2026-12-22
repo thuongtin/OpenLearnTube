@@ -4,7 +4,7 @@ import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -22,6 +22,7 @@ class GeminiLiveTest {
         val sent=CopyOnWriteArrayList<String>()
         lateinit var request:Request
         var closed=false
+        @Volatile var aborted=false
         override fun newWebSocket(request:Request,listener:WebSocketListener):WebSocket {
             this.request=request
             val socket=object:WebSocket {
@@ -34,7 +35,7 @@ class GeminiLiveTest {
                 }
                 override fun send(bytes:ByteString)=true
                 override fun close(code:Int,reason:String?):Boolean { closed=true; return true }
-                override fun cancel() { closed=true }
+                override fun cancel() { closed=true; aborted=true }
             }
             listener.onOpen(socket,Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("x").build())
             return socket
@@ -112,6 +113,23 @@ class GeminiLiveTest {
         }
         assertEquals(429,error.code)
     }
+
+    @Test fun cancellingDropsQueuedFramesAndUnblocksTheMicrophoneFirst() { runBlocking {
+        // A microphone that stalls until it is closed.
+        val reading=CountDownLatch(1)
+        val released=CountDownLatch(1)
+        val audio=object:LiveAudio {
+            override fun read(buffer:ByteArray):Int { reading.countDown(); released.await(); return -3 }
+            override fun play(pcm:ByteArray) {}
+            override fun flush() {}
+            override fun close() { released.countDown() }
+        }
+        val server=Server { socket,listener -> listener.say(socket,"""{"setupComplete":{}}""") }
+        val talk=launch(Dispatchers.Default) { liveTalk("k","Hi.",server,{ audio },{},{}) }
+        assertTrue(reading.await(5,TimeUnit.SECONDS))
+        withTimeout(5_000) { talk.cancelAndJoin() }
+        assertTrue(server.aborted)
+    } }
 
     @Test fun theTimeLimitEndsTheSessionAndReleasesTheMicrophone() { runBlocking {
         val audio=Audio()

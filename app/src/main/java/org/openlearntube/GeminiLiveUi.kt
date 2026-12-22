@@ -75,7 +75,16 @@ private class DeviceLiveAudio(ctx:Context,lost:()->Unit):LiveAudio {
     override fun read(buffer:ByteArray)=synchronized(input) {
         if(closed) 0 else recorder.read(buffer,0,buffer.size,AudioRecord.READ_BLOCKING)
     }
-    override fun play(pcm:ByteArray) { synchronized(output) { if(!closed) track.write(pcm,0,pcm.size) } }
+    // Non-blocking writes, so closing never has to wait for a stalled speaker.
+    override fun play(pcm:ByteArray) {
+        var sent=0
+        while(sent<pcm.size && !closed) {
+            val written=synchronized(output) { if(closed) -1 else track.write(pcm,sent,pcm.size-sent,AudioTrack.WRITE_NON_BLOCKING) }
+            if(written<0) return
+            sent+=written
+            if(written==0) Thread.sleep(10)
+        }
+    }
     override fun flush() { if(!closed) { track.pause(); track.flush(); track.play() } }
     override fun close() {
         closed=true
@@ -88,8 +97,11 @@ private class DeviceLiveAudio(ctx:Context,lost:()->Unit):LiveAudio {
     }
 }
 
-/** A spoken conversation about one sentence, closed until asked for. */
-@Composable internal fun GeminiLive(sentence:String) {
+/**
+ * A spoken conversation about one sentence, closed until asked for. [onActive] tells the caller while
+ * a session holds the microphone, so nothing else plays or records into it.
+ */
+@Composable internal fun GeminiLive(sentence:String,onActive:(Boolean)->Unit={}) {
     var open by remember { mutableStateOf(false) }
     StudyButton(if(open) "Đóng luyện nói trực tiếp" else "Luyện nói trực tiếp (Gemini)") { open=!open }
     if(!open) return
@@ -118,8 +130,8 @@ private class DeviceLiveAudio(ctx:Context,lost:()->Unit):LiveAudio {
         onDispose { session.cancel(); lifecycle.removeObserver(observer); ctx.unregisterReceiver(noisy) }
     }
     DisposableEffect(session.loading) {
-        if(session.loading) view.keepScreenOn=true
-        onDispose { view.keepScreenOn=false }
+        if(session.loading) { view.keepScreenOn=true; onActive(true) }
+        onDispose { view.keepScreenOn=false; onActive(false) }
     }
     Text("Tới $GEMINI_HOST: tiếng từ micro trong suốt phiên và câu đang học. Phiên tự kết thúc sau 5 phút. Ước tính khoảng 0,02 đến 0,05 USD mỗi phút, phiên dài tốn hơn mỗi phút. Nói khi Gemini đã dừng. $GEMINI_DATA_USE")
     Text(sentence)

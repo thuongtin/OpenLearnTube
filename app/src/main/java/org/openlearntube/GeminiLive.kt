@@ -29,7 +29,7 @@ private const val SEND_BACKLOG=1L*1024*1024
 /** The server ended the session before it started, which is how a bad key or a spent quota looks. */
 internal class LiveRefused:IOException("Live session refused")
 
-/** Microphone and speaker of one session. [read] and [play] block. */
+/** Microphone and speaker of one session. [read] and [play] block; [close] releases both and ends a pending call. */
 internal interface LiveAudio:AutoCloseable {
     fun read(buffer:ByteArray):Int
     fun play(pcm:ByteArray)
@@ -129,6 +129,7 @@ internal suspend fun liveTalk(key:String,sentence:String,sockets:WebSocket.Facto
                                 val silence=ByteArray(LIVE_CHUNK)
                                 while(isActive) {
                                     val read=opened.read(buffer)
+                                    if(!isActive) break
                                     check(read>=0) { "microphone" }
                                     if(read==0) { delay(10); continue }
                                     if(socket.queueSize()>SEND_BACKLOG) throw IOException("slow network")
@@ -160,11 +161,15 @@ internal suspend fun liveTalk(key:String,sentence:String,sockets:WebSocket.Facto
                     while(replies.tryReceive().isSuccess) Unit
                     replies.close()
                     jobs.forEach { it.cancel() }
+                    // Before the scope waits for the workers: drop unsent microphone frames at once
+                    // (close() would still send them) and unblock their audio calls.
+                    socket.cancel()
+                    device?.close()
+                    device=null
                 }
             }
         }
     } finally {
-        if(!socket.close(1000,null)) socket.cancel()
-        device?.close()
+        socket.cancel()
     }
 }
