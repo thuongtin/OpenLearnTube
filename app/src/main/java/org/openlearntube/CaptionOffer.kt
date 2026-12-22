@@ -40,6 +40,7 @@ internal fun heardOffer(v:Video,lines:List<Line>):HeardOffer? = when {
 
 internal fun stageText(p:CaptionProgress)=when {
     p.cooling!=null -> ThermalGate.text(p.cooling)
+    p.stage==CaptionProgress.Stage.TRANSLATE -> "Gemini đang dịch…"
     p.stage==CaptionProgress.Stage.AUDIO -> "Đang lấy âm thanh của video…"
     p.stage==CaptionProgress.Stage.DECODE -> "Đang chuẩn bị âm thanh…"
     p.stage==CaptionProgress.Stage.LISTEN -> if(p.gemini) "Gemini đang nghe…" else "Model trên máy đang nghe…"
@@ -60,10 +61,11 @@ internal fun stageText(p:CaptionProgress)=when {
             // The stage changes a few times per job; the bar itself is not announced.
             Text(stageText(p),Modifier.semantics { liveRegion=LiveRegionMode.Polite },style=MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(progress={ p.done },Modifier.fillMaxWidth())
-            Actions { StudyButton("Hủy tạo phụ đề",null,Emphasis.Outlined) { m.stopHearing() } }
+            Actions { StudyButton(if(p.translating) "Hủy dịch phụ đề" else "Hủy tạo phụ đề",null,Emphasis.Outlined) { m.stopHearing() } }
         }
         return
     }
+    if(p==null && translatable(v)) key(v.id) { TranslateOffer(m,v) }
     val offer=heardOffer(v,lines) ?: return
     if(!m.hearable(v)) return
     // Gemini listens on Google's side, so it needs neither the on-device model nor a supported processor.

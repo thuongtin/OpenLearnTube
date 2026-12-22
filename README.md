@@ -142,3 +142,5 @@ Trên AVD dành riêng, sau khi cài cả hai APK: đặt OLT_DISPOSABLE_AVD b�
 ### Phụ đề Gemini tùy chọn
 
 Với bài tối đa 60 phút thiếu lời EN, chọn Thử phụ đề Gemini và nhập khóa Google riêng, không cần tải model trên máy. Chỉ khi xác nhận, âm thanh bài được gửi theo đoạn WAV tối đa 30 giây tới generativelanguage.googleapis.com; không gửi mic. Model `gemini-transcribe-1` trả lời và mốc từng từ, có thể sai. Ước tính với khóa trả phí khoảng 0,0032 USD mỗi phút âm thanh; với khóa miễn phí, Google dùng dữ liệu để cải thiện sản phẩm. Xóa khóa trong Cài đặt.
+
+Với bài có lời EN mà nguồn không có lời VI, chọn Dịch phụ đề sang tiếng Việt: sau khi xác nhận, các câu EN được gửi theo lô 40 câu tới Gemini (`gemini-3.5-flash-lite`), không gửi âm thanh. Bản dịch lưu trên máy gắn với đúng bộ câu EN đó; hủy hoặc lỗi giữa chừng thì không lưu gì.
