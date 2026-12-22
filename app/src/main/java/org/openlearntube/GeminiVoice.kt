@@ -126,7 +126,8 @@ internal class SpeechCache(private val dir:File) {
         StudyButton("Nghe giọng mẫu",enabled=!busy) { play(cache.file(sentence)) }
         return
     }
-    val session=remember(feedback) { TutorSession(scope) }
+    // Feedback belongs to one recording: a new take drops the earlier answer and its pending request.
+    val session=remember(feedback,if(feedback) take else null) { TutorSession(scope) }
     DisposableEffect(session) { onDispose { session.cancel() } }
     if(feedback) {
         Text("Tới $GEMINI_HOST: bản ghi giọng của bạn và câu gốc. Nhận xét chỉ để tham khảo, không chấm điểm phát âm. Ước tính dưới 0,01 USD mỗi lần. $GEMINI_DATA_USE")
