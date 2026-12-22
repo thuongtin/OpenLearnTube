@@ -141,7 +141,7 @@ private class DeviceLiveAudio(ctx:Context,lost:()->Unit):LiveAudio {
         Text("Đồng ý gửi giọng nói trực tiếp của tôi")
     }
     if(!granted) StudyButton("Cho phép dùng micro") { permission.launch(Manifest.permission.RECORD_AUDIO) }
-    AiConsent(GEMINI_HOST,"Bắt đầu nói chuyện",agreed && granted,session,cancelLabel="Kết thúc phiên nói",
+    AiConsent(GEMINI_HOST,"Bắt đầu nói chuyện",agreed && granted,session,cancelLabel="Kết thúc phiên nói",purpose="bắt đầu luyện nói",
         busyLabel=if(listening) "Đang trò chuyện, hãy nói tiếng Anh." else "Đang kết nối…") { key ->
         lines=emptyList()
         try {

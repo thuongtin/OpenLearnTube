@@ -117,10 +117,7 @@ internal class SpeechCache(private val dir:File) {
     var feedback by remember { mutableStateOf(false) }
     var agreed by remember { mutableStateOf(false) }
     var made by remember(sentence) { mutableStateOf(cache.file(sentence).isFile) }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        StudyButton("Đọc câu mẫu",enabled=feedback) { feedback=false }
-        StudyButton("Nhận xét giọng tôi",enabled=!feedback) { feedback=true }
-    }
+    SegmentedButtons("Chế độ Gemini",listOf("Đọc câu mẫu","Nhận xét giọng tôi"),if(feedback) 1 else 0) { feedback=it==1 }
     if(!feedback && made) {
         Text("Giọng mẫu đã lưu trên máy, nghe lại không gửi gì và không tốn phí.")
         StudyButton("Nghe giọng mẫu",enabled=!busy) { play(cache.file(sentence)) }

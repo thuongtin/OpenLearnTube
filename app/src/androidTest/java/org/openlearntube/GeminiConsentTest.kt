@@ -13,6 +13,7 @@ class GeminiConsentTest {
         ui.onNodeWithText(GEMINI_HOST,substring=true).assertExists()
         ui.onNodeWithText("Gửi đến Google").assertDoesNotExist()
         ui.onNodeWithText("Lưu khóa trên máy").assertIsNotEnabled()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Cần khóa Gemini để dùng tính năng này.").fetchSemanticsNodes().isNotEmpty() }
     }
     @Test fun offersTheSettingsEntryOnlyWhenAGeminiKeyIsMissing() {
         var opened=0

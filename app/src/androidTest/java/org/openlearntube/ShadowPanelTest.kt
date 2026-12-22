@@ -25,8 +25,12 @@ class ShadowPanelTest {
             // Gemini help stays closed until asked for, and sending the voice needs its own consent.
             ui.onNodeWithText("Đọc câu mẫu").assertDoesNotExist()
             ui.onNodeWithText("Giọng mẫu và nhận xét (Gemini)").performScrollTo().performClick()
-            ui.onNodeWithText("Đọc câu mẫu").assertExists()
+            // The chosen mode is marked as selected, not shown as a locked button.
+            ui.onNodeWithText("Đọc câu mẫu").assertIsSelected().assertIsEnabled()
+            ui.onNodeWithText("Nhận xét giọng tôi").assertIsNotSelected().assertIsEnabled()
             ui.onNodeWithText("Nhận xét giọng tôi").performScrollTo().performClick()
+            ui.onNodeWithText("Nhận xét giọng tôi").assertIsSelected().assertIsEnabled()
+            ui.onNodeWithText("Đọc câu mẫu").assertIsNotSelected().assertIsEnabled()
             ui.onNodeWithContentDescription("Đồng ý gửi bản ghi giọng của tôi").assertIsOff()
             ui.onNodeWithText("Hãy ghi giọng của bạn trước.").assertExists()
             ui.onNodeWithText("Đóng so giọng").performScrollTo().performClick()
@@ -53,6 +57,7 @@ class ShadowPanelTest {
         ui.onNodeWithText("Luyện nói trực tiếp (Gemini)").performClick()
         ui.onNodeWithContentDescription("Đồng ý gửi giọng nói trực tiếp của tôi").assertIsOff()
         ui.onNodeWithText("Bắt đầu nói chuyện").assertDoesNotExist()
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Cần khóa Gemini để bắt đầu luyện nói.").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Đóng luyện nói trực tiếp").performScrollTo().performClick()
         ui.onNodeWithText("How are you?").assertDoesNotExist()
     }
