@@ -183,7 +183,7 @@ private class Confirm(val title:String,val text:String,val label:String="Xóa",v
 }
 
 /** The saved sentence with the saved word or phrase drawn in the primary colour. */
-@Composable private fun highlighted(c:Card):AnnotatedString {
+@Composable internal fun highlighted(c:Card):AnnotatedString {
     val color=MaterialTheme.colorScheme.primary
     return remember(c.sentence,c.lo,c.hi,color) {
         buildAnnotatedString {
@@ -505,76 +505,16 @@ internal val CARD_ACTIONS_NEED=280.dp
     val scroll=key(c?.id,r?.due?.revision,session.count){rememberKeptScrollState()}
     val pad=pagePadding()
     val scheme=MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        if(cards==null || due==null) return@Column
-        if(c==null || r==null) {
+    if(cards==null || due==null) return
+    if(c==null || r==null) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(start=pad,end=pad,bottom=pad),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             if(cards.isEmpty()) EmptyNotebook(m)
             else EmptyState(AppIcons.EventAvailable,"Đã hết thẻ đến hạn.","Thẻ mới lưu sẽ đến hạn ngay. Quiz không đổi lịch ôn.") {
                 StudyButton("Quiz từ sổ từ",AppIcons.HelpOutline,Emphasis.Filled) { m.navigate("quiz") }
                 StudyButton("Về Hôm nay") { m.navigate("home") }
             }
-            return@Column
         }
-        val turn=session.count
-        var flip by rememberSaveable(c.id,r.due?.revision,turn){mutableStateOf(false)}
-        LaunchedEffect(c.id,c.gloss,flip,m.showIpa) { if(flip && m.showIpa) m.requestCardIpa(listOf(c)) }
-        Text("Thẻ ${turn+1} / ${session.total(due.orEmpty(),known)}",style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
-        if(r.repeat) Text("Ôn lại thẻ vừa quên. Lượt này không đổi lịch ôn.",style=MaterialTheme.typography.bodyMedium,color=scheme.onSurfaceVariant)
-        // The prompt stays above the answer, so the learner compares what they recalled with the gap.
-        ReviewFront(c,remember(c,cards){oneLine(c.cloze(cards))}) { m.playCardSentence(c) }
-        // The prompt with its meaning and listen button can fill a small screen, so a flip brings the answer and
-        // sentence up. Only on the tap: a restored page keeps the learner's own scroll position.
-        val back=remember { BringIntoViewRequester() }
-        var bring by remember { mutableStateOf(false) }
-        LaunchedEffect(bring) { if(bring) { back.bringIntoView(); bring=false } }
-        if(!flip) {
-            StudyButton("Lật thẻ",emphasis=Emphasis.Filled,modifier=Modifier.fillMaxWidth()) { flip=true;bring=true }
-            return@Column
-        }
-        val answer:@Composable (Modifier)->Unit={ mod ->
-            SectionCard(mod,padding=24.dp) {
-                Eyebrow("Đáp án")
-                Text(c.word(),style=StudyType.term)
-                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
-                Text(c.gloss,style=MaterialTheme.typography.titleMedium)
-                if(c.note.isNotBlank()) Text("Ghi chú: ${c.note}")
-            }
-        }
-        val source:@Composable (Modifier)->Unit={ mod ->
-            SectionCard(mod,padding=24.dp) {
-                Eyebrow("Câu gốc")
-                Text(highlighted(c),style=StudyType.source)
-                Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-                StudyButton("Nghe lại đoạn gốc",AppIcons.Replay,Emphasis.Tonal) { m.playCardSentence(c) }
-            }
-        }
-        Column(Modifier.bringIntoViewRequester(back),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            if(LocalWidthClass.current==WidthClass.Expanded) Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                answer(Modifier.weight(1f).fillMaxHeight());source(Modifier.weight(1f).fillMaxHeight())
-            } else { answer(Modifier);source(Modifier) }
-        }
-        Text("Bạn nhớ thẻ này thế nào?",Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
-        FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=3) {
-            listOf(Triple("Quên",2,Emphasis.Outlined),Triple("Khó",3,Emphasis.Tonal),Triple("Nhớ",5,Emphasis.Filled)).forEach { (label,q,look) ->
-                StudyButton(label,emphasis=look,modifier=Modifier.weight(1f)) {
-                    // A second tap before the next card is drawn must not grade the next turn too.
-                    if(sitting.on(day).count!=turn) return@StudyButton
-                    r.due?.let { m.sentGrades+=it }
-                    sitting.update(day) { it.graded(r,q) }
-                    r.due?.let { d -> m.work {
-                        // An unsaved grade leaves the card due, so the sitting offers it again instead of hiding it.
-                        try { m.dao.grade(c.id,d.revision,q) }
-                        catch(e:Exception) {
-                            // The page may have been recreated since the tap, leaving [sitting] stale. Leaving the
-                            // sent grades makes App take the mark back in the current sitting as well.
-                            if(e !is CancellationException) { sitting.update(day) { it.failed(r) }; m.sentGrades-=d }
-                            throw e
-                        }
-                    } }
-                }
-            }
-        }
-    }
+    } else ReviewTurnView(m,cards,c,r,session.count,session.total(due,known),scroll,sitting,day)
 }
 
 /**

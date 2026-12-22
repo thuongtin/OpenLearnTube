@@ -44,6 +44,7 @@ import org.openlearntube.ui.LocalWidthClass
 import org.openlearntube.ui.OpenLearnTubeTheme
 import org.openlearntube.ui.WidthClass
 import org.openlearntube.ui.rememberKeptScrollState
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.*
 import com.google.common.util.concurrent.ListenableFuture
@@ -150,8 +151,11 @@ private fun contentMax(page:String)=when(page) {
                     // frame switches between bar and rail, so its saved state is restored in place.
                     Row(Modifier.fillMaxSize()) {
                         val rail=topLevel && width!=WidthClass.Compact
+                        // A side cutout or side navigation bar pads inside the rail, so it widens the rail
+                        // instead of squeezing the labels.
+                        val startInset=insets.asPaddingValues().calculateStartPadding(LocalLayoutDirection.current)
                         if(rail) NavigationRail(
-                            Modifier.width(railWidth(window)).testTag("navigation-rail"),
+                            Modifier.width(railWidth(window)+startInset).testTag("navigation-rail"),
                             containerColor=androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
                             windowInsets=insets.only(WindowInsetsSides.Vertical+WindowInsetsSides.Start),
                         ) {
