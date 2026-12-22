@@ -294,7 +294,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
 }
 
 /** The transcript heading with the caption track badge. */
-@Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false,gemini:Boolean=false) {
+@Composable internal fun TranscriptHeader(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false,gemini:Boolean=false,translated:Boolean=false) {
     Column(modifier.fillMaxWidth().padding(top=4.dp,bottom=2.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("Phụ đề cả bài",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
@@ -302,6 +302,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
         }
         if(gemini) Text("Lời do Gemini tạo có thể sai.")
         else if(device) Text(DEVICE_TRACK_NOTE,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(translated) Text("Dòng tiếng Việt do Gemini dịch, có thể sai.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -35,11 +35,13 @@ import java.io.File
 import java.io.IOException
 
 /** What to transcribe: the audio of [source], and the source's own English cues when it has them. */
-data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?,val gemini:Boolean=false)
+data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?,val gemini:Boolean=false,
+    /** English cues to translate; no audio is read then. */
+    val translate:List<Line>?=null)
 
 /** How far a caption job is. [done] is 0 to 1 within the whole job. */
-data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null,val gemini:Boolean=false) {
-    enum class Stage { AUDIO, DECODE, LISTEN, SAVE }
+data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null,val gemini:Boolean=false,val translating:Boolean=false) {
+    enum class Stage { AUDIO, DECODE, LISTEN, TRANSLATE, SAVE }
 }
 
 /** How a caption job ended; [timed] counts the cues that got word timing. */
@@ -65,8 +67,10 @@ internal class CaptionPipeline(
     private val googleKey:(()->String)?=null,
     private val now:()->Long=System::currentTimeMillis,
     private val transcribe:suspend (File,Long,String)->List<HeardWord> = { file,offset,key -> transcribeWindow(file,offset,key) },
+    private val translate:suspend (List<Line>,String,(Float)->Unit)->List<Line> = { lines,key,progress -> translateCues(lines,key,progress=progress) },
 ) {
     suspend fun run(r:CaptionRequest,report:(CaptionProgress)->Unit):CaptionOutcome = withContext(Dispatchers.IO) {
+        if(r.translate!=null) return@withContext translated(r,r.translate,report)
         val model=if(r.gemini) null else store.installed() ?: throw IOException("The caption model is not downloaded")
         work.deleteRecursively()
         check(work.mkdirs()) { "Cannot create $work" }
@@ -127,6 +131,19 @@ internal class CaptionPipeline(
         }
     }
 
+    private suspend fun translated(r:CaptionRequest,en:List<Line>,report:(CaptionProgress)->Unit):CaptionOutcome {
+        fun progress(stage:CaptionProgress.Stage,done:Float)=
+            report(CaptionProgress(r.source,r.title,stage,done.coerceIn(0f,1f),gemini=true,translating=true))
+        val key=requireNotNull(googleKey).invoke()
+        val vi=translate(en,key) { progress(CaptionProgress.Stage.TRANSLATE,it) }
+        currentCoroutineContext().ensureActive()
+        progress(CaptionProgress.Stage.SAVE,1f)
+        withContext(NonCancellable) {
+            dao.timing(WordTiming(r.source,"vi",ORIGIN_TRANSLATION,GeminiModels.FAST,now(),TimedLines.fingerprint(en),TimedLines.encode(vi)))
+        }
+        return CaptionOutcome(r.source,true,"Gemini đã dịch ${vi.size} câu sang tiếng Việt.")
+    }
+
     private suspend fun save(r:CaptionRequest,model:String,heard:List<HeardWord>,cuts:List<Long>):CaptionOutcome {
         if(heard.isEmpty()) return CaptionOutcome(r.source,false,"Không nghe thấy lời nói tiếng Anh trong video này.")
         val own=r.captions
@@ -184,7 +201,18 @@ internal class CaptionPipeline(
  * captions. A stored result is the newest one, so it wins over what an offline pack carries; the
  * pack's copy stays when nothing usable is stored.
  */
-internal suspend fun StudyDao.withHeard(v:Video):Video {
+internal suspend fun StudyDao.withHeard(v:Video):Video = withTranslation(withHeardEnglish(v))
+
+/** A stored translation of exactly these English cues, when the source gives no Vietnamese ones. */
+private suspend fun StudyDao.withTranslation(v:Video):Video {
+    val en=v.en
+    if(v.vi!=null || en==null) return v
+    val row=timing(v.id,"vi",ORIGIN_TRANSLATION)?.takeIf { it.cues==TimedLines.fingerprint(en.lines) } ?: return v
+    val lines=TimedLines.decode(row.body) ?: return v
+    return v.copy(vi=Track("vi",true,lines,row.model))
+}
+
+private suspend fun StudyDao.withHeardEnglish(v:Video):Video {
     val en=v.en
     if(en==null || en.model!=null) {
         val row=timing(v.id,"en",CaptionPipeline.ORIGIN_DEVICE) ?: return v
@@ -228,7 +256,8 @@ object CaptionJobs {
     @Synchronized fun start(ctx:Context,r:CaptionRequest):Boolean {
         if(running || pending!=null) return false
         pending=r
-        _progress.value=CaptionProgress(r.source,r.title,CaptionProgress.Stage.AUDIO,0f,gemini=r.gemini)
+        _progress.value=CaptionProgress(r.source,r.title,if(r.translate!=null) CaptionProgress.Stage.TRANSLATE else CaptionProgress.Stage.AUDIO,0f,gemini=r.gemini,
+            translating=r.translate!=null)
         ContextCompat.startForegroundService(ctx,Intent(ctx,CaptionService::class.java))
         return true
     }
@@ -276,13 +305,14 @@ class CaptionService:Service() {
                     if(t-last>=NOTIFY_MS) { last=t; scope.launch { notify(p) } }
                 } }
             } catch(e:CancellationException) {
-                CaptionOutcome(request.source,false,"Đã hủy tạo phụ đề.")
+                CaptionOutcome(request.source,false,if(request.translate!=null) "Đã hủy dịch phụ đề. Chưa lưu gì." else "Đã hủy tạo phụ đề.")
             } catch(e:OutOfMemoryError) {
                 CaptionOutcome(request.source,false,"Máy không đủ bộ nhớ để nghe video này.")
             } catch(e:Exception) {
                 // Class names and the failure kind only: messages can carry stream URLs.
                 android.util.Log.w("OLT-Captions","job failed ${e.javaClass.simpleName} kind=${(e as? AudioFetchFailure)?.kind ?: "NONE"} cause=${e.cause?.javaClass?.simpleName ?: "NONE"}")
-                CaptionOutcome(request.source,false,if(request.gemini && e !is AudioFetchFailure)
+                CaptionOutcome(request.source,false,if(request.translate!=null)
+                    "Không dịch được phụ đề. "+aiFailureMessage(e) else if(request.gemini && e !is AudioFetchFailure)
                     "Không tạo được lời Gemini. "+aiFailureMessage(e) else failureText(e))
             }
             CaptionJobs.job=null
@@ -322,6 +352,7 @@ class CaptionService:Service() {
             p.stage==CaptionProgress.Stage.AUDIO -> "Đang lấy âm thanh…"
             p.stage==CaptionProgress.Stage.DECODE -> "Đang đọc âm thanh…"
             p.stage==CaptionProgress.Stage.LISTEN -> "Đang nghe lời nói…"
+            p.stage==CaptionProgress.Stage.TRANSLATE -> "Đang dịch phụ đề…"
             else -> "Đang lưu…"
         }
         return NotificationCompat.Builder(this,CHANNEL)
