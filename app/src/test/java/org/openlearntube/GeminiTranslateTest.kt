@@ -72,4 +72,10 @@ class GeminiTranslateTest {
         assertEquals(GeminiModels.FAST,body.getString("model"))
         assertEquals("application/json",body.getJSONObject("response_format").getString("mime_type"))
     }
+
+    @Test fun nestedCuesKeepTheirOwnTranslation() {
+        val vi=listOf(Line(1000,5000,"Mot"),Line(2000,3000,"Hai"))
+        assertEquals("Hai",Transcript.translation(Line(2000,3000,"Two"),vi)?.text)
+        assertEquals("Mot",Transcript.translation(Line(1000,5000,"One"),vi)?.text)
+    }
 }

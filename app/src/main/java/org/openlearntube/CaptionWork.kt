@@ -203,13 +203,22 @@ internal class CaptionPipeline(
  */
 internal suspend fun StudyDao.withHeard(v:Video):Video = withTranslation(withHeardEnglish(v))
 
-/** A stored translation of exactly these English cues, when the source gives no Vietnamese ones. */
+/**
+ * A stored translation of exactly these English cues, when the source gives no Vietnamese ones. A
+ * generated track already on the video is checked again, since the English cues may have changed.
+ */
 private suspend fun StudyDao.withTranslation(v:Video):Video {
     val en=v.en
-    if(v.vi!=null || en==null) return v
-    val row=timing(v.id,"vi",ORIGIN_TRANSLATION)?.takeIf { it.cues==TimedLines.fingerprint(en.lines) } ?: return v
-    val lines=TimedLines.decode(row.body) ?: return v
-    return v.copy(vi=Track("vi",true,lines,row.model))
+    val generated=geminiCaptions(v.vi?.model)
+    if(en==null || (v.vi!=null && !generated)) return v
+    val row=timing(v.id,"vi",ORIGIN_TRANSLATION)
+    if(row!=null && row.cues==TimedLines.fingerprint(en.lines)) {
+        val lines=TimedLines.decode(row.body)
+        if(lines!=null) return v.copy(vi=Track("vi",true,lines,row.model))
+    }
+    // With nothing stored, as for an imported pack, a translation stays only on its own cue times.
+    val times=en.lines.mapTo(HashSet()) { it.start to it.end }
+    return if(generated && (row!=null || v.vi?.lines.orEmpty().any { (it.start to it.end) !in times })) v.copy(vi=null) else v
 }
 
 private suspend fun StudyDao.withHeardEnglish(v:Video):Video {

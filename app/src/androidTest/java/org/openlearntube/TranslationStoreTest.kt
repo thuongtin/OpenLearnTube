@@ -36,5 +36,11 @@ import java.io.File
         assertNull(db.dao().withHeard(video(listOf(Line(0,900,"Changed.")))).vi)
         val source=Track("vi",false,listOf(Line(0,900,"Nguồn")))
         assertEquals(source,db.dao().withHeard(video(en,source)).vi)
+        // The English cues changed under an attached translation, so it is dropped.
+        assertNull(db.dao().withHeard(video(listOf(Line(0,900,"Changed.")),shown)).vi)
+        // A pack's translation with nothing stored stays only on matching cue times.
+        val packed=Video("pack","Pack",null,null,false,Track("en",false,en),shown)
+        assertEquals(shown,db.dao().withHeard(packed).vi)
+        assertNull(db.dao().withHeard(packed.copy(en=Track("en",false,listOf(Line(50,950,"Hello."))))).vi)
     } }
 }

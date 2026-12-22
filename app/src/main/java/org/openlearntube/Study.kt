@@ -82,7 +82,9 @@ object Transcript {
     fun around(lines: List<Line>, time: Long): Pair<Line?, Line?> =
         lines.filter { it.end <= time }.fold(null as Line?) { best, l -> if(best==null || l.end >= best.end) l else best } to
             lines.firstOrNull { it.start > time }
-    fun translation(en: Line, vi: List<Line>): Line? = vi.maxByOrNull { overlap(it, en) }?.takeIf { overlap(it, en) > 0 }
+    /** The line with the cue's own times, else the one sharing most of it: nested cues tie on overlap. */
+    fun translation(en: Line, vi: List<Line>): Line? = vi.firstOrNull { it.start == en.start && it.end == en.end }
+        ?: vi.maxByOrNull { overlap(it, en) }?.takeIf { overlap(it, en) > 0 }
     private fun overlap(a: Line, b: Line) = minOf(a.end,b.end) - maxOf(a.start,b.start)
 }
 
