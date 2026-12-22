@@ -82,7 +82,7 @@ import org.openlearntube.ui.Dimens
  * A row of mutually exclusive buttons. Each segment is a button that reports whether it is
  * selected; the group is read with its label first.
  */
-@Composable internal fun SegmentedButtons(groupLabel:String,options:List<String>,selected:Int,modifier:Modifier=Modifier,onSelect:(Int)->Unit) {
+@Composable internal fun SegmentedButtons(groupLabel:String,options:List<String>,selected:Int,modifier:Modifier=Modifier,enabled:Boolean=true,onSelect:(Int)->Unit) {
     val scheme=MaterialTheme.colorScheme
     val shape=RoundedCornerShape(50)
     Row(modifier.fillMaxWidth().semantics { isTraversalGroup=true;contentDescription=groupLabel }
@@ -93,13 +93,13 @@ import org.openlearntube.ui.Dimens
             if(index>0) Box(Modifier.width(1.dp).fillMaxHeight().background(scheme.outline))
             Row(
                 Modifier.weight(1f).semantics { this.selected=on }
-                    .buttonSemantics(label,true,remember { ButtonFocus() },onClick=click)
+                    .buttonSemantics(label,enabled,remember { ButtonFocus() },onClick=click)
                     .heightIn(min=Dimens.touch).background(if(on) scheme.secondaryContainer else scheme.surface)
-                    .clickable(onClick=click).padding(horizontal=8.dp,vertical=6.dp),
+                    .clickable(enabled=enabled,onClick=click).padding(horizontal=8.dp,vertical=6.dp),
                 verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
             ) {
-                val color=if(on) scheme.onSecondaryContainer else scheme.onSurface
+                val color=if(!enabled) scheme.onSurface.copy(alpha=.38f) else if(on) scheme.onSecondaryContainer else scheme.onSurface
                 if(on) TextIcon(Icons.Outlined.Check,18.dp,tint=color)
                 Text(label,style=MaterialTheme.typography.labelLarge,color=color,textAlign=TextAlign.Center)
             }

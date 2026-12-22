@@ -56,10 +56,13 @@ internal class TutorSession(private val scope:CoroutineScope) {
     if(!expanded) return
     val provider=session.provider
     Text("Tắt mặc định. Chỉ gửi khi bạn xác nhận từng lần. Dịch vụ có thể tính phí.")
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) { for(option in Tutor.entries) {
-        StudyButton(option.name,enabled=option!=provider && !session.loading){ session.draft=""; session.provider=option; session.clearResult()
-            session.model=if(option==Tutor.Gemini) GeminiModels.FAST else "" }
-    } }
+    SegmentedButtons("Nhà cung cấp AI",Tutor.entries.map { it.name },provider.ordinal,enabled=!session.loading) { index ->
+        val option=Tutor.entries[index]
+        if(option!=provider) {
+            session.draft=""; session.provider=option; session.clearResult()
+            session.model=if(option==Tutor.Gemini) GeminiModels.FAST else ""
+        }
+    }
     key(provider,term,line) {
         val model=session.model
         Text("Tới ${provider.host}: từ hoặc cụm «$term» và câu sau, theo tác vụ đã chọn. Không gửi âm thanh.")
@@ -184,6 +187,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
         }
     }
     Text("Khóa API chỉ dùng cho $host, lưu mã hóa trên máy bằng Android Keystore.")
+    val openSettings=LocalOpenSettings.current
     if(!saved) {
         NoSuggestions {
             OutlinedTextField(secret,{ secret=it },Modifier.fillMaxWidth(),enabled=!busy,
@@ -195,6 +199,8 @@ internal class TutorSession(private val scope:CoroutineScope) {
             secret=""
             runTask { vault.save(value); saved=true; "Đã lưu. Chưa gửi dữ liệu." }
         }
+        if(host==GEMINI_HOST && openSettings!=null && !working)
+            StudyButton("Quản lý khóa Gemini trong Cài đặt",emphasis=Emphasis.Text,enabled=!busy,onClick=openSettings)
     } else {
         StudyButton(label,enabled=enabled && !busy){ result=""
             if(session==null) runTask { send(vault.read()) }

@@ -123,6 +123,7 @@ class Desk internal constructor(
     private var captionsFromLesson=false
     /** The lesson's own Back destination, kept while caption settings opened from it are shown. */
     private var captionsPlayerReturn:String?=null
+    private var settingsCaller:Pair<String,String?>?=null
     /** The page Ôn tập returns to: the notebook when it opened review, otherwise Today. */
     private var reviewReturn="home"
     /**
@@ -136,6 +137,7 @@ class Desk internal constructor(
         sharedChannel=null
         leaveSourceRoute()
         stopCardSample()
+        if(destination!="settings" && destination !in settingsPages) settingsCaller=null
         // Back from a player opened above review pops to that same review, which keeps its own way back.
         val poppingToReview=page=="watch" && returnPage=="review"
         if(destination=="review" && !poppingToReview) reviewReturn=if(page=="vocab") "vocab" else "home"
@@ -153,6 +155,12 @@ class Desk internal constructor(
     private fun stopCardSample() {
         player?.takeIf { it.cardSample!=null }?.let { it.engine.pause(); it.continuous() }
     }
+    /** Opens Settings from a place that needs a key, keeping the way back to it. */
+    internal fun openSettings() {
+        if(page=="settings")return
+        settingsCaller=page to returnPage
+        navigate("settings")
+    }
     /** Opens caption settings, from Today or from a lesson that needs the model, keeping the way back. */
     internal fun openCaptions() {
         if(page=="captions")return
@@ -161,6 +169,13 @@ class Desk internal constructor(
         navigate("captions")
     }
     fun back() {
+        val caller=settingsCaller
+        if(page=="settings" && caller!=null) {
+            leaveSourceRoute()
+            page=caller.first; returnPage=caller.second
+            settingsCaller=null
+            return
+        }
         if(page=="captions" && captionsFromLesson) {
             // Back to the lesson that linked here, where captioning can now start.
             leaveSourceRoute()
