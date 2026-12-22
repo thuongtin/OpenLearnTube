@@ -180,6 +180,9 @@ import kotlin.coroutines.EmptyCoroutineContext
         } else null
         checked=true
     }
+    // A live conversation owns the microphone: nothing else in this sheet plays or records then.
+    var talking by remember(s.cue,m.video?.id) { mutableStateOf(false) }
+    LaunchedEffect(talking) { if(talking) tts?.let { withContext(voiceIo) { it.stop() } } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text("Đã tạm dừng ở ${clock(s.position)}",style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
@@ -190,7 +193,7 @@ import kotlin.coroutines.EmptyCoroutineContext
         // The speak button follows the word on its line and wraps below it only when the line is full.
         FlowRow(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(s.term,Modifier.align(Alignment.CenterVertically).semantics { heading() }.focusable(),style=StudyType.term)
-            StudyButton(label,if(checked && selected==null) AppIcons.VolumeOff else AppIcons.VolumeUp,Emphasis.Tonal,checked && selected!=null,
+            StudyButton(label,if(checked && selected==null) AppIcons.VolumeOff else AppIcons.VolumeUp,Emphasis.Tonal,checked && selected!=null && !talking,
                 Modifier.align(Alignment.CenterVertically)) {
                 val engine=tts
                 if(engine!=null && selected!=null && engine.setVoice(selected)==TextToSpeech.SUCCESS)
@@ -254,7 +257,8 @@ import kotlin.coroutines.EmptyCoroutineContext
             label={Text("Ghi chú riêng cho từ trong câu này")})
         OutlinedTextField(m.gloss,m::editGloss,Modifier.fillMaxWidth(),label={Text("Nghĩa đã chọn hoặc ghi riêng")})
         key(s.cue,s.term) { TutorPanel(s.term,s.cue.text,draftSession) { draftSession.proposal=it } }
-        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id) }
+        key(s.cue,m.video?.id) { ShadowPanel(m.video?.audio ?: m.video?.video,s.cue,m.video?.id,talking) }
+        key(s.cue,m.video?.id) { GeminiLive(s.cue.text) { talking=it } }
         if(inlineActions) {
             HorizontalDivider()
             LookupActions(m,close)

@@ -33,4 +33,27 @@ class ShadowPanelTest {
             ui.onNodeWithText("Ghi giọng của tôi").assertDoesNotExist()
         } finally { file.delete() }
     }
+
+    @Test fun nothingRecordsWhileSomethingElseHoldsTheMicrophone() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=File.createTempFile("clip",".m4a",ctx.cacheDir)
+        try {
+            ctx.assets.open("sample/audio.m4a").use { input -> file.outputStream().use { input.copyTo(it) } }
+            ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) {
+                ShadowPanel(Uri.fromFile(file).toString(),Line(1000,2000,"test"),blocked=true)
+            } }
+            ui.onNodeWithText("So giọng theo câu").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Gốc:",substring=true).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Ghi giọng của tôi").assertIsNotEnabled()
+        } finally { file.delete() }
+    }
+    @Test fun liveTalkIsClosedAndWithoutConsentByDefault() {
+        ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { GeminiLive("How are you?") } }
+        ui.onNodeWithContentDescription("Đồng ý gửi giọng nói trực tiếp của tôi").assertDoesNotExist()
+        ui.onNodeWithText("Luyện nói trực tiếp (Gemini)").performClick()
+        ui.onNodeWithContentDescription("Đồng ý gửi giọng nói trực tiếp của tôi").assertIsOff()
+        ui.onNodeWithText("Bắt đầu nói chuyện").assertDoesNotExist()
+        ui.onNodeWithText("Đóng luyện nói trực tiếp").performScrollTo().performClick()
+        ui.onNodeWithText("How are you?").assertDoesNotExist()
+    }
 }

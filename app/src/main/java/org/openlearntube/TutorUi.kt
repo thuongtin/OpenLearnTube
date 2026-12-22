@@ -158,7 +158,8 @@ internal class TutorSession(private val scope:CoroutineScope) {
         }
 }
 
-@Composable internal fun AiConsent(host:String,label:String,enabled:Boolean,session:TutorSession?=null,send:suspend (String)->String) {
+@Composable internal fun AiConsent(host:String,label:String,enabled:Boolean,session:TutorSession?=null,
+    cancelLabel:String="Hủy yêu cầu",busyLabel:String="Đang xử lý…",send:suspend (String)->String) {
     val ctx=LocalContext.current
     val vault=remember(host) { AiVault(ctx.applicationContext,host) }
     var saved by remember { mutableStateOf(false) }
@@ -201,8 +202,8 @@ internal class TutorSession(private val scope:CoroutineScope) {
          }
         StudyButton("Xóa khóa",enabled=!busy){ session?.answer=""; runTask { vault.forget(); saved=false; "Đã xóa khóa." } }
     }
-    if(busy) Text("Đang xử lý…")
-    if(session?.loading==true) StudyButton("Hủy yêu cầu") { session.cancel() }
+    if(busy) Text(busyLabel)
+    if(session?.loading==true) StudyButton(cancelLabel) { session.cancel() }
     if(result.isNotEmpty()) Text(result)
     session?.answer?.takeIf { it.isNotEmpty() }?.let { Text(it) }
 }
