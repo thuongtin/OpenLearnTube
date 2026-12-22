@@ -144,12 +144,12 @@ internal class TutorSession(private val scope:CoroutineScope) {
         val selected=provider
         val requestedModel=model
         AiConsent(provider.host,"Gửi tới ${provider.name}",ready && validModelId(model),session) { secret ->
-            val reply=selected.ask(secret,selected.request(requestedModel,term,line,history,question))
+            val turn=selected.turn(secret,selected.request(requestedModel,term,line,history,question),question)
             withContext(Dispatchers.Main) {
                 synchronized(prefs) {
                     if((prefs.getString(id,null) ?: "[]")!=snapshot) "Hội thoại đã thay đổi. Vui lòng thử lại."
                     else {
-                        prefs.edit().putString(id,encodeTurns(history+Turn(question,reply))).apply()
+                        prefs.edit().putString(id,encodeTurns(history+turn)).apply()
                         session.draft=""
                         ""
                     }

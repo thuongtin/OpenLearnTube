@@ -58,6 +58,15 @@ class GeminiApiTest {
         assertEquals("application/json",body.getJSONObject("response_format").getString("mime_type"))
         assertFalse(body.has("messages"))
     }
+    @Test fun thoughtStepsAreResentUnchangedBeforeTheirReply() {
+        val thoughts=interactionThoughts(JSONObject(reply("because")))
+        val history=decodeTurns(encodeTurns(listOf(Turn("old","plain"),Turn("why?","because",thoughts))))
+        val input=Tutor.Gemini.request(GeminiModels.BETTER,"go","I go",history,"and?").getJSONArray("input")
+        assertEquals(listOf("user_input","model_output","user_input","thought","model_output","user_input"),
+            List(input.length()) { input.getJSONObject(it).getString("type") })
+        assertEquals("x",input.getJSONObject(3).getString("signature"))
+        assertFalse(Tutor.OpenAI.request("m","go","I go",history,"and?").toString().contains("signature"))
+    }
     @Test fun keyTravelsInAHeaderAndTheAnswerIsRead() {
         FakeServer("200 OK",reply("Xin chào 👋")).use { server ->
             val request=Request.Builder().url(server.url).header("x-goog-api-key","secret-key")

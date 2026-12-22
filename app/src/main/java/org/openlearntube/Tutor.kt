@@ -49,7 +49,7 @@ internal enum class Tutor(val host:String,val path:String) {
         if(this==Gemini) return interactionRequest(model,List(messages.length()) {
             val message=messages.getJSONObject(it)
             message.getString("role") to message.getString("content")
-        },schema)
+        },schema,history.map { it.thoughts })
         val body=JSONObject().put("model",model).put("messages",messages)
         if(this==Anthropic) body.put("max_tokens",800) else body.put("max_completion_tokens",1000)
         return body
@@ -95,14 +95,18 @@ internal suspend fun aiCall(builder:Request.Builder,payload:JSONObject,client:Ok
         })
     }
 
-internal suspend fun Tutor.ask(key:String,body:JSONObject):String {
+internal suspend fun Tutor.ask(key:String,body:JSONObject)=turn(key,body,"").reply
+
+/** Like [ask], keeping what a follow-up request has to send back with the reply. */
+internal suspend fun Tutor.turn(key:String,body:JSONObject,question:String):Turn {
     val req=Request.Builder().url("https://$host/$path")
     when(this) {
         Tutor.Gemini -> req.header("x-goog-api-key",key).header("Api-Revision",GEMINI_API_REVISION)
         Tutor.OpenAI -> req.header("Authorization","Bearer $key")
         Tutor.Anthropic -> req.header("x-api-key",key).header("anthropic-version","2023-06-01")
     }
-    return answer(aiCall(req,body))
+    val response=aiCall(req,body)
+    return Turn(question,answer(response),if(this==Tutor.Gemini) interactionThoughts(response) else "")
 }
 
 // One AES key per fixed destination. Only ciphertext and IV enter app-private preferences.
@@ -139,16 +143,17 @@ internal class AiVault(ctx:Context,host:String) {
     }
 }
 
-internal data class Turn(val question:String,val reply:String)
+internal data class Turn(val question:String,val reply:String,val thoughts:String="")
 
 internal fun decodeTurns(raw:String):List<Turn> {
     val array=JSONArray(raw)
     return List(array.length()) { index ->
         val pair=array.getJSONArray(index)
-        Turn(pair.getString(0),pair.getString(1))
+        Turn(pair.getString(0),pair.getString(1),pair.optString(2))
     }
 }
 
 internal fun encodeTurns(turns:List<Turn>)=JSONArray().apply {
-    for(turn in turns.takeLast(5)) put(JSONArray().put(turn.question).put(turn.reply))
+    for(turn in turns.takeLast(5)) put(JSONArray().put(turn.question).put(turn.reply)
+        .apply { if(turn.thoughts.isNotEmpty()) put(turn.thoughts) })
 }.toString()

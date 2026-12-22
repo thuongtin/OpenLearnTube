@@ -16,13 +16,23 @@ internal const val GEMINI_DATA_USE="Với khóa miễn phí, Google dùng dữ l
 /**
  * A stateless Interactions API request. Roles are "user" or "assistant"; the whole history is
  * sent each time and `store=false` keeps Google from retaining the interaction.
+ * [thoughts] holds, per assistant message in order, the thought steps returned with it (a JSON array
+ * or ""). Stateless mode requires resending them unchanged, also after switching models.
  */
-internal fun interactionRequest(model:String,messages:List<Pair<String,String>>,schema:JSONObject?=null):JSONObject {
+internal fun interactionRequest(model:String,messages:List<Pair<String,String>>,schema:JSONObject?=null,
+    thoughts:List<String> = emptyList()):JSONObject {
     require(validModelId(model))
     val input=JSONArray()
-    for((role,text) in messages) input.put(JSONObject()
-        .put("type",if(role=="assistant") "model_output" else "user_input")
-        .put("content",JSONArray().put(JSONObject().put("type","text").put("text",text))))
+    var answered=0
+    for((role,text) in messages) {
+        if(role=="assistant") thoughts.getOrNull(answered++)?.takeIf { it.isNotEmpty() }?.let {
+            val steps=JSONArray(it)
+            for(i in 0 until steps.length()) input.put(steps.getJSONObject(i))
+        }
+        input.put(JSONObject()
+            .put("type",if(role=="assistant") "model_output" else "user_input")
+            .put("content",JSONArray().put(JSONObject().put("type","text").put("text",text))))
+    }
     val body=JSONObject().put("model",model).put("store",false).put("input",input)
         .put("generation_config",JSONObject().put("max_output_tokens",4000))
     if(schema!=null) body.put("response_format",
@@ -47,6 +57,17 @@ internal fun interactionText(body:JSONObject):String {
     }
     if(text.isBlank()) throw AiIncomplete()
     return text
+}
+
+/** The response's thought steps as a JSON array, or "" when there are none. */
+internal fun interactionThoughts(body:JSONObject):String {
+    val steps=body.getJSONArray("steps")
+    val thoughts=JSONArray()
+    for(i in 0 until steps.length()) {
+        val step=steps.getJSONObject(i)
+        if(step.getString("type")=="thought") thoughts.put(step)
+    }
+    return if(thoughts.length()==0) "" else thoughts.toString()
 }
 
 internal fun objectSchema(vararg fields:Pair<String,JSONObject>)=JSONObject().put("type","object")
