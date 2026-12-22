@@ -171,7 +171,8 @@ import java.util.concurrent.atomic.AtomicBoolean
         }
     }
     if(message.isNotEmpty()) Text(message)
-    GeminiVoice(cue.text,take,recording,::play)
+    // A sample can arrive after recording has started; it stays cached instead of playing into the take.
+    GeminiVoice(cue.text,take,recording) { if(!recording) play(it) }
     Text("Nhật ký câu này: ${clips.size}")
     if(playing!=null) StudyButton("Dừng nghe") { silence() }
     for(clip in clips) {
