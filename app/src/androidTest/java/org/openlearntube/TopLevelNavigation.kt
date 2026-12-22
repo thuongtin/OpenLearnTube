@@ -47,3 +47,22 @@ internal fun ComposeTestRule.openTab(label: String) {
     }
     onNode(tab).performClick()
 }
+
+/**
+ * Opens the footer's playback menu when the modes are behind it; large text shows them in the page
+ * instead. Returns whether a menu was opened and so has to be closed.
+ */
+internal fun ComposeTestRule.openPlaybackModes():Boolean {
+    val menu=hasText(PLAYBACK_MENU_LABEL) and hasClickAction()
+    if(onAllNodes(menu).fetchSemanticsNodes().isEmpty()) return false
+    onNode(menu).performClick()
+    waitForIdle()
+    return true
+}
+
+/** Closes the menu that [openPlaybackModes] opened. */
+internal fun ComposeTestRule.closePlaybackModes(opened:Boolean) {
+    if(!opened) return
+    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    waitForIdle()
+}

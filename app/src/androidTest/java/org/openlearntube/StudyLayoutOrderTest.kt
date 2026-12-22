@@ -38,7 +38,9 @@ class StudyLayoutOrderTest {
         // The bookmark and the study switch live in the app bar, not below the transcript.
         button("Đánh dấu bài").assertIsDisplayed()
         listen.assertIsEnabled()
+        val menu=ui.openPlaybackModes()
         button("Lặp câu").assertIsEnabled()
+        ui.closePlaybackModes(menu)
         press("Hiện lời")
         word.assertExists()
         // Three fixture rows follow the learning header and nothing follows them; the lesson's
