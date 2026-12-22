@@ -23,13 +23,13 @@ class GeminiSegmentsTest {
     private fun at(text:String,part:String)=text.substring(0,text.indexOf(part)).toByteArray(Charsets.UTF_8).size
 
     @Test fun byteOffsetsKeepPunctuationWithNonAsciiText() {
-        val text="Café “Zoë” — naïve, isn’t it?"
+        val text="Café “Zoë” – naïve, isn’t it?"
         val words=listOf("Café","Zoë","naïve","isn’t","it").mapIndexed { i,w ->
             // The opening quote belongs to the word it precedes.
             word(w,at(text,if(w=="Zoë") "“Zoë" else w),"${i}.100s","${i}.400s")
         }
         val heard=transcriptionWords(response(text,*words.toTypedArray()),60_000,10_000)
-        assertEquals(listOf("Café","“Zoë” —","naïve,","isn’t","it?"),heard.map { it.text })
+        assertEquals(listOf("Café","“Zoë” –","naïve,","isn’t","it?"),heard.map { it.text })
         assertEquals(HeardWord("Café",60_100,60_400),heard.first())
     }
 
