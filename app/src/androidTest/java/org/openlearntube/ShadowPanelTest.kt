@@ -2,6 +2,9 @@ package org.openlearntube
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,11 +18,18 @@ class ShadowPanelTest {
         val file=File.createTempFile("clip",".m4a",ctx.cacheDir)
         try {
             ctx.assets.open("sample/audio.m4a").use { input -> file.outputStream().use { input.copyTo(it) } }
-            ui.setContent { Column { ShadowPanel(Uri.fromFile(file).toString(),Line(1000,2000,"test")) } }
+            ui.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { ShadowPanel(Uri.fromFile(file).toString(),Line(1000,2000,"test")) } }
             ui.onNodeWithText("So giọng theo câu").performClick()
             ui.waitUntil(10000) { ui.onAllNodesWithText("Gốc:",substring=true).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Ghi giọng của tôi").assertExists()
-            ui.onNodeWithText("Đóng so giọng").performClick()
+            // Gemini help stays closed until asked for, and sending the voice needs its own consent.
+            ui.onNodeWithText("Đọc câu mẫu").assertDoesNotExist()
+            ui.onNodeWithText("Giọng mẫu và nhận xét (Gemini)").performScrollTo().performClick()
+            ui.onNodeWithText("Đọc câu mẫu").assertExists()
+            ui.onNodeWithText("Nhận xét giọng tôi").performScrollTo().performClick()
+            ui.onNodeWithContentDescription("Đồng ý gửi bản ghi giọng của tôi").assertIsOff()
+            ui.onNodeWithText("Hãy ghi giọng của bạn trước.").assertExists()
+            ui.onNodeWithText("Đóng so giọng").performScrollTo().performClick()
             ui.onNodeWithText("Ghi giọng của tôi").assertDoesNotExist()
         } finally { file.delete() }
     }

@@ -73,24 +73,27 @@ internal val aiClient=OkHttpClient.Builder().followRedirects(false).followSslRed
 private fun Request.Builder.json(payload:JSONObject)=
     post(payload.toString().toRequestBody("application/json".toMediaType())).build()
 
-private fun readJson(response:Response):JSONObject=response.use {
+private const val AI_RESPONSE_LIMIT=512L*1024
+
+private fun readJson(response:Response,limit:Long=AI_RESPONSE_LIMIT):JSONObject=response.use {
     if(!it.isSuccessful) throw AiHttpError(it.code)
     val src=requireNotNull(it.body).source()
-    require(!src.request(512L*1024))
+    require(!src.request(limit))
     JSONObject(src.readUtf8())
 }
 
 internal fun aiPost(builder:Request.Builder,payload:JSONObject)=readJson(aiClient.newCall(builder.json(payload)).execute())
 
 /** Like [aiPost], but cancelling the coroutine also cancels the request in flight. */
-internal suspend fun aiCall(builder:Request.Builder,payload:JSONObject,client:OkHttpClient=aiClient):JSONObject =
+internal suspend fun aiCall(builder:Request.Builder,payload:JSONObject,client:OkHttpClient=aiClient,
+    limit:Long=AI_RESPONSE_LIMIT):JSONObject =
     suspendCancellableCoroutine { continuation ->
         val call=client.newCall(builder.json(payload))
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object:Callback {
             override fun onFailure(call:Call,e:IOException) { continuation.resumeWithException(e) }
             override fun onResponse(call:Call,response:Response) {
-                continuation.resumeWith(runCatching { readJson(response) })
+                continuation.resumeWith(runCatching { readJson(response,limit) })
             }
         })
     }
