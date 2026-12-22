@@ -298,7 +298,7 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
             } else {
                 // The app bar names the channel; following it is a watching action, kept out of study.
                 VideoChannel(m,v)
-                Text("Học từng câu: bật Học trên thanh trên cùng để nghe lại, chạm từ để tra và lưu vào sổ từ.",
+                Text("Bật Học từng câu trên thanh trên cùng để nghe lại, chạm từ để tra và lưu vào sổ từ.",
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(v.pendingCaptions.any { it.language=="en" }) {
                     Action(if(m.captionLoading) "Đang nạp lời bài học…" else "Nạp lời để tải bài",!m.captionLoading){m.prepareCaptions(v)}
@@ -333,8 +333,9 @@ internal suspend fun Player.sampleTranscript(lines:List<Line>):TranscriptSample 
         Row(Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.weight(if(expanded) .58f else 1f).fillMaxHeight()) {
                 // One unconditional call: a call inside an if or a when branch is its own group.
-                val share=when { expanded -> .5f; studying -> STUDY_PLAYER_SHARE; else -> WATCH_PLAYER_SHARE }
-                PlayerFrame(pl,v,problem!=null,waiting,if(expanded) width*.58f else width,height*share)
+                // A short wide window, such as a small tablet on its side, gives the sentence card the room.
+                val share=when { expanded && height>=TALL_WIDE_LESSON -> .5f; studying -> STUDY_PLAYER_SHARE; else -> WATCH_PLAYER_SHARE }
+                PlayerFrame(pl,v,problem!=null,waiting,if(expanded) width*.58f else width,height*share,studying)
                 playerNotice()
                 when {
                     // Enjoy's wide layout: the video, the sentence and its controls on the start
@@ -400,4 +401,6 @@ internal fun pinnedCardMax(lesson:Dp,space:Dp,minTranscript:Dp,minCard:Dp):Dp? {
 internal const val WATCH_PLAYER_SHARE=.6f
 /** The video's share of the lesson height while studying; a portrait tablet still fits 16:9 across its width. */
 internal const val STUDY_PLAYER_SHARE=.4f
+/** A two-pane lesson at least this tall can give the video half of its height. */
+internal val TALL_WIDE_LESSON=700.dp
 private val SIDE=12.dp

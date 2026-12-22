@@ -163,12 +163,15 @@ class TalkBackFlowUiTest {
         }
         val continuous=hasText("Liên tục") and isToggleable()
         ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        var menu=ui.openPlaybackModes()
         await(continuous)
         ui.onNode(continuous).assertIsOff().performClick()
         ui.waitUntil(5000) {
             ui.runOnIdle { Playback.running.value!!.let { it.cuePlayback==null && it.studied==null && it.engine.playWhenReady } }
         }
+        menu=ui.openPlaybackModes()
         ui.onNode(continuous).assertIsOn()
+        ui.closePlaybackModes(menu)
         ui.runOnIdle { Playback.running.value!!.engine.pause() }
 
         // Touch exploration follows exactly the same single-sentence path.

@@ -293,7 +293,8 @@ internal val freshPages=setOf("review","quiz")
                 pages.SaveableStateProvider(m.page) { Page(m,history,cards,packs,due,reviewed,day,sitting,finishSearchInput,openTab) }
             }
             // After the page, so it draws on top; a newer message replaces it and restarts its timer.
-            if(floating) FloatingNotice(m.message,m.messageSerial,{ serial -> if(m.messageSerial==serial) m.message="" })
+            if(floating) FloatingNotice(m.message,m.messageSerial,{ serial -> if(m.messageSerial==serial) m.message="" },
+                Modifier.align(Alignment.BottomCenter).padding(bottom=NOTICE_CLEARANCE))
         }
         if(m.page!="watch") MiniPlayer(m)
     }

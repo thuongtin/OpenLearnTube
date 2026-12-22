@@ -176,7 +176,7 @@ class CaptionUiTest {
         awaitCaptionStage(k,"study-enabled") { toggleCount(on)==1 }
     }
     private fun assertAbsentControls(){
-        for(t in listOf("Phụ đề tự động","Phụ đề gốc","Ẩn VI","Hiện VI","Nghe câu này","Lặp câu","Ẩn lời","Phụ đề cả bài","Chạm từ để tra hoặc mở rộng thành cụm","Tôi học một từ mới.")){
+        for(t in listOf("Phụ đề tự động","Phụ đề gốc","Ẩn VI","Hiện VI","Nghe câu này","Lặp câu",PLAYBACK_MENU_LABEL,"Ẩn lời","Phụ đề cả bài","Chạm từ để tra hoặc mở rộng thành cụm","Tôi học một từ mới.")){
             ui.onNodeWithText(t).assertDoesNotExist()
         }
     }

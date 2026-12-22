@@ -16,6 +16,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -518,37 +519,47 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
         }
         SpeedChoice(a)
     } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-        // One row, as in Enjoy's player controls: play/pause, the sentence controls, then the speed menu.
+        // One row, as in Enjoy's player controls: play/pause and the sentence controls, each named,
+        // with the less frequent choices behind one button.
         PlayPauseAction(a,Modifier.weight(1f))
-        loop(Modifier.weight(1f))
         previous(Modifier.weight(1f))
         ListenOnce(a,round=true,modifier=Modifier.weight(1.2f))
         next(Modifier.weight(1f))
-        continuous(Modifier.weight(1f))
-        SpeedMenu(a,Modifier.weight(1f))
+        PlaybackMenu(a,Modifier.weight(1f))
     }
 }
 
-/** The playback speed as one footer control that opens the three choices. */
-@Composable internal fun SpeedMenu(a:StudyActions,modifier:Modifier=Modifier) {
+/** Looping, continuous playback and speed behind one footer control that shows the current speed. */
+@Composable internal fun PlaybackMenu(a:StudyActions,modifier:Modifier=Modifier) {
     val scheme=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     val current=studySpeeds.firstOrNull { kotlin.math.abs(a.speed-it.first)<.01f }?.second ?: "%.2f×".format(a.speed)
+    val mode=when { a.looping -> "Đang lặp"; a.continuous -> "Liên tục"; else -> "Từng câu" }
     Box(modifier,contentAlignment=Alignment.Center) {
         Column(
-            Modifier.buttonSemantics("Tốc độ $current",true,remember { ButtonFocus() },onClick={ open=true })
+            Modifier.semantics { stateDescription="$mode, tốc độ $current" }
+                .buttonSemantics(PLAYBACK_MENU_LABEL,true,remember { ButtonFocus() },onClick={ open=true })
                 .heightIn(min=Dimens.touch).widthIn(min=Dimens.touch)
                 .clip(MaterialTheme.shapes.medium)
                 .clickable { open=true }
                 .padding(horizontal=4.dp,vertical=4.dp),
             horizontalAlignment=Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.modeIconTile(),contentAlignment=Alignment.Center) {
-                Text(current,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
+            Box(Modifier.modeIconTile().clip(CircleShape)
+                .background(if(a.looping) scheme.secondaryContainer else Color.Transparent),contentAlignment=Alignment.Center) {
+                if(a.looping || a.continuous) TextIcon(if(a.looping) AppIcons.Repeat else AppIcons.KeyboardDoubleArrowRight,22.dp,
+                    tint=if(a.looping) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+                else Text(current,style=MaterialTheme.typography.labelLarge,color=scheme.onSurfaceVariant)
             }
-            FooterCaption("Tốc độ",scheme.onSurface)
+            FooterCaption(PLAYBACK_MENU_LABEL,scheme.onSurface)
         }
         DropdownMenu(open,{ open=false }) {
+            PlaybackSwitchItem("Lặp câu",AppIcons.Repeat,a.looping,a.cue!=null) { a.loop(!a.looping); open=false }
+            PlaybackSwitchItem("Liên tục",AppIcons.KeyboardDoubleArrowRight,a.continuous,!a.continuous || a.canStopContinuous) {
+                a.setContinuous(!a.continuous); open=false
+            }
+            Text("Tốc độ",Modifier.padding(horizontal=12.dp,vertical=4.dp).semantics { heading() },
+                style=MaterialTheme.typography.titleSmall)
             studySpeeds.forEach { (value,label) ->
                 val on=kotlin.math.abs(a.speed-value)<.01f
                 val choose={ a.setSpeed(value); open=false }
@@ -563,6 +574,19 @@ internal val studySpeeds=listOf(.75f to "0.75×",1f to "1.0×",1.25f to "1.25×"
         }
     }
 }
+
+@Composable private fun PlaybackSwitchItem(label:String,icon:ImageVector,on:Boolean,enabled:Boolean,toggle:()->Unit) =
+    DropdownMenuItem(
+        text={ Text(label,style=MaterialTheme.typography.labelLarge) },
+        onClick=toggle,
+        enabled=enabled,
+        leadingIcon={ TextIcon(icon,20.dp) },
+        trailingIcon={ Switch(on,onCheckedChange=null,enabled=enabled) },
+        modifier=Modifier.semantics { toggleableState=ToggleableState(on) }
+            .buttonSemantics(label,enabled,remember { ButtonFocus() },role=Role.Switch,onClick=toggle),
+    )
+
+internal const val PLAYBACK_MENU_LABEL="Cách phát"
 
 /** Plays the current sentence once. It stays "Nghe câu này" while audio plays, so a repeat tap restarts it. */
 @Composable internal fun ListenOnce(a:StudyActions,round:Boolean,modifier:Modifier=Modifier) {

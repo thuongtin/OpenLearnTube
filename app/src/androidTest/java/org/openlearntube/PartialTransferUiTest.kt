@@ -173,6 +173,9 @@ class PartialTransferUiTest {
         localSample();tapPackRow("Tải video có tiếng");until{rows().size==1}
         if(present("Bật chế độ Học"))settledClick("Bật chế độ Học")
         until{present("Tắt chế độ Học")}
+        // A notice floating above the footer can cover the cue on a short screen; close it first.
+        val close=hasText("Đóng") and hasClickAction()
+        if(ui.onAllNodes(close).fetchSemanticsNodes().isNotEmpty()) ui.onNode(close).performClick()
         val cue=hasText("Can you pick up my ticket?") and hasClickAction()
         ui.scrollListTo(lessonList,cue)
         // A one-frame Compose click at the edge of the short lesson viewport is not delivered

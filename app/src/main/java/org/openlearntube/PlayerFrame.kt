@@ -51,7 +51,7 @@ internal val AUDIO_FRAME_HEIGHT=220.dp
  */
 // Shutter colour and controller timing are PlayerView settings that Media3 still marks unstable.
 @OptIn(UnstableApi::class)
-@Composable internal fun PlayerFrame(pl:Player,v:Video,problem:Boolean,waiting:Boolean,maxWidth:Dp,maxHeight:Dp) {
+@Composable internal fun PlayerFrame(pl:Player,v:Video,problem:Boolean,waiting:Boolean,maxWidth:Dp,maxHeight:Dp,studying:Boolean=false) {
     var size by remember(pl) { mutableStateOf(pl.videoSize) }
     DisposableEffect(pl) {
         val listener=object:Player.Listener { override fun onVideoSizeChanged(videoSize:VideoSize) { size=videoSize } }
@@ -61,6 +61,9 @@ internal val AUDIO_FRAME_HEIGHT=220.dp
     }
     val audioOnly=v.video==null
     val shutter=MaterialTheme.colorScheme.surfaceContainerHighest.toArgb()
+    // While studying, a pause at the end of a sentence or behind the lookup must not leave the
+    // controls over the picture; a tap still shows them.
+    val autoShow=!studying || audioOnly
     Column(Modifier.fillMaxWidth()) {
         if(audioOnly) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -71,8 +74,10 @@ internal val AUDIO_FRAME_HEIGHT=220.dp
             else videoFrame(maxWidth,maxHeight,videoAspect(size.width,size.height,size.pixelWidthHeightRatio) ?: DEFAULT_VIDEO_ASPECT)
         Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
             AndroidView(
-                factory={ c-> PlayerView(c.inAppLanguage()).apply { player=pl; contentDescription="Trình phát video" } },
+                // Setting the player may show the controls, so the auto-show choice has to be made first.
+                factory={ c-> PlayerView(c.inAppLanguage()).apply { controllerAutoShow=autoShow; player=pl; contentDescription="Trình phát video" } },
                 update={
+                    it.controllerAutoShow=autoShow
                     it.player=pl
                     it.useController=!problem
                     it.setShutterBackgroundColor(if(audioOnly) shutter else android.graphics.Color.BLACK)

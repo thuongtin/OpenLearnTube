@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,8 +20,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -246,7 +242,7 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
 
 /**
  * The library: lessons opened, bookmarks and downloaded packs. Phones and medium windows show one
- * list with a segmented jump bar; expanded windows show the three sections side by side.
+ * list that the segmented tabs narrow to a single section; expanded windows show the three side by side.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun Library(m:Desk,packs:List<OfflinePack>,history:List<Lesson>) {
@@ -331,26 +327,21 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
                     contentPadding=PaddingValues(bottom=pad),content=packItems)
             }
         } else {
-            // Header positions in the single list: each section has a header and at least one row.
-            val heads by rememberUpdatedState(listOf(0,1+maxOf(history.size,1)).let { it+(it[1]+1+maxOf(marks.size,1)) })
-            var picked by remember { mutableStateOf<Int?>(null) }
-            val shown by remember(list) { derivedStateOf { heads.indexOfLast { it<=list.firstVisibleItemIndex }.coerceAtLeast(0) } }
-            LaunchedEffect(list) { list.interactionSource.interactions.collect { if(it is DragInteraction.Start) picked=null } }
+            // 0 shows every section; 1 to 3 show only that one.
+            var section by rememberSaveable { mutableIntStateOf(0) }
             val scope=rememberCoroutineScope()
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
                 Column((if(width==WidthClass.Medium) Modifier.widthIn(max=Dimens.secondaryMax) else Modifier).fillMaxWidth()) {
-                    // The jump bar looks like a filter; it only moves the list, so show it once there is somewhere to go.
-                    // Neither change flips the condition back: showing the bar only shortens a list that already
-                    // scrolls, and hiding it only lengthens a list that already fits.
-                    val scrolls by remember(list) { derivedStateOf { list.canScrollForward || list.canScrollBackward } }
-                    if(scrolls) SegmentedButtons("Mục thư viện",listOf("Đã mở","Đánh dấu","Gói đã tải"),picked ?: shown,
+                    SegmentedButtons("Mục thư viện",listOf("Tất cả","Đã mở","Đánh dấu","Gói đã tải"),section,
                         Modifier.padding(start=pad,end=pad,bottom=8.dp)) { i ->
-                        picked=i
-                        scope.launch { list.animateScrollToItem(heads[i]) }
+                        section=i
+                        scope.launch { list.scrollToItem(0) }
                     }
                     LazyColumn(Modifier.fillMaxSize().testTag("library-list").keepEndInView(list),state=list,
                         contentPadding=PaddingValues(start=pad,end=pad,bottom=pad)) {
-                        historyItems();markItems();packItems()
+                        if(section==0 || section==1) historyItems()
+                        if(section==0 || section==2) markItems()
+                        if(section==0 || section==3) packItems()
                     }
                 }
             }
@@ -359,49 +350,27 @@ internal fun Card.sourceLine()="$title · ${clock(start)}"
     ConfirmHost(confirm) { confirm=null }
 }
 
-/** How wide a notebook card's word line must be, at default text, to keep its three icon actions at its end. */
-internal val CARD_ACTIONS_NEED=280.dp
-
 /** One saved card in the notebook. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun VocabCard(m:Desk,c:Card,modifier:Modifier,edit:()->Unit,delete:()->Unit) {
     val scheme=MaterialTheme.colorScheme
-    val actions=@Composable {
-        Row {
-            CardAction("Nghe lại đoạn gốc",AppIcons.VolumeUp,scheme.onSecondaryContainer,scheme.secondaryContainer) { m.playCardSentence(c) }
-            CardAction("Sửa",Icons.Outlined.Edit,scheme.primary,onClick=edit)
-            CardAction("Xóa thẻ",AppIcons.DeleteOutline,scheme.error,onClick=delete)
-        }
-    }
     SectionCard(modifier) {
-        BoxWithConstraints {
-            // The actions sit as icons at the end of the word's line while the word keeps room beside them;
-            // on a narrow card or at large text they close the card instead. The meaning always has the full width.
-            val beside=fitsBeside(maxWidth,LocalDensity.current.fontScale,CARD_ACTIONS_NEED)
-            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth().testTag("vocab-card-head"),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(c.word(),style=StudyType.termCard)
-                            if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
-                        }
-                        if(beside) actions()
-                    }
-                    Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
-                    if(c.note.isNotBlank()) Text("Ghi chú: ${c.note}")
-                }
-                Text(highlighted(c),style=StudyType.sourceCard)
-                Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
-                if(!beside) actions()
+        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Text(c.word(),style=StudyType.termCard)
+                if(m.showIpa) m.cardIpa[m.cardIpaKey(c)]?.let { Text(ipaLine(it),style=StudyType.ipa,color=scheme.onSurfaceVariant) }
+                Text(c.gloss,style=MaterialTheme.typography.bodyLarge)
+                if(c.note.isNotBlank()) Text("Ghi chú: ${c.note}")
+            }
+            Text(highlighted(c),style=StudyType.sourceCard)
+            Text(c.sourceLine(),style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+            // Every action is named; they wrap when the card is narrow or the text is large.
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                StudyButton("Nghe lại đoạn gốc",AppIcons.VolumeUp,Emphasis.Tonal) { m.playCardSentence(c) }
+                StudyButton("Sửa",Icons.Outlined.Edit,Emphasis.Text,onClick=edit)
+                StudyButton("Xóa thẻ",AppIcons.DeleteOutline,Emphasis.Text,danger=true,onClick=delete)
             }
         }
-    }
-}
-
-/** An icon action on a notebook card. Screen readers and tests read [label] as its text. */
-@Composable private fun CardAction(label:String,icon:ImageVector,tint:Color,fill:Color=Color.Transparent,onClick:()->Unit) {
-    IconButton(onClick=onClick,modifier=Modifier.buttonSemantics(label,true,remember { ButtonFocus() },onClick=onClick).size(Dimens.touch),
-        colors=IconButtonDefaults.iconButtonColors(containerColor=fill,contentColor=tint)) {
-        Icon(icon,contentDescription=null)
     }
 }
 

@@ -17,6 +17,9 @@ import org.openlearntube.ui.Dimens
 /** How long a floating notice stays before the accessibility timeout setting stretches it. */
 internal const val NOTICE_MS=6000L
 
+/** Keeps a floating notice above the lesson's footer controls, at the other end from the video. */
+internal val NOTICE_CLEARANCE=96.dp
+
 /**
  * A confirmation on the lesson page floats over it instead of taking a row above the player, so
  * saving a word never moves the video or the transcript. Failures, offline states and anything

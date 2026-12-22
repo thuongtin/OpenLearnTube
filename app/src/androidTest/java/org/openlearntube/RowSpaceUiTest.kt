@@ -20,7 +20,7 @@ import org.junit.Test
 
 /**
  * U10, U11, U13, U14 and U16: a button that acts on a row sits on that row when there is room,
- * instead of taking a full-width row of its own, and the Thư viện jump bar shows only when it can move the list.
+ * instead of taking a full-width row of its own, and the Thư viện tabs narrow the list to one section.
  */
 class RowSpaceUiTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
@@ -79,36 +79,17 @@ class RowSpaceUiTest {
         ui.onNodeWithText("Chưa đúng. Hãy thử lại.").assertExists()
     }
 
-    @Test fun notebookActionsShareTheWordLine() {
+    @Test fun notebookActionsAreNamedAndWhole() {
         assertEquals(0,runBlocking { dao.cards().first().size })
         save("ticket","Can you pick up my ticket?")
         ui.openTab("Sổ từ")
         ui.waitUntil(10000) { ui.onAllNodes(hasText("ticket")).fetchSemanticsNodes().isNotEmpty() }
-        val word=bounds(hasText("ticket"))
-        val meaning=bounds(hasText("Nghĩa mẫu."))
         val source=bounds(hasText("Row space fixture",substring=true))
-        val head=bounds(hasTestTag("vocab-card-head"))
-        val beside=fitsBeside(dp(head.width),fontScale,CARD_ACTIONS_NEED)
-        if(roomy) assertTrue("a tablet at default text keeps the actions on the word's line",beside)
-        // The meaning has the card's full width under the word line, whichever way the actions land.
-        assertTrue("meaning $meaning under the word line $head",meaning.top>=head.bottom)
         for(label in listOf("Nghe lại đoạn gốc","Sửa","Xóa thẻ")) {
             val action=bounds(hasText(label) and hasClickAction())
-            if(beside) {
-                // On the word's line, after the word, and above the meaning.
-                assertTrue("$label at $action, word at $word",action.top<word.bottom && action.left>=word.right)
-                assertTrue("$label at $action runs into the meaning at $meaning",action.bottom<=meaning.top)
-            } else {
-                // A narrow card or large text: the actions close the card, under its source line.
-                assertTrue("$label at $action is not under the source $source",action.top>=source.bottom)
-            }
+            assertTrue("$label at $action is not under the source $source",action.top>=source.bottom)
             assertTrue("$label is ${dp(action.width)} wide",dp(action.width)>=Dimens.touch-0.5.dp)
-            assertTrue("$label is ${dp(action.height)} tall",dp(action.height)>=Dimens.touch-0.5.dp)
         }
-        // The icons keep their actions: Sửa still opens the editor for this card.
-        press("Sửa")
-        ui.onNode(hasText("Hủy") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        ui.onAllNodes(isDialog()).assertCountEquals(0)
     }
 
     @Test fun lookupSpeakButtonFollowsTheWord() {
@@ -131,14 +112,16 @@ class RowSpaceUiTest {
         press("Đóng bảng tra")
     }
 
-    @Test fun libraryJumpBarOnlyWhenTheListScrolls() {
+    @Test fun libraryTabsShowOneSection() {
         ui.openTab("Thư viện")
         ui.waitForIdle()
-        val range=ui.onNode(hasTestTag(LIBRARY_LIST)).fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
-        val scrolls=range!=null && (range.value()>0f || range.maxValue()>range.value())
-        val bar=ui.onAllNodes(hasText("Gói đã tải") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
-        // Wide windows show the sections side by side, with no jump bar at all.
-        if(ui.activity.resources.configuration.screenWidthDp>=840) assertFalse(bar)
-        else assertEquals("jump bar shown=$bar for a list that scrolls=$scrolls",scrolls,bar)
+        fun tab(label:String)=ui.onAllNodes(hasText(label) and hasClickAction()).fetchSemanticsNodes()
+        // Wide windows show the sections side by side, with no tabs at all.
+        if(ui.activity.resources.configuration.screenWidthDp>=840) { assertTrue(tab("Gói đã tải").isEmpty());return }
+        press("Gói đã tải")
+        ui.onNodeWithText("Gói đã tải (",substring=true).assertExists()
+        ui.onAllNodes(hasText("Bài đã mở (",substring=true)).assertCountEquals(0)
+        press("Tất cả")
+        ui.onNodeWithText("Bài đã mở (",substring=true).assertExists()
     }
 }

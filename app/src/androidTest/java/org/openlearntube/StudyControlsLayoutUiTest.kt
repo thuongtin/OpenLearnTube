@@ -52,7 +52,7 @@ class StudyControlsLayoutUiTest {
         }
     }
 
-    private val footerLabels=listOf(PLAY_LABEL,"Lặp câu","Câu trước","Nghe câu này","Câu sau","Liên tục","Tốc độ 1.0×")
+    private val footerLabels=listOf(PLAY_LABEL,"Câu trước","Nghe câu này","Câu sau",PLAYBACK_MENU_LABEL)
 
     /** U1: the footer offers Pause while the lesson plays and Play when it is paused, and the tap reaches the player. */
     @Test fun footerOffersPlayOrPauseForTheLesson() {
@@ -118,6 +118,28 @@ class StudyControlsLayoutUiTest {
         // Bounds come from whole pixels, so equal heights can differ by a pixel once read back in dp.
         val heights=tops.map { it.bottom-it.top }
         assertTrue("Footer controls differ in height: $heights",heights.max()-heights.min()<=1.dp)
+    }
+
+    @Test fun playbackMenuOffersLoopContinuousAndSpeed() {
+        var picked=0f
+        var looped=false
+        ui.setContent {
+            OpenLearnTubeTheme(dark=false) {
+                Box(Modifier.width(600.dp)) {
+                    StudyControls(StudyActions(cue=Line(0,1000,"Now"),previous=null,next=null,looping=false,continuous=true,
+                        stopAt=Line(0,1000,"Now"),speed=1f,listen={},loop={ looped=it },go={},setContinuous={},
+                        setSpeed={ picked=it }),compact=false)
+                }
+            }
+        }
+        val menu=ui.onNode(hasText(PLAYBACK_MENU_LABEL) and hasClickAction())
+        menu.performClick()
+        ui.onNode(hasText("Liên tục") and isToggleable()).assertIsOn()
+        ui.onNode(hasText("Lặp câu") and isToggleable()).assertIsOff().performClick()
+        assertTrue(looped)
+        menu.performClick()
+        ui.onNode(hasText("1.25×") and hasClickAction()).performClick()
+        assertEquals(1.25f,picked)
     }
 
     @Test fun speedChoicesStayWholeWithLargeText() {

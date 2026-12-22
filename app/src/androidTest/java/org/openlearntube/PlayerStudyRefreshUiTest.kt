@@ -119,6 +119,8 @@ class PlayerStudyRefreshUiTest {
                     await("HTTP 410 label and retry", 12_000) {
                         window.has("Liên kết media không còn khả dụng (HTTP 410).") && window.has("Thử phát lại")
                     }
+                    // A short screen has no playback menu: the loop switch is in the scrolling page instead.
+                    if (repeat && window.has(PLAYBACK_MENU_LABEL)) window.click(PLAYBACK_MENU_LABEL)
                     window.click(if (repeat) "Lặp câu" else "Nghe câu này", AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     val player = onMain { requireNotNull(Playback.running.value) }
                     assertEquals(cue, onMain { player.segment })

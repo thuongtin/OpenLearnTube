@@ -67,27 +67,24 @@ class WatchChromeUiTest {
         assertTrue("frame $frame has aspect $actual, video $expected",abs(actual-expected)<.03f)
     }
 
-    @Test fun speedIsAMenuInTheFooterRow() {
+    @Test fun speedIsInThePlaybackMenu() {
         val desk=openSample()
         // The engine outlives a test, and another test may leave it at a speed outside the menu.
         ui.runOnIdle { Playback.running.value!!.engine.apply { pause();seekTo(4000);setPlaybackSpeed(1f) } }
         ui.waitUntil(10000) { ui.onAllNodesWithText("ticket").fetchSemanticsNodes().isNotEmpty() }
         // A short window keeps only the listen button in the footer and puts the speeds inline.
-        if(ui.onAllNodes(hasText("Tốc độ 1.0×") and hasClickAction()).fetchSemanticsNodes().isEmpty()) {
+        if(!ui.openPlaybackModes()) {
             ui.onAllNodesWithText("1.0×").fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
             return
         }
-        val listen=button("Nghe câu này").getBoundsInRoot()
-        val speed=button("Tốc độ 1.0×").assertIsDisplayed().getBoundsInRoot()
-        // One footer row: the speed sits beside the sentence controls, not on a row of its own.
-        assertTrue("speed $speed and listen $listen",speed.top<listen.bottom && speed.bottom>listen.top)
-        button("Tốc độ 1.0×").performClick()
         val radio=SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.RadioButton)
         for((_,label) in studySpeeds) ui.onNode(hasText(label) and radio).assertIsDisplayed()
         ui.onNode(hasText("1.0×") and radio).assertIsSelected()
         ui.onNode(hasText("1.25×") and radio).performClick()
         ui.waitUntil(5000) { ui.runOnIdle { Playback.running.value!!.engine.playbackParameters.speed==1.25f } }
-        button("Tốc độ 1.25×").assertIsDisplayed()
+        button(PLAYBACK_MENU_LABEL).assert(SemanticsMatcher("shows the new speed") {
+            "1.25×" in it.config[SemanticsProperties.StateDescription]
+        })
         ui.runOnIdle { Playback.running.value!!.engine.setPlaybackSpeed(1f) }
         assertEquals(Sample.id,desk.video?.id)
     }

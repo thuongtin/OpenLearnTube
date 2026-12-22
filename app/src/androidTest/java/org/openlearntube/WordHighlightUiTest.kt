@@ -116,6 +116,14 @@ class WordHighlightUiTest {
         return after.filter { (k,v) -> v>=total/100 && (before[k] ?: 0)<total/1000 }.keys
     }
 
+    /** A word chip of the sentence card, which is pinned above the transcript when there is room for it. */
+    private fun card(list:SemanticsNodeInteraction,chip:SemanticsMatcher):SemanticsNodeInteraction {
+        val pinned=chip and !hasAnyAncestor(hasTestTag("lesson-list"))
+        if(exists(pinned)) return ui.onNode(pinned).performScrollTo()
+        list.performScrollToNode(chip)
+        return ui.onNode(chip)
+    }
+
     private fun highlightFollowsTheClock(scale:Float) {
         if(scale!=1f) show(scale)
         openSample()
@@ -130,7 +138,7 @@ class WordHighlightUiTest {
         val chipMatch=hasText("learn") and hasClickAction()
         val rowMatch=hasText(first.text) and hasClickAction() and isSelected()
         // A short window scrolls the card with the transcript, so bring each into view before drawing it.
-        fun chip()=list.performScrollToNode(chipMatch).let { ui.onNode(chipMatch) }
+        fun chip()=card(list,chipMatch)
         fun row()=list.performScrollToNode(rowMatch).let { ui.onNode(rowMatch) }
         val chipSize=chip().getUnclippedBoundsInRoot().let { it.width to it.height }
         val chipPlain=colours(chip())
@@ -172,7 +180,7 @@ class WordHighlightUiTest {
         val chipMatch=hasText("word") and hasClickAction()
         val rowMatch=hasText(first.text) and hasClickAction() and isSelected()
         val list=ui.onNodeWithTag("lesson-list")
-        fun chip()=list.performScrollToNode(chipMatch).let { ui.onNode(chipMatch) }
+        fun chip()=card(list,chipMatch)
         fun row()=list.performScrollToNode(rowMatch).let { ui.onNode(rowMatch) }
         val chipPlain=colours(chip())
         val rowPlain=colours(row())
