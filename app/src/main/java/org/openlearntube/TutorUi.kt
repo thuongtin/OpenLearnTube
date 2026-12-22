@@ -162,7 +162,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
 }
 
 @Composable internal fun AiConsent(host:String,label:String,enabled:Boolean,session:TutorSession?=null,
-    cancelLabel:String="Hủy yêu cầu",busyLabel:String="Đang xử lý…",send:suspend (String)->String) {
+    cancelLabel:String="Hủy yêu cầu",busyLabel:String="Đang xử lý…",purpose:String="dùng tính năng này",send:suspend (String)->String) {
     val ctx=LocalContext.current
     val vault=remember(host) { AiVault(ctx.applicationContext,host) }
     var saved by remember { mutableStateOf(false) }
@@ -189,6 +189,8 @@ internal class TutorSession(private val scope:CoroutineScope) {
     Text("Khóa API chỉ dùng cho $host, lưu mã hóa trên máy bằng Android Keystore.")
     val openSettings=LocalOpenSettings.current
     if(!saved) {
+        // Without a key there is no start button, so say why.
+        if(!working) Text("Cần khóa ${Tutor.entries.firstOrNull { it.host==host }?.name ?: host} để $purpose.")
         NoSuggestions {
             OutlinedTextField(secret,{ secret=it },Modifier.fillMaxWidth(),enabled=!busy,
                 label={Text("Khóa API")},singleLine=true,visualTransformation=PasswordVisualTransformation(),
