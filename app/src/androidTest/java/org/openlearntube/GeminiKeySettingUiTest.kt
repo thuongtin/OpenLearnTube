@@ -1,6 +1,7 @@
 package org.openlearntube
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -20,7 +21,9 @@ class GeminiKeySettingUiTest {
 
     private fun desk()=ViewModelProvider(ui.activity)[Desk::class.java]
     private fun appears(text:String)=ui.waitUntil(10_000) { ui.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
-    private fun click(label:String)=ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+    // A touch can miss while the keyboard is still moving the page, so act on the button itself.
+    private fun click(label:String)=ui.onNode(hasText(label) and hasClickAction()).performScrollTo()
+        .performSemanticsAction(SemanticsActions.OnClick)
     private fun enter(label:String,value:String)=ui.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(value)
 
     @Test fun savesReplacesAndDeletesTheKeyWithoutShowingIt() {
