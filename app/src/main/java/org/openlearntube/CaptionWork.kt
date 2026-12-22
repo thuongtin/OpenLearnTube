@@ -38,7 +38,7 @@ import java.io.IOException
 data class CaptionRequest(val source:String,val title:String,val audio:String,val captions:List<Line>?,val gemini:Boolean=false)
 
 /** How far a caption job is. [done] is 0 to 1 within the whole job. */
-data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null) {
+data class CaptionProgress(val source:String,val title:String,val stage:Stage,val done:Float,val cooling:Cooling?=null,val gemini:Boolean=false) {
     enum class Stage { AUDIO, DECODE, LISTEN, SAVE }
 }
 
@@ -64,14 +64,15 @@ internal class CaptionPipeline(
     private val heat:()->Heat?={ null },
     private val googleKey:(()->String)?=null,
     private val now:()->Long=System::currentTimeMillis,
+    private val transcribe:suspend (File,Long,String)->List<HeardWord> = { file,offset,key -> transcribeWindow(file,offset,key) },
 ) {
     suspend fun run(r:CaptionRequest,report:(CaptionProgress)->Unit):CaptionOutcome = withContext(Dispatchers.IO) {
-        val model=store.installed() ?: throw IOException("The caption model is not downloaded")
+        val model=if(r.gemini) null else store.installed() ?: throw IOException("The caption model is not downloaded")
         work.deleteRecursively()
         check(work.mkdirs()) { "Cannot create $work" }
         try {
             fun progress(stage:CaptionProgress.Stage,done:Float,cooling:Cooling?=null)=
-                report(CaptionProgress(r.source,r.title,stage,done.coerceIn(0f,1f),cooling))
+                report(CaptionProgress(r.source,r.title,stage,done.coerceIn(0f,1f),cooling,r.gemini))
             progress(CaptionProgress.Stage.AUDIO,0f)
             val audio=audioFile(r.audio) { progress(CaptionProgress.Stage.AUDIO,it*AUDIO_SHARE) }
             val wav=File(work,"all.wav")
@@ -82,27 +83,36 @@ internal class CaptionPipeline(
                 return@withContext CaptionOutcome(r.source,false,"Gemini chỉ nhận bài tối đa 60 phút. Chưa gửi âm thanh.")
             val windows=AudioWindows.split(energy).filterNot { AudioWindows.silent(energy,it) }
             val heard=ArrayList<HeardWord>()
-            val draft=ArrayList<Line>()
             val listenFrom=AUDIO_SHARE+DECODE_SHARE
             val total=windows.sumOf { it.last-it.first+1 }.coerceAtLeast(1)
             var finished=0L
-            for(batch in batches(windows)) {
+            fun listening()=progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE)
+            if(model==null) {
+                require(r.captions==null)
+                val key=requireNotNull(googleKey).invoke()
+                for(w in windows) {
+                    currentCoroutineContext().ensureActive()
+                    listening()
+                    val part=File(work,"w.wav")
+                    try {
+                        Pcm.slice(wav,w.first*Pcm.FRAME,(w.last+1)*Pcm.FRAME,part)
+                        heard+=transcribe(part,w.first*Pcm.FRAME_MS,key)
+                    } finally { part.delete() }
+                    finished+=w.last-w.first+1
+                }
+            } else for(batch in batches(windows)) {
                 var cooling=ThermalGate.next(null,heat())
                 while(cooling!=null) {
                     progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE,cooling)
                     delay(COOL_POLL_MS)
                     cooling=ThermalGate.next(cooling,heat())
                 }
-                progress(CaptionProgress.Stage.LISTEN,listenFrom+finished.toFloat()/total*LISTEN_SHARE)
+                listening()
                 val parts=batch.mapIndexed { i,w ->
                     File(work,"w$i.wav").also { Pcm.slice(wav,w.first*Pcm.FRAME,(w.last+1)*Pcm.FRAME,it) }
                 }
                 try {
                     runner.transcribeAll(store.file(model),parts,batch.map { it.first*Pcm.FRAME_MS },work).forEach { heard+=it }
-                    if(r.gemini) parts.forEachIndexed { i,file ->
-                        currentCoroutineContext().ensureActive()
-                        draft+=transcribeWindow(file,batch[i].first*Pcm.FRAME_MS,requireNotNull(googleKey).invoke())
-                    }
                 } finally { parts.forEach { it.delete() } }
                 finished+=batch.sumOf { it.last-it.first+1 }
             }
@@ -110,21 +120,14 @@ internal class CaptionPipeline(
             progress(CaptionProgress.Stage.SAVE,listenFrom+LISTEN_SHARE)
             heard.sortBy { it.start }
             currentCoroutineContext().ensureActive()
-            if(r.gemini) {
-                require(r.captions==null && draft.isNotEmpty())
-                val aligned=WordAlign.align(draft,heard)
-                val timed=aligned.count { it.words.isNotEmpty() }
-                require(timed>0)
-                currentCoroutineContext().ensureActive()
-                dao.timing(WordTiming(r.source,"en",ORIGIN_DEVICE,GEMINI_MODEL,now(),"",TimedLines.encode(aligned)))
-                CaptionOutcome(r.source,true,"Gemini tạo ${aligned.size} câu, Cohere căn từ cho $timed câu.",timed)
-            } else save(r,model,heard,windows.drop(1).map { it.first*Pcm.FRAME_MS })
+            val cuts=windows.drop(1).map { it.first*Pcm.FRAME_MS }
+            save(r,model?.id ?: GeminiModels.TRANSCRIBE,heard,cuts)
         } finally {
             work.deleteRecursively()
         }
     }
 
-    private suspend fun save(r:CaptionRequest,model:AsrModel,heard:List<HeardWord>,cuts:List<Long>):CaptionOutcome {
+    private suspend fun save(r:CaptionRequest,model:String,heard:List<HeardWord>,cuts:List<Long>):CaptionOutcome {
         if(heard.isEmpty()) return CaptionOutcome(r.source,false,"Không nghe thấy lời nói tiếng Anh trong video này.")
         val own=r.captions
         if(own!=null) {
@@ -132,16 +135,16 @@ internal class CaptionPipeline(
             val timed=aligned.count { it.words.isNotEmpty() }
             if(timed==0) return CaptionOutcome(r.source,false,"Lời nghe được không khớp với phụ đề của video.")
             withContext(NonCancellable) {
-                dao.timing(WordTiming(r.source,"en",ORIGIN_SOURCE,model.id,now(),TimedLines.fingerprint(own),TimedLines.encode(aligned)))
+                dao.timing(WordTiming(r.source,"en",ORIGIN_SOURCE,model,now(),TimedLines.fingerprint(own),TimedLines.encode(aligned)))
             }
             return CaptionOutcome(r.source,true,"Đã khớp thời gian từng từ cho $timed/${own.size} câu.",timed)
         }
         val lines=CaptionSentences.build(heard,cuts)
         if(lines.isEmpty()) return CaptionOutcome(r.source,false,"Không nghe thấy lời nói tiếng Anh trong video này.")
         withContext(NonCancellable) {
-            dao.timing(WordTiming(r.source,"en",ORIGIN_DEVICE,model.id,now(),"",TimedLines.encode(lines)))
+            dao.timing(WordTiming(r.source,"en",ORIGIN_DEVICE,model,now(),"",TimedLines.encode(lines)))
         }
-        return CaptionOutcome(r.source,true,"Đã tạo ${lines.size} câu phụ đề trên máy.",lines.count { it.words.isNotEmpty() })
+        return CaptionOutcome(r.source,true,if(r.gemini) "Gemini đã tạo ${lines.size} câu phụ đề." else "Đã tạo ${lines.size} câu phụ đề trên máy.",lines.count { it.words.isNotEmpty() })
     }
 
     /** A local file as it is, a remote one copied into the work directory. */
@@ -225,7 +228,7 @@ object CaptionJobs {
     @Synchronized fun start(ctx:Context,r:CaptionRequest):Boolean {
         if(running || pending!=null) return false
         pending=r
-        _progress.value=CaptionProgress(r.source,r.title,CaptionProgress.Stage.AUDIO,0f)
+        _progress.value=CaptionProgress(r.source,r.title,CaptionProgress.Stage.AUDIO,0f,gemini=r.gemini)
         ContextCompat.startForegroundService(ctx,Intent(ctx,CaptionService::class.java))
         return true
     }
@@ -279,8 +282,8 @@ class CaptionService:Service() {
             } catch(e:Exception) {
                 // Class names and the failure kind only: messages can carry stream URLs.
                 android.util.Log.w("OLT-Captions","job failed ${e.javaClass.simpleName} kind=${(e as? AudioFetchFailure)?.kind ?: "NONE"} cause=${e.cause?.javaClass?.simpleName ?: "NONE"}")
-                CaptionOutcome(request.source,false,if(request.gemini && e !is AudioFetchFailure && e !is AsrFailure)
-                    "Không tạo được lời Gemini. Kiểm tra khóa, hạn mức, kết nối và khả năng căn từ." else failureText(e))
+                CaptionOutcome(request.source,false,if(request.gemini && e !is AudioFetchFailure)
+                    "Không tạo được lời Gemini. "+aiFailureMessage(e) else failureText(e))
             }
             CaptionJobs.job=null
             CaptionJobs.finish(outcome)
