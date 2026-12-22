@@ -11,6 +11,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
+private const val DRAFT_NOTE="Xem bản nháp ở trên. Chưa lưu."
+
 // Kept by Desk for one lookup only. Never put API credentials in saved state.
 internal class TutorSession(private val scope:CoroutineScope) {
     var expanded by mutableStateOf(false)
@@ -19,7 +21,11 @@ internal class TutorSession(private val scope:CoroutineScope) {
     var quiz by mutableStateOf(false)
     var question by mutableStateOf<AiQuestion?>(null)
     var picked by mutableStateOf<Int?>(null)
-    var proposal by mutableStateOf<CardDraft?>(null)
+    private var draftCard by mutableStateOf<CardDraft?>(null)
+    // Any change to the draft card retires the note that points at it.
+    var proposal:CardDraft?
+        get()=draftCard
+        set(value) { draftCard=value; if(answer==DRAFT_NOTE) answer="" }
     var draft by mutableStateOf("")
     var model by mutableStateOf(GeminiModels.FAST)
     var answer by mutableStateOf("")
@@ -92,7 +98,7 @@ internal class TutorSession(private val scope:CoroutineScope) {
                 val body=provider.request(model,term,line,question=CARD_REQUEST,schema=cardSchema())
                 val proposal=parseDraft(provider.ask(secret,body))
                 withContext(Dispatchers.Main) { onSuggestion(proposal) }
-                "Xem bản nháp ở trên. Chưa lưu."
+                DRAFT_NOTE
             }
         } else if(quiz) {
             Text("Chỉ gửi từ và câu trên để tạo một câu hỏi. Không ghi vào sổ từ hay lịch ôn. AI có thể sai.")
@@ -131,7 +137,8 @@ internal class TutorSession(private val scope:CoroutineScope) {
         Text("Lưu trên máy tối đa 5 lượt cho từ và câu này theo nhà cung cấp. Khi xác nhận, gửi cả các lượt hiển thị và câu hỏi mới. AI có thể sai.")
         for(turn in history) {
             Text("Bạn: "+turn.question.ifBlank { "Giải nghĩa, dịch và ngữ pháp" })
-            Text("AI: "+turn.reply)
+            Text("AI:")
+            MarkdownText(turn.reply)
         }
         if(history.isNotEmpty()) StudyButton("Xóa hội thoại",enabled=!session.loading) {
             synchronized(prefs) { prefs.edit().remove(id).apply() }
@@ -208,7 +215,10 @@ internal class TutorSession(private val scope:CoroutineScope) {
             if(session==null) runTask { send(vault.read()) }
             else session.submit { send(vault.read()) }
          }
-        StudyButton("Xóa khóa",enabled=!busy){ session?.answer=""; runTask { vault.forget(); saved=false; "Đã xóa khóa." } }
+        // Settings owns the Gemini key, so no delete button sits next to the send button.
+        if(host==GEMINI_HOST && openSettings!=null)
+            StudyButton("Quản lý khóa Gemini trong Cài đặt",emphasis=Emphasis.Text,enabled=!busy,onClick=openSettings)
+        else StudyButton("Xóa khóa",enabled=!busy){ session?.answer=""; runTask { vault.forget(); saved=false; "Đã xóa khóa." } }
     }
     if(busy) Text(busyLabel)
     if(session?.loading==true) StudyButton(cancelLabel) { session.cancel() }

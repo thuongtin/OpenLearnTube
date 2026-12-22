@@ -47,7 +47,35 @@ class TutorUiTest {
         ui.onNodeWithText("c").performClick()
         ui.onNodeWithText("Chưa đúng.").assertExists()
         ui.onNodeWithText("b (đáp án đúng)").assertExists()
-        ui.onNodeWithText("d").assertIsNotEnabled()
+        ui.onNodeWithText("c (bạn chọn, chưa đúng)").assertIsSelected().assertHasNoClickAction()
+        ui.onNodeWithText("b (đáp án đúng)").assertIsNotSelected().assertHasNoClickAction()
+        ui.onNodeWithText("d").assertHasNoClickAction()
+    }
+    @Test fun aRightPickIsMarkedAsTheLearnersOwn() {
+        ui.setContent { Column { AiQuestionView(AiQuestion("Chọn nghĩa",listOf("a","b","c","d"),1,"Vì vậy"),1) {} } }
+        ui.onNodeWithText("b (bạn chọn, đúng)").assertIsSelected()
+    }
+    @Test fun theDraftNoteLeavesWithTheDraft() {
+        val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
+        ui.runOnIdle { session.proposal=CardDraft("nghĩa","ví dụ","ghi chú"); session.answer="Xem bản nháp ở trên. Chưa lưu." }
+        ui.runOnIdle { session.proposal=null }
+        ui.runOnIdle { Assert.assertEquals("",session.answer) }
+        ui.runOnIdle { session.answer="Lỗi khác"; session.proposal=null }
+        ui.runOnIdle { Assert.assertEquals("Lỗi khác",session.answer) }
+    }
+    @Test fun savedReplyIsShownWithoutMarkdownMarks() {
+        val ctx=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs=ctx.getSharedPreferences("tutor_dialogs",0)
+        val id=org.json.JSONArray().put(Tutor.Gemini.name).put("md").put("Saved reply line.").toString()
+        prefs.edit().putString(id,encodeTurns(listOf(Turn("","### Nghĩa\n* **đậm** và thường")))).commit()
+        try {
+            val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
+            ui.setContent { Column { TutorPanel("md","Saved reply line.",session) } }
+            ui.onNodeWithText("Trợ giảng AI").performClick()
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Nghĩa").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("đậm và thường",substring=true).assertExists()
+            ui.onNodeWithText("**",substring=true).assertDoesNotExist()
+        } finally { prefs.edit().remove(id).commit() }
     }
     @Test fun closedByDefaultAndDisclosesDestination() {
         val session=TutorSession(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main))
