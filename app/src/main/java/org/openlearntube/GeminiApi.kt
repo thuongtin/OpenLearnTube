@@ -8,6 +8,7 @@ import org.json.JSONObject
 internal object GeminiModels {
     const val FAST="gemini-3.5-flash-lite"
     const val BETTER="gemini-helium"
+    const val TRANSCRIBE="gemini-transcribe-1"
 }
 internal const val GEMINI_HOST="generativelanguage.googleapis.com"
 internal const val GEMINI_API_REVISION="2026-05-20"

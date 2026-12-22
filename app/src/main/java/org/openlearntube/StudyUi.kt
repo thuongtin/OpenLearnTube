@@ -119,7 +119,7 @@ internal enum class Emphasis { Filled, Tonal, Outlined, Text }
 /** The badge that names the caption track, for example "Phụ đề gốc". */
 @Composable internal fun TrackBadge(auto:Boolean,modifier:Modifier=Modifier,device:Boolean=false,gemini:Boolean=false) {
     Surface(modifier,shape=MaterialTheme.shapes.extraSmall,color=MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Text(when { gemini->"Gemini + Cohere"; device->"Phụ đề tạo trên máy"; auto->"Phụ đề tự động"; else->"Phụ đề gốc" },Modifier.padding(horizontal=8.dp,vertical=2.dp),
+        Text(when { gemini->"Phụ đề Gemini"; device->"Phụ đề tạo trên máy"; auto->"Phụ đề tự động"; else->"Phụ đề gốc" },Modifier.padding(horizontal=8.dp,vertical=2.dp),
             style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -215,7 +215,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
                     if(cue!=null) Text("${clock(cue.start)} - ${clock(cue.end)}",style=MaterialTheme.typography.labelMedium,
                         color=scheme.onSurfaceVariant)
                 }
-                if(showBadge) TrackBadge(v.en?.auto==true,center,device=v.en?.model!=null,gemini=v.en?.model==GEMINI_MODEL)
+                if(showBadge) TrackBadge(v.en?.auto==true,center,device=v.en?.model!=null,gemini=geminiCaptions(v.en?.model))
                 Spacer(Modifier.weight(1f))
                 Row(center,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(!m.hidden) TextToggle("IPA",m.showIpa,if(m.showIpa)"Ẩn IPA" else "Hiện IPA") { m.showIpa=!m.showIpa }
@@ -300,7 +300,7 @@ internal const val SAVED_WORD_STATE="đã lưu"
             Text("Phụ đề cả bài",Modifier.weight(1f,fill=false).semantics { heading() },style=MaterialTheme.typography.titleMedium)
             TrackBadge(auto,device=device,gemini=gemini)
         }
-        if(gemini) Text("Lời do Gemini tạo có thể sai. Cohere căn từ trên máy.")
+        if(gemini) Text("Lời do Gemini tạo có thể sai.")
         else if(device) Text(DEVICE_TRACK_NOTE,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

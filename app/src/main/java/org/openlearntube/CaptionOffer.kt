@@ -42,7 +42,7 @@ internal fun stageText(p:CaptionProgress)=when {
     p.cooling!=null -> ThermalGate.text(p.cooling)
     p.stage==CaptionProgress.Stage.AUDIO -> "Đang lấy âm thanh của video…"
     p.stage==CaptionProgress.Stage.DECODE -> "Đang chuẩn bị âm thanh…"
-    p.stage==CaptionProgress.Stage.LISTEN -> "Model trên máy đang nghe…"
+    p.stage==CaptionProgress.Stage.LISTEN -> if(p.gemini) "Gemini đang nghe…" else "Model trên máy đang nghe…"
     else -> "Đang lưu…"
 }
 
@@ -65,14 +65,16 @@ internal fun stageText(p:CaptionProgress)=when {
         return
     }
     val offer=heardOffer(v,lines) ?: return
-    if(!m.hearable(v) || !m.captions.supported) return
+    if(!m.hearable(v)) return
+    // Gemini listens on Google's side, so it needs neither the on-device model nor a supported processor.
+    if(offer==HeardOffer.CAPTIONS && v.en==null && p==null) key(v.id) { GeminiOffer(m,v) }
+    if(!m.captions.supported) return
     if(!m.captions.ready) {
         if(offer==HeardOffer.CAPTIONS || m.captions.enabled) Action(
             if(m.captions.enabled) "Tải model phụ đề trên máy" else "Tạo lời EN bằng phụ đề trên máy",
         ) { m.openCaptions() }
         return
     }
-    if(offer==HeardOffer.CAPTIONS && v.en==null && p==null) key(v.id) { GeminiOffer(m,v) }
     val permission=rememberCaptionPermission()
     val begin={ permission { if(m.video?.id==v.id && !CaptionJobs.running) m.hearCaptions() } }
     val busy=p!=null
